@@ -2,13 +2,13 @@
 
 [English](./README.md) | 日本語
 
-MCPツールを使えるエージェントが、IDを指定してイベント本文を取得できるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
+[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を取得できるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
 
 **開発状況**　v0.0.1の設計段階です。以下は予定しているAPIで、実装とnpm公開はこれからです。
 
 ## 設計思想
 
-理想は、このライブラリが必要なくなることです。標準の配送方法で十分なら、そのまま使ってください。必要な相手にだけBridgeを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
+理想は、このライブラリが必要なくなることです。標準のMCP Events配送で十分なら、そのまま使ってください。必要な相手にだけBridgeを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
 
 ## インストール
 
@@ -54,7 +54,7 @@ IDを短縮した通知例です。
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
-- [webhook](packages/webhook/README.md) — 必要に応じて追加するMCP EventsのWebhook受信機能
+- [webhook](packages/webhook/README.md) — 必要に応じて追加するMCP EventsのWebhook対応（購読登録・TTL更新・受信）
 - [mcp-events-bridge](packages/mcp-events-bridge/README.md) — coreとtoolsをまとめたAPI
 
 ## ロードマップ
@@ -74,8 +74,8 @@ IDを短縮した通知例です。
 
 ## 開発への参加
 
-[アーキテクチャ](docs/architecture.md)と[セキュリティガイド](docs/security.md)をご覧ください。READMEを変更するときは日英両方を更新してください。
+[CONTRIBUTING.md](CONTRIBUTING.md)、[アーキテクチャ](docs/architecture.md)、[セキュリティガイド](docs/security.md)をご覧ください。脆弱性の報告は[SECURITY.md](SECURITY.md)を参照してください。READMEを変更するときは日英両方を更新してください。
 
 ## ライセンス
 
-未決定です。
+[MIT](./LICENSE)
