@@ -25,6 +25,17 @@ interface EventStore {
   put(id: string, event: StoredEvent): Promise<void>
   get(id: string): Promise<StoredEvent | null>
 }
+
+interface BridgeOptions {
+  store?: EventStore
+  toolName?: string
+}
+
+interface Bridge {
+  readonly toolName: string
+  publish(event: Event): Promise<EventRef>
+  fetch(id: string): Promise<StoredEvent | null>
+}
 ```
 
 - `createBridge({ store, toolName })` accepts optional settings. Defaults are an in-memory store and `events_fetch`.

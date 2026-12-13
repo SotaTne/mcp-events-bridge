@@ -2,13 +2,13 @@
 
 English | [日本語](./README-ja.md)
 
-Give agents that support MCP tools a way to fetch event payloads by ID. Your app sends a short reference through a channel the agent can read.
+Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to fetch event payloads by ID. Your app sends a short reference through a channel the agent can read.
 
 **Status** • Design for v0.0.1. The examples describe the proposed API. Implementation and npm publication are pending.
 
 ## Philosophy
 
-Ideally, this library should not need to exist. Prefer native delivery when it works. Opt in for individual recipients and remove the bridge when they no longer need it. The application decides when to use it.
+Ideally, this library should not need to exist. Prefer native MCP Events delivery when it works. Opt in for individual recipients and remove the bridge when they no longer need it. The application decides when to use it.
 
 ## Installation
 
@@ -54,7 +54,7 @@ The default tool is `events_fetch`. It is a regular MCP tool. Use distinct names
 
 - [core](packages/core/README.md) — store events and format references
 - [tools](packages/tools/README.md) — register the fetch tool on an existing server
-- [webhook](packages/webhook/README.md) — optional MCP Events webhook receiver
+- [webhook](packages/webhook/README.md) — optional MCP Events webhook support (subscription, TTL renewal and receiver)
 - [mcp-events-bridge](packages/mcp-events-bridge/README.md) — combined core and tools API
 
 ## Roadmap
@@ -74,8 +74,8 @@ The default tool is `events_fetch`. It is a regular MCP tool. Use distinct names
 
 ## Contributing
 
-Read the [architecture](docs/architecture.md) and [security guidance](docs/security.md). Please update both READMEs together.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md) and [security guidance](docs/security.md). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
 
 ## License
 
-Pending selection.
+[MIT](./LICENSE)

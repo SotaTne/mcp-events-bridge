@@ -14,4 +14,4 @@ await deliver(formatEventRef(ref))
 
 The application supplies the store, MCP server, trusted event and delivery function. Omit the store for an in-memory demo. Use `bridge.fetch(ref.id)` for direct access in application code.
 
-Keep existing native delivery paths for other recipients. The [webhook receiver](../webhook/README.md) is optional. See the [project README](../../README.md) for the full example.
+Keep existing native delivery paths for other recipients. The [webhook package](../webhook/README.md) is optional. See the [project README](../../README.md) for the full example.

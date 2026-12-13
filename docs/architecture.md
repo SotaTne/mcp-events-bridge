@@ -9,7 +9,7 @@ The planned pnpm workspace has four packages.
 - **core** owns storage, reference creation and formatting. Keep SDK and framework types out of its public API.
 - **tools** uses core and the official MCP server SDK to register a read-only fetch tool.
 - **mcp-events-bridge** composes core and tools. It has no dependency on the webhook receiver.
-- **webhook** accepts standard HTTP requests and calls application code with verified events. It can be replaced independently.
+- **webhook** handles MCP Events webhook subscriptions (registration and TTL renewal) and accepts standard HTTP requests, calling application code with verified events. It can be replaced independently.
 
 ## One event, two requests
 
@@ -22,6 +22,6 @@ A reference carries the retrieval tool because an out-of-band message loses MCP 
 
 ## Limits
 
-Two store operations support lookup by known ID. They do not provide unread discovery, atomic deduplication or guaranteed delivery. An agent without a notification channel needs an external inbox. The bridge does not select clients or manage subscriptions.
+Two store operations support lookup by known ID. They do not provide unread discovery, atomic deduplication or guaranteed delivery. An agent without a notification channel needs an external inbox. The core bridge does not select clients or manage subscriptions; temporary MCP Events webhook subscription registration and TTL renewal live only in the optional webhook package.
 
-Evaluate the [SDK Events proposal](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) against the [receiver contract](../packages/webhook/README.md) before replacing the receiver. Check when it acknowledges a request and what survives a restart.
+Evaluate the [SDK Events proposal](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) against the [webhook contract](../packages/webhook/README.md) before replacing the webhook package. Check when it acknowledges a request, how it manages subscription state, and what survives a restart.
