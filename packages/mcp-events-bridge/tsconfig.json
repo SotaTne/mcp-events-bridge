@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@mcp-events-bridge/core": ["../core/src/index.ts"],
+      "@mcp-events-bridge/tools": ["../tools/src/index.ts"]
+    }
+  },
+  "include": ["src", "tests"]
+}

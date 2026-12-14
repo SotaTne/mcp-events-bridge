@@ -1,0 +1,40 @@
+{
+  "name": "mcp-events-bridge",
+  "version": "0.0.1",
+  "description": "Combined core and MCP tool integration for mcp-events-bridge",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SotaTne/mcp-events-bridge.git",
+    "directory": "packages/mcp-events-bridge"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mcp-events-bridge/core": "workspace:*",
+    "@mcp-events-bridge/tools": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/server": ">=2.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
