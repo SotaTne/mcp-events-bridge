@@ -11,7 +11,7 @@ import {
 // Single-tenant example: one shared store across per-request McpServer instances.
 export function createApp(store: EventStore = createMemoryStore()) {
   const app = createMcpHonoApp()
-  const bridge = createBridge({ store })
+  const bridge = createBridge({ toolName: 'hono_events_fetch', store })
 
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: 'hono-example', version: '0.0.1' })

@@ -17,8 +17,8 @@ async function connectPair(server: McpServer) {
 }
 
 describe('@mcp-events-bridge/tools', () => {
-  it('registers events_fetch with read-only annotations and returns content + structuredContent', async () => {
-    const bridge = createBridge()
+  it('registers the fetch tool with read-only annotations and returns content + structuredContent', async () => {
+    const bridge = createBridge({ toolName: 'github_events_fetch' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
     registerTools(server, bridge)
 
@@ -31,7 +31,7 @@ describe('@mcp-events-bridge/tools', () => {
     const conn = await connectPair(server)
     try {
       const listed = await conn.client.listTools()
-      const tool = listed.tools.find((t) => t.name === 'events_fetch')
+      const tool = listed.tools.find((t) => t.name === 'github_events_fetch')
       expect(tool).toBeDefined()
       expect(tool?.description).toBe(EVENTS_FETCH_DESCRIPTION)
       expect(tool?.annotations).toEqual({
@@ -42,7 +42,7 @@ describe('@mcp-events-bridge/tools', () => {
       })
 
       const first = await conn.client.callTool({
-        name: 'events_fetch',
+        name: 'github_events_fetch',
         arguments: { id: ref.id },
       })
       expect(first.isError).toBeFalsy()
@@ -60,7 +60,7 @@ describe('@mcp-events-bridge/tools', () => {
 
       // Calling again does not delete the event
       const second = await conn.client.callTool({
-        name: 'events_fetch',
+        name: 'github_events_fetch',
         arguments: { id: ref.id },
       })
       expect(second.isError).toBeFalsy()
@@ -70,18 +70,18 @@ describe('@mcp-events-bridge/tools', () => {
     }
   })
 
-  it('supports custom toolName matching EventRef.tool and returns isError for missing IDs', async () => {
-    const bridge = createBridge({ toolName: 'github_events_fetch' })
+  it('registers distinct toolName matching EventRef.tool and returns isError for missing IDs', async () => {
+    const bridge = createBridge({ toolName: 'stripe_events_fetch' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
     registerTools(server, bridge)
 
     const conn = await connectPair(server)
     try {
       const listed = await conn.client.listTools()
-      expect(listed.tools.map((t) => t.name)).toEqual(['github_events_fetch'])
+      expect(listed.tools.map((t) => t.name)).toEqual(['stripe_events_fetch'])
 
       const missing = await conn.client.callTool({
-        name: 'github_events_fetch',
+        name: 'stripe_events_fetch',
         arguments: { id: 'evt_does_not_exist' },
       })
       expect(missing.isError).toBe(true)
@@ -105,8 +105,14 @@ describe('@mcp-events-bridge/tools', () => {
       },
     })
 
-    const bridgeA = createBridge({ store: scopeStore('tenant-a') })
-    const bridgeB = createBridge({ store: scopeStore('tenant-b') })
+    const bridgeA = createBridge({
+      toolName: 'tenant_events_fetch',
+      store: scopeStore('tenant-a'),
+    })
+    const bridgeB = createBridge({
+      toolName: 'tenant_events_fetch',
+      store: scopeStore('tenant-b'),
+    })
 
     const refA = await bridgeA.publish({
       name: 'secret.created',
@@ -119,7 +125,7 @@ describe('@mcp-events-bridge/tools', () => {
     const conn = await connectPair(serverB)
     try {
       const result = await conn.client.callTool({
-        name: 'events_fetch',
+        name: 'tenant_events_fetch',
         arguments: { id: refA.id },
       })
       expect(result.isError).toBe(true)

@@ -10,7 +10,7 @@ export interface McpBridge extends Bridge {
   registerTools(server: McpServer): void
 }
 
-export function createBridge(options?: BridgeOptions): McpBridge {
+export function createBridge(options: BridgeOptions): McpBridge {
   const core = createCoreBridge(options)
 
   return {
