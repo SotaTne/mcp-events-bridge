@@ -12,4 +12,4 @@ Treat notifications as forgeable. Allow only expected tools on trusted servers. 
 
 ## Storage and failure
 
-Keep secrets and raw payloads out of logs. Set retention in the store. Memory storage loses data on restart. Test that another tenant cannot retrieve the event, and that a failed durable write cannot produce a successful webhook acknowledgment.
+Keep secrets and raw payloads out of logs. Set retention in the store. Memory storage loses data on restart. Test that another tenant cannot retrieve the event, and for custom webhook handlers ensure a failed durable write cannot produce a successful webhook acknowledgment. Note that the temporary `@mcp-events-bridge/webhook` polyfill follows PR #3209's in-memory queue `2xx` behavior, so events queued in memory can be lost if the process exits before persistence.
