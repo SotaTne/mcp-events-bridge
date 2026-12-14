@@ -1,0 +1,39 @@
+{
+  "name": "@mcp-events-bridge/webhook",
+  "version": "0.0.1",
+  "description": "Temporary webhook-mode polyfill for MCP Events (SEP-3415 / typescript-sdk PR #3209)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SotaTne/mcp-events-bridge.git",
+    "directory": "packages/webhook"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/client": ">=2.5.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

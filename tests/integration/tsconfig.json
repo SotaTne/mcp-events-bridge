@@ -4,7 +4,8 @@
     "paths": {
       "mcp-events-bridge": ["../../packages/mcp-events-bridge/src/index.ts"],
       "@mcp-events-bridge/core": ["../../packages/core/src/index.ts"],
-      "@mcp-events-bridge/tools": ["../../packages/tools/src/index.ts"]
+      "@mcp-events-bridge/tools": ["../../packages/tools/src/index.ts"],
+      "@mcp-events-bridge/webhook": ["../../packages/webhook/src/index.ts"]
     }
   },
   "include": ["**/*.ts"]

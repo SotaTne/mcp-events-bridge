@@ -1,6 +1,20 @@
+import {
+  EVENTS_EXTENSION_ID,
+  EVENTS_LIST_METHOD,
+  EVENTS_SUBSCRIBE_METHOD,
+  EVENTS_UNSUBSCRIBE_METHOD,
+  EventsClientExtension,
+  WEBHOOK_SUBSCRIPTION_ID_HEADER,
+  type SubscribeEventsRequestParams,
+} from '@mcp-events-bridge/webhook'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { createMcpHonoApp } from '@modelcontextprotocol/hono'
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import {
+  createMcpHandler,
+  fromJsonSchema,
+  McpServer,
+  type ServerExtension,
+} from '@modelcontextprotocol/server'
 import {
   createBridge,
   createMemoryStore,
@@ -238,6 +252,210 @@ describe('integration: mcp-events-bridge without webhook', () => {
       expect(deniedB.isError).toBe(true)
     } finally {
       await Promise.all([clientA.client.close(), clientB.client.close()])
+    }
+  })
+})
+
+async function signStandardWebhook(
+  whsec: string,
+  webhookId: string,
+  timestampSeconds: number,
+  rawBody: string,
+): Promise<string> {
+  const b64 = whsec.slice('whsec_'.length)
+  const raw = Uint8Array.from(atob(b64), (c) => c.codePointAt(0)!)
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    raw,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+  const sig = new Uint8Array(
+    await globalThis.crypto.subtle.sign(
+      'HMAC',
+      key,
+      new TextEncoder().encode(`${webhookId}.${timestampSeconds}.${rawBody}`),
+    ),
+  )
+  let binary = ''
+  for (const byte of sig) binary += String.fromCodePoint(byte)
+  return `v1,${btoa(binary)}`
+}
+
+describe('integration: webhook polyfill -> bridge -> MCP tools', () => {
+  it('subscribes via EventsClientExtension, receives signed webhook, publishes via bridge, and serves via Hono MCP server', async () => {
+    let secret = ''
+    let subscriptionId = ''
+    let handleWebhook!: (request: Request) => Promise<Response>
+
+    const anyObject = fromJsonSchema<Record<string, unknown>>({ type: 'object' })
+    const upstreamEventsExt: ServerExtension = {
+      id: EVENTS_EXTENSION_ID,
+      setup(ctx) {
+        ctx.setRequestHandler(EVENTS_LIST_METHOD, { params: anyObject }, () => ({
+          events: [
+            {
+              name: 'github.push',
+              delivery: ['webhook'],
+              inputSchema: { type: 'object' },
+              payloadSchema: { type: 'object' },
+            },
+          ],
+        }))
+
+        ctx.setRequestHandler(EVENTS_SUBSCRIBE_METHOD, { params: anyObject }, async (params) => {
+          const sub = params as unknown as SubscribeEventsRequestParams
+          secret = sub.delivery.secret
+          subscriptionId = 'sub_e2e_1'
+
+          const verifyBody = JSON.stringify({
+            type: 'verification',
+            challenge: 'chal_e2e',
+          })
+          const ts = Math.floor(Date.now() / 1000)
+          const msgId = 'msg_verify_e2e'
+          const sig = await signStandardWebhook(secret, msgId, ts, verifyBody)
+          const verifyRes = await handleWebhook(
+            new Request(sub.delivery.url, {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'webhook-id': msgId,
+                'webhook-timestamp': String(ts),
+                'webhook-signature': sig,
+                [WEBHOOK_SUBSCRIPTION_ID_HEADER]: subscriptionId,
+              },
+              body: verifyBody,
+            }),
+          )
+          expect(verifyRes.status).toBe(200)
+
+          return {
+            id: subscriptionId,
+            refreshBefore: new Date(Date.now() + 60_000).toISOString(),
+            cursor: 'cur_0',
+          }
+        })
+
+        ctx.setRequestHandler(EVENTS_UNSUBSCRIBE_METHOD, { params: anyObject }, () => ({}))
+      },
+    }
+
+    const upstreamHandler = createMcpHandler(() => {
+      return new McpServer(
+        { name: 'upstream-events-server', version: '0.0.1' },
+        { extensions: [upstreamEventsExt] },
+      )
+    })
+
+    const eventsExt = new EventsClientExtension({
+      webhook: { url: 'http://127.0.0.1/webhook' },
+    })
+    handleWebhook = eventsExt.createWebhookHandler()
+
+    const upstreamClient = new Client(
+      { name: 'bridge-app-client', version: '0.0.1' },
+      { versionNegotiation: { mode: 'auto' }, extensions: [eventsExt] },
+    )
+    const upstreamTransport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
+      fetch: async (input, init) =>
+        upstreamHandler.fetch(input instanceof Request ? input : new Request(input, init)),
+    })
+    await upstreamClient.connect(upstreamTransport)
+
+    const bridge = createBridge({ toolName: 'github_events_fetch' })
+    const bridgeApp = createMcpHonoApp()
+    bridgeApp.post('/webhook', (c) => handleWebhook(c.req.raw))
+    const bridgeHandler = createMcpHandler(() => {
+      const server = new McpServer({ name: 'bridge-server', version: '0.0.1' })
+      bridge.registerTools(server)
+      return server
+    })
+    bridgeApp.all('/mcp', (c) => bridgeHandler.fetch(c.req.raw))
+
+    const subscription = await eventsExt.subscribe({ name: 'github.push' })
+    expect(subscription.cursor).toBe('cur_0')
+
+    // Simulate upstream server POSTing two signed events to Hono /webhook endpoint
+    const event1Body = JSON.stringify({
+      eventId: 'gh_delivery_99',
+      name: 'github.push',
+      timestamp: '2026-12-14T00:00:00Z',
+      data: { repo: 'example/repo', ref: 'refs/heads/main' },
+      cursor: 'cur_1',
+      _meta: { traceId: 't_1' },
+    })
+    const event2Body = JSON.stringify({
+      eventId: 'gh_delivery_100',
+      name: 'github.push',
+      timestamp: '2026-12-14T00:00:05Z',
+      data: { repo: 'example/repo', ref: 'refs/heads/v2' },
+      cursor: 'cur_2',
+    })
+    const ts = Math.floor(Date.now() / 1000)
+
+    for (const [msgId, rawBody] of [
+      ['msg_evt_99', event1Body],
+      ['msg_evt_100', event2Body],
+    ] as const) {
+      const sig = await signStandardWebhook(secret, msgId, ts, rawBody)
+      const deliveryRes = await bridgeApp.fetch(
+        new Request('http://127.0.0.1/webhook', {
+          method: 'POST',
+          headers: {
+            host: '127.0.0.1',
+            'content-type': 'application/json',
+            'webhook-id': msgId,
+            'webhook-timestamp': String(ts),
+            'webhook-signature': sig,
+            [WEBHOOK_SUBSCRIPTION_ID_HEADER]: subscriptionId,
+          },
+          body: rawBody,
+        }),
+      )
+      expect(deliveryRes.status).toBe(200)
+    }
+
+    const notifications: string[] = []
+    let publishedId = ''
+
+    for await (const event of subscription) {
+      if (event.eventId === 'gh_delivery_99') {
+        expect(subscription.cursor).toBe('cur_0')
+        const ref = await bridge.publish(event)
+        publishedId = ref.id
+        notifications.push(formatEventRef(ref))
+      } else {
+        // Asking for the next event advanced cursor past event 1
+        expect(subscription.cursor).toBe('cur_1')
+        break
+      }
+    }
+
+    expect(notifications).toEqual([
+      `[mcp-events:github_events_fetch] github.push id=${publishedId}`,
+    ])
+
+    // Agent fetches full StoredEvent via MCP tool over Streamable HTTP
+    const agent = createHonoClient(bridgeApp)
+    await agent.client.connect(agent.transport)
+    try {
+      const fetched = await agent.client.callTool({
+        name: 'github_events_fetch',
+        arguments: { id: publishedId },
+      })
+      expect(fetched.isError).toBeFalsy()
+      expect(fetched.structuredContent).toMatchObject({
+        id: publishedId,
+        eventId: 'gh_delivery_99',
+        name: 'github.push',
+        data: { repo: 'example/repo', ref: 'refs/heads/main' },
+      })
+      expect('cursor' in (fetched.structuredContent as object)).toBe(false)
+      expect('_meta' in (fetched.structuredContent as object)).toBe(false)
+    } finally {
+      await Promise.all([agent.client.close(), upstreamClient.close()])
     }
   })
 })

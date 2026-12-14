@@ -8,6 +8,7 @@
   "dependencies": {
     "@mcp-events-bridge/core": "workspace:*",
     "@mcp-events-bridge/tools": "workspace:*",
+    "@mcp-events-bridge/webhook": "workspace:*",
     "@modelcontextprotocol/client": "2.5.0",
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.5.0",
