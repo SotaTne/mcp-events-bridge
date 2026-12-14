@@ -214,6 +214,19 @@ importers:
 
   packages/core: {}
 
+  packages/tools:
+    dependencies:
+      '@mcp-events-bridge/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+
 packages:
 
   '@changesets/apply-release-plan@8.2.0':
