@@ -1,11 +1,10 @@
 import {
   type ClientExtension,
   type ClientExtensionContext,
-  type RequestOptions,
   SdkError,
   SdkErrorCode,
 } from '@modelcontextprotocol/client'
-import { EVENTS_EXTENSION_ID } from './constants'
+import { EVENTS_EXTENSION_ID, EVENTS_LIST_METHOD } from './constants'
 import { EventsError, NoCompatibleDeliveryModeError } from './errors'
 import { WebhookReceiver } from './receiver'
 import { floorOf, isModeRefusal } from './recovery'
@@ -79,8 +78,8 @@ export class EventsClientExtension implements ClientExtension {
     )
   }
 
-  list(cursor?: string, options?: RequestOptions): Promise<ListEventsResult> {
-    return this.#require('list').list(cursor, options)
+  async list(params: { cursor?: string } = {}): Promise<ListEventsResult> {
+    return this.#require(EVENTS_LIST_METHOD).list(params.cursor)
   }
 
   async subscribe<T = Record<string, unknown>>(

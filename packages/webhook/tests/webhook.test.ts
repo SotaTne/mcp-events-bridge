@@ -628,4 +628,42 @@ describe('@mcp-events-bridge/webhook', () => {
     )
     expect(userOnCloseCalled).toBe(true)
   })
+
+  it('lists event types with the SDK list({ cursor }) signature', async () => {
+    const descriptor: EventDescriptor = {
+      name: 'github.push',
+      delivery: ['webhook'],
+      inputSchema: { type: 'object' },
+      payloadSchema: { type: 'object' },
+    }
+    const mockServer = createMockEventsServer({ events: [descriptor] })
+    const listParams: unknown[] = []
+    const serverFetch: typeof mockServer.fetch = async (input, init) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      if (request.method === 'POST') {
+        try {
+          const parsed = JSON.parse(await request.clone().text()) as {
+            method?: string
+            params?: unknown
+          }
+          if (parsed.method === EVENTS_LIST_METHOD) listParams.push(parsed.params)
+        } catch {
+          // ignore non-JSON
+        }
+      }
+      return mockServer.fetch(request)
+    }
+    const { events, client } = await connectWebhookClient(serverFetch, {
+      webhook: { url: 'https://hooks.example.com/mcp/events' },
+    })
+
+    const all = await events.list()
+    expect(all.events.map((event) => event.name)).toEqual(['github.push'])
+
+    const page = await events.list({ cursor: 'page_2' })
+    expect(page.events.map((event) => event.name)).toEqual(['github.push'])
+    expect(listParams.at(-1)).toMatchObject({ cursor: 'page_2' })
+
+    await client.close()
+  })
 })

@@ -33,8 +33,9 @@ function isBrowserEnvironment(): boolean {
   return typeof globalThis.window !== 'undefined' && typeof globalThis.document !== 'undefined'
 }
 
-function isStdioTransport(client: Client): boolean {
-  return client.transport?.constructor?.name === 'StdioClientTransport'
+// Structural, as the SDK's detectProbeTransportKind does: a constructor name does not survive minification.
+function isStdioTransport(transport: object): boolean {
+  return 'stderr' in transport && 'pid' in transport
 }
 
 export class EventsConnection {
@@ -203,7 +204,8 @@ export class EventsConnection {
 
   #cache(descriptor: EventDescriptor): boolean {
     const scan = scanXMcpHeaderDeclarations(descriptor.inputSchema)
-    if (!scan.valid && this.client.transport !== undefined && !isStdioTransport(this.client)) {
+    const transport = this.client.transport
+    if (!scan.valid && transport !== undefined && !isStdioTransport(transport)) {
       this.#descriptors.delete(descriptor.name)
       console.warn(
         `[mcp-events-bridge] excluding event type '${descriptor.name}' from events/list: invalid x-mcp-header declaration — ${scan.reason}`,
