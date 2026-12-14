@@ -212,7 +212,47 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  examples/hono:
+    dependencies:
+      '@modelcontextprotocol/hono':
+        specifier: 2.0.2
+        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.26)
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      hono:
+        specifier: ^4.11.4
+        version: 4.13.26
+      mcp-events-bridge:
+        specifier: workspace:*
+        version: link:../../packages/mcp-events-bridge
+
+  examples/minimal:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      mcp-events-bridge:
+        specifier: workspace:*
+        version: link:../../packages/mcp-events-bridge
+
   packages/core: {}
+
+  packages/mcp-events-bridge:
+    dependencies:
+      '@mcp-events-bridge/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mcp-events-bridge/tools':
+        specifier: workspace:*
+        version: link:../tools
+    devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
 
   packages/tools:
     dependencies:
@@ -226,6 +266,30 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.5.0
         version: 2.5.0
+
+  tests/integration:
+    dependencies:
+      '@mcp-events-bridge/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@mcp-events-bridge/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+      '@modelcontextprotocol/client':
+        specifier: 2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/hono':
+        specifier: 2.0.2
+        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.26)
+      '@modelcontextprotocol/server':
+        specifier: 2.5.0
+        version: 2.5.0
+      hono:
+        specifier: ^4.11.4
+        version: 4.13.26
+      mcp-events-bridge:
+        specifier: workspace:*
+        version: link:../../packages/mcp-events-bridge
 
 packages:
 

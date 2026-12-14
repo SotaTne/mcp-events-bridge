@@ -1,0 +1,12 @@
+{
+  "name": "example-minimal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "mcp-events-bridge": "workspace:*"
+  }
+}
