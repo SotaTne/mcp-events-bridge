@@ -2,11 +2,12 @@ import type { Event, StoredEvent } from './event'
 import type { EventRef } from './event-ref'
 import type { EventStore } from './event-store'
 import { createMemoryStore } from './memory-store'
-import { assertValidEventName, assertValidToolName } from './validation'
+import { assertValidEventName, assertValidRefId, assertValidToolName } from './validation'
 
 export interface BridgeOptions {
   toolName: string
   store?: EventStore
+  generateId?: (event: Event) => string
 }
 
 export interface Bridge {
@@ -15,18 +16,29 @@ export interface Bridge {
   fetch(id: string): Promise<StoredEvent | null>
 }
 
+function defaultGenerateId(): string {
+  return `evt_${globalThis.crypto.randomUUID()}`
+}
+
 export function createBridge(options: BridgeOptions): Bridge {
   const toolName = options?.toolName
   assertValidToolName(toolName)
 
+  if (options.generateId !== undefined && typeof options.generateId !== 'function') {
+    throw new TypeError('Invalid generateId: expected a function')
+  }
+
   const store = options.store ?? createMemoryStore()
+  const generateId = options.generateId ?? defaultGenerateId
 
   return {
     toolName,
     async publish<T = unknown>(event: Event<T>): Promise<EventRef> {
       assertValidEventName(event.name)
 
-      const id = `evt_${globalThis.crypto.randomUUID()}`
+      const id = generateId(event)
+      assertValidRefId(id)
+
       const stored: StoredEvent<T> = {
         id,
         name: event.name,

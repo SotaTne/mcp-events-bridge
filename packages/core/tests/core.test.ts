@@ -149,4 +149,73 @@ describe('@mcp-events-bridge/core', () => {
     expect(() => createMemoryStore({ maxEntries: -5 })).toThrow(TypeError)
     expect(() => createMemoryStore({ maxEntries: 1.5 })).toThrow(TypeError)
   })
+
+  it('supports custom generateId from event or zero-arg generator', async () => {
+    const productBridge = createBridge({
+      toolName: 'product_events_fetch',
+      generateId: (event) => event.eventId ?? 'fallback_id',
+    })
+
+    const ref = await productBridge.publish({
+      name: 'order.created',
+      eventId: 'ord_01JABC123',
+      data: { total: 4200 },
+    })
+
+    expect(ref.id).toBe('ord_01JABC123')
+    expect(formatEventRef(ref)).toBe(
+      '[mcp-events:product_events_fetch] order.created id=ord_01JABC123',
+    )
+    const stored = await productBridge.fetch('ord_01JABC123')
+    expect(stored?.id).toBe('ord_01JABC123')
+    expect(stored?.eventId).toBe('ord_01JABC123')
+
+    const fixedBridge = createBridge({
+      toolName: 'fixed_events_fetch',
+      generateId: () => 'prod_custom_01',
+    })
+
+    const fixedRef = await fixedBridge.publish({
+      name: 'job.finished',
+      data: { ok: true },
+    })
+
+    expect(fixedRef.id).toBe('prod_custom_01')
+    expect(formatEventRef(fixedRef)).toBe(
+      '[mcp-events:fixed_events_fetch] job.finished id=prod_custom_01',
+    )
+  })
+
+  it('throws TypeError for non-function generateId or invalid generated IDs without writing to store', async () => {
+    expect(() =>
+      createBridge({
+        toolName: 'test_events_fetch',
+        generateId: 'nope' as unknown as BridgeOptions['generateId'],
+      }),
+    ).toThrow(TypeError)
+
+    let putCalls = 0
+    const spyStore: EventStore = {
+      async put() {
+        putCalls += 1
+      },
+      async get() {
+        return null
+      },
+    }
+
+    const invalidIds = ['', 'bad id', 'evt\ninjected', 'a'.repeat(257), 123 as unknown as string]
+
+    for (const invalidId of invalidIds) {
+      const bridge = createBridge({
+        toolName: 'test_events_fetch',
+        store: spyStore,
+        generateId: () => invalidId,
+      })
+
+      await expect(bridge.publish({ name: 'test.event', data: {} })).rejects.toThrow(TypeError)
+    }
+
+    expect(putCalls).toBe(0)
+  })
 })
