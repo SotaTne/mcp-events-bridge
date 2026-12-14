@@ -35,6 +35,6 @@
     "@modelcontextprotocol/server": ">=2.5.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }
