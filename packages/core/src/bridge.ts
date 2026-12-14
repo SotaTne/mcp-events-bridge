@@ -4,11 +4,9 @@ import type { EventStore } from './event-store'
 import { createMemoryStore } from './memory-store'
 import { assertValidEventName, assertValidToolName } from './validation'
 
-export const DEFAULT_TOOL_NAME = 'events_fetch'
-
 export interface BridgeOptions {
+  toolName: string
   store?: EventStore
-  toolName?: string
 }
 
 export interface Bridge {
@@ -17,11 +15,11 @@ export interface Bridge {
   fetch(id: string): Promise<StoredEvent | null>
 }
 
-export function createBridge(options?: BridgeOptions): Bridge {
-  const toolName = options?.toolName ?? DEFAULT_TOOL_NAME
+export function createBridge(options: BridgeOptions): Bridge {
+  const toolName = options?.toolName
   assertValidToolName(toolName)
 
-  const store = options?.store ?? createMemoryStore()
+  const store = options.store ?? createMemoryStore()
 
   return {
     toolName,

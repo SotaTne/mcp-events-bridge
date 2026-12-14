@@ -48,7 +48,7 @@ Example notification with a shortened ID:
 2. Your app sends the reference as structured data or as text via `formatEventRef`. Use a trusted event label.
 3. The agent calls `github_events_fetch` with `{ "id": "evt_123" }`. The tool name tells the agent where to fetch the event when the notification arrives outside MCP.
 
-The default tool is `events_fetch`. It is a regular MCP tool. Use distinct names across bridges. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat fetched data as untrusted.
+Specify a unique `toolName` for each bridge. The fetch tool is a regular MCP tool. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat fetched data as untrusted.
 
 ## Packages
 

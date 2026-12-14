@@ -32,7 +32,7 @@ function createHonoClient(
 describe('integration: mcp-events-bridge without webhook', () => {
   it('fetches published events over Streamable HTTP across distinct Hono requests', async () => {
     const store = createMemoryStore()
-    const bridge = createBridge({ store })
+    const bridge = createBridge({ toolName: 'github_events_fetch', store })
     const app = createMcpHonoApp()
 
     const handler = createMcpHandler(() => {
@@ -58,7 +58,7 @@ describe('integration: mcp-events-bridge without webhook', () => {
 
     try {
       const res1 = await conn1.client.callTool({
-        name: 'events_fetch',
+        name: 'github_events_fetch',
         arguments: { id: ref.id },
       })
       expect(res1.isError).toBeFalsy()
@@ -69,7 +69,7 @@ describe('integration: mcp-events-bridge without webhook', () => {
       })
 
       const res2 = await conn2.client.callTool({
-        name: 'events_fetch',
+        name: 'github_events_fetch',
         arguments: { id: ref.id },
       })
       expect(res2.isError).toBeFalsy()
@@ -149,7 +149,10 @@ describe('integration: mcp-events-bridge without webhook', () => {
       },
     }
 
-    const bridge = createBridge({ store: ttlStore })
+    const bridge = createBridge({
+      toolName: 'order_events_fetch',
+      store: ttlStore,
+    })
     const app = createMcpHonoApp()
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: 'ttl-server', version: '0.0.1' })
@@ -167,14 +170,14 @@ describe('integration: mcp-events-bridge without webhook', () => {
     await client.connect(transport)
     try {
       const active = await client.callTool({
-        name: 'events_fetch',
+        name: 'order_events_fetch',
         arguments: { id: ref.id },
       })
       expect(active.isError).toBeFalsy()
 
       now += 6_000
       const expired = await client.callTool({
-        name: 'events_fetch',
+        name: 'order_events_fetch',
         arguments: { id: ref.id },
       })
       expect(expired.isError).toBe(true)
@@ -197,7 +200,10 @@ describe('integration: mcp-events-bridge without webhook', () => {
     const app = createMcpHonoApp()
     const handler = createMcpHandler(({ authInfo }) => {
       const tenantId = authInfo?.clientId ?? 'anonymous'
-      const bridge = createBridge({ store: scopeStore(tenantId) })
+      const bridge = createBridge({
+        toolName: 'tenant_events_fetch',
+        store: scopeStore(tenantId),
+      })
       const server = new McpServer({ name: 'tenant-server', version: '0.0.1' })
       bridge.registerTools(server)
       return server
@@ -210,7 +216,10 @@ describe('integration: mcp-events-bridge without webhook', () => {
       })
     })
 
-    const bridgeA = createBridge({ store: scopeStore('tenant-a') })
+    const bridgeA = createBridge({
+      toolName: 'tenant_events_fetch',
+      store: scopeStore('tenant-a'),
+    })
     const refA = await bridgeA.publish({
       name: 'tenant.secret',
       data: { note: 'confidential' },
@@ -225,14 +234,14 @@ describe('integration: mcp-events-bridge without webhook', () => {
 
     try {
       const okA = await clientA.client.callTool({
-        name: 'events_fetch',
+        name: 'tenant_events_fetch',
         arguments: { id: refA.id },
       })
       expect(okA.isError).toBeFalsy()
       expect(okA.structuredContent).toMatchObject({ id: refA.id })
 
       const deniedB = await clientB.client.callTool({
-        name: 'events_fetch',
+        name: 'tenant_events_fetch',
         arguments: { id: refA.id },
       })
       expect(deniedB.isError).toBe(true)

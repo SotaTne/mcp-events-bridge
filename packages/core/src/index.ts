@@ -1,5 +1,5 @@
 export type { Bridge, BridgeOptions } from './bridge'
-export { createBridge, DEFAULT_TOOL_NAME } from './bridge'
+export { createBridge } from './bridge'
 export type { Event, StoredEvent } from './event'
 export type { EventRef } from './event-ref'
 export type { EventStore } from './event-store'
