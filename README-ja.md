@@ -54,7 +54,7 @@ IDを短縮した通知例です。
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
-- [webhook](packages/webhook/README.md) — 必要に応じて追加するMCP EventsのWebhook対応（購読登録・TTL更新・受信）
+- [webhook](packages/webhook/README.md) — [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) 準拠の暫定MCP Events Webhook Polyfill
 - [mcp-events-bridge](packages/mcp-events-bridge/README.md) — coreとtoolsをまとめたAPI
 
 ## ロードマップ
@@ -70,7 +70,7 @@ IDを短縮した通知例です。
 
 ### 今後
 
-- [ ] 公式SDKの受信機能を評価し、同等の配送保証を確保できた段階で重複するWebhook実装を廃止する
+- [ ] [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) のリリース後に1行のimport変更での互換性を検証し、`@mcp-events-bridge/webhook` を廃止する
 
 ## 開発への参加
 

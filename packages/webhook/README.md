@@ -1,30 +1,56 @@
 # @mcp-events-bridge/webhook
 
-Proposed v0.0.1 API. Optional [MCP Events (SEP-3415)](https://github.com/modelcontextprotocol/ext-events) webhook client and receiver. Covers subscription registration, TTL renewal and verified webhook delivery handling until official SDK support is ready. It can be used independently of the other packages.
+Temporary webhook-mode polyfill for [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension), matching [typescript-sdk PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) at commit `0652cc374d782b694fe0bbde886c26e871112a7a`.
+
+It can be used independently of the other `mcp-events-bridge` packages and depends only on `@modelcontextprotocol/client` (`>=2.5.0`) as a peer dependency.
+
+## Usage
 
 ```ts
-import { createWebhookHandler } from '@mcp-events-bridge/webhook'
+import { Client } from '@modelcontextprotocol/client'
+import { EventsClientExtension } from '@mcp-events-bridge/webhook'
 
-const handle = createWebhookHandler({
-  secret,
-  onEvent: async event => {
-    await persist(event)
-  },
+const events = new EventsClientExtension({
+  webhook: { url: 'https://hooks.example.com/mcp/events' },
 })
 
-app.post('/webhook', c => handle(c.req.raw))
+const client = new Client(
+  { name: 'my-client', version: '0.0.1' },
+  { versionNegotiation: { mode: 'auto' }, extensions: [events] },
+)
+await client.connect(transport)
+
+const handleWebhook = events.createWebhookHandler()
+app.post('/mcp/events', c => handleWebhook(c.req.raw))
+
+const subscription = await events.subscribe({
+  name: 'github.push',
+  arguments: { repo: 'owner/repo' },
+  cursor: savedCursor,
+})
+
+for await (const event of subscription) {
+  // Pass directly to bridge.publish(event) or process directly
+  console.log(event.name, event.data)
+}
 ```
 
-The example assumes one configured subscription and an application-provided durable write. The handler takes a Web Request and returns a Response. Hono is only used to illustrate mounting.
+## Drop-in migration
 
-## Webhook contract
+Once PR #3209 is merged and released in `@modelcontextprotocol/client`, replace this package with a single import change:
 
-- Register (`events/subscribe`), renew before `refreshBefore`, and unsubscribe (`events/unsubscribe`) webhook subscriptions.
-- Verify the signature and timestamp before processing the payload.
-- Handle verification challenges separately and surface `gap` and `terminated` notices as control events.
-- Await the event callback before acknowledging a delivery. A failed write must not return success.
-- Expect redelivery. The application owns idempotency and recovery after notification failures.
+```diff
+-import { EventsClientExtension } from '@mcp-events-bridge/webhook'
++import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+```
 
-The subscription registration, TTL renewal and multi-subscription secret resolution APIs are being finalized for v0.0.1. GitHub and Stripe webhooks require their own verification logic.
+No custom APIs are added so application code requires no other changes.
 
-Replace this package when the official SDK can meet the required subscription, acknowledgment and persistence guarantees without changing core or tools.
+## Polyfill scope
+
+- **Included (PR #3209 webhook mode parity)**: `EventsClientExtension`, `EventsError`, `NoCompatibleDeliveryModeError`, `events/list`, `events/subscribe` (`whsec_` secrets, `secretProvider`, `X-MCP-Subscription-Id`, shared subscriptions, ¾-grant TTL renewal before `refreshBefore`), `events/unsubscribe`, `Mcp-Param-*` headers, `createWebhookHandler()` (Standard Webhooks signature and timestamp verification, verification challenges, `gap` and `terminated` control bodies, `webhook-id` deduplication, backpressure `503`).
+- **Omitted intentionally**: `poll` delivery, `push` delivery, custom persistence hooks, and custom non-SDK receiver APIs. Attempting to force `poll`/`push` or subscribe without `webhook` throws `NoCompatibleDeliveryModeError`.
+
+## Delivery acknowledgment notice
+
+Following PR #3209's behavior, `createWebhookHandler()` responds `2xx` once an event is placed into its in-memory queue. Events not yet consumed and persisted by your `for await` loop can be lost if the process exits. See the [security guidance](../../docs/security.md) for persistence considerations.

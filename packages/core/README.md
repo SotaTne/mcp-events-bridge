@@ -31,6 +31,10 @@ interface BridgeOptions {
   toolName?: string
 }
 
+interface MemoryStoreOptions {
+  maxEntries?: number
+}
+
 interface Bridge {
   readonly toolName: string
   publish(event: Event): Promise<EventRef>
@@ -38,10 +42,10 @@ interface Bridge {
 }
 ```
 
-- `createBridge({ store, toolName })` accepts optional settings. Defaults are an in-memory store and `events_fetch`.
-- `createMemoryStore()` creates a process-local store.
-- `await bridge.publish(event)` assigns an ID independent of the upstream eventId and returns an EventRef after put succeeds. Write failures reject the call.
+- `createBridge({ store, toolName })` accepts optional settings. Defaults are an in-memory store and `events_fetch`. `toolName` is validated (`/^[a-zA-Z0-9_-]{1,64}$/`), throwing `TypeError` when invalid.
+- `createMemoryStore(options?)` creates a process-local FIFO-evicting store (default `maxEntries: 1000`; pass `Infinity` for unbounded).
+- `await bridge.publish(event)` validates `event.name` (`/^[a-zA-Z0-9._:/-]{1,128}$/`, throwing `TypeError`), assigns `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time (stripping extraneous fields such as `cursor` or `_meta`), and returns an `EventRef` after `put` succeeds. Write failures reject the call.
 - `await bridge.fetch(id)` returns the stored event or null for a missing ID.
-- `formatEventRef(ref)` renders a trusted reference as text, for example `[mcp-events:events_fetch] github.push id=evt_123`.
+- `formatEventRef(ref)` validates `ref` fields and renders a trusted reference as text, for example `[mcp-events:events_fetch] github.push id=evt_123`.
 
 The store controls retention and durability. See the [security guidance](../../docs/security.md) before sharing a store.

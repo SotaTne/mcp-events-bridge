@@ -54,7 +54,7 @@ The default tool is `events_fetch`. It is a regular MCP tool. Use distinct names
 
 - [core](packages/core/README.md) — store events and format references
 - [tools](packages/tools/README.md) — register the fetch tool on an existing server
-- [webhook](packages/webhook/README.md) — optional MCP Events webhook support (subscription, TTL renewal and receiver)
+- [webhook](packages/webhook/README.md) — optional temporary MCP Events webhook polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)
 - [mcp-events-bridge](packages/mcp-events-bridge/README.md) — combined core and tools API
 
 ## Roadmap
@@ -70,7 +70,7 @@ The default tool is `events_fetch`. It is a regular MCP tool. Use distinct names
 
 ### Future
 
-- [ ] Evaluate the official SDK receiver and retire redundant webhook code once delivery guarantees match.
+- [ ] Retire `@mcp-events-bridge/webhook` once [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) is released and verified compatible with a single import change.
 
 ## Contributing
 
