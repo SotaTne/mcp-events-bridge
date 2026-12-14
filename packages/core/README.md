@@ -29,6 +29,7 @@ interface EventStore {
 interface BridgeOptions {
   toolName: string
   store?: EventStore
+  generateId?: (event: Event) => string
 }
 
 interface MemoryStoreOptions {
@@ -42,9 +43,9 @@ interface Bridge {
 }
 ```
 
-- `createBridge({ toolName, store })` requires `toolName` (`TypeError` when missing or not matching `/^[a-zA-Z0-9_-]{1,64}$/`) and defaults `store` to an in-memory store.
+- `createBridge({ toolName, store, generateId })` requires `toolName` (`TypeError` when missing or not matching `/^[a-zA-Z0-9_-]{1,64}$/`), defaults `store` to an in-memory store, and accepts an optional `generateId` callback (`TypeError` when provided and not a function).
 - `createMemoryStore(options?)` creates a process-local FIFO-evicting store (default `maxEntries: 1000`; pass `Infinity` for unbounded).
-- `await bridge.publish(event)` validates `event.name` (`/^[a-zA-Z0-9._:/-]{1,128}$/`, throwing `TypeError`), assigns `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time (stripping extraneous fields such as `cursor` or `_meta`), and returns an `EventRef` after `put` succeeds. Write failures reject the call.
+- `await bridge.publish(event)` validates `event.name` (`/^[a-zA-Z0-9._:/-]{1,128}$/`, throwing `TypeError`), computes the retrieval ID via `generateId(event)` (defaulting to `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time) and validates it before `put` (throwing `TypeError` on whitespace, control characters, empty strings, or >256 chars), strips extraneous fields such as `cursor` or `_meta`, and returns an `EventRef` after `put` succeeds. Write failures reject the call.
 - `await bridge.fetch(id)` returns the stored event or null for a missing ID.
 - `formatEventRef(ref)` validates `ref` fields and renders a trusted reference as text, for example `[mcp-events:github_events_fetch] github.push id=evt_123`.
 
