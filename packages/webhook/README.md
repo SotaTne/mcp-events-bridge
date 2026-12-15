@@ -2,7 +2,7 @@
 
 Temporary webhook-mode polyfill for [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension), matching [typescript-sdk PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) at commit `0652cc374d782b694fe0bbde886c26e871112a7a`.
 
-It can be used independently of the other `mcp-events-bridge` packages and depends only on `@modelcontextprotocol/client` (`>=2.5.0`) as a peer dependency.
+It can be used independently of the other `mcp-events-bridge` packages and depends only on `@modelcontextprotocol/client` (`^2.5.0`) as a peer dependency.
 
 ## Usage
 
