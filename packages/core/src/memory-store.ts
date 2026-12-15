@@ -23,7 +23,8 @@ export function createMemoryStore(options?: MemoryStoreOptions): EventStore {
       if (entries.has(id)) {
         entries.delete(id)
       }
-      entries.set(id, event)
+      // Copy, as a real store serializes: later changes to the caller's object must not leak in.
+      entries.set(id, structuredClone(event))
       if (entries.size > maxEntries) {
         const oldestKey = entries.keys().next().value
         if (oldestKey !== undefined) {
@@ -32,7 +33,8 @@ export function createMemoryStore(options?: MemoryStoreOptions): EventStore {
       }
     },
     async get(id: string): Promise<StoredEvent | null> {
-      return entries.get(id) ?? null
+      const event = entries.get(id)
+      return event === undefined ? null : structuredClone(event)
     },
   }
 }

@@ -32,7 +32,7 @@
     "@modelcontextprotocol/server": "2.5.0"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/server": ">=2.5.0"
+    "@modelcontextprotocol/server": "^2.5.0"
   },
   "engines": {
     "node": ">=24"
