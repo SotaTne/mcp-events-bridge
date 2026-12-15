@@ -99,6 +99,20 @@ describe('@mcp-events-bridge/core', () => {
     expect(stored?.eventId).toBe('upstream_1')
   })
 
+  it('isolates MemoryStore entries from caller mutation', async () => {
+    const bridge = createBridge({ toolName: 'events_fetch', store: createMemoryStore() })
+    const data = { repo: 'owner/repo', tags: ['a'] }
+    const ref = await bridge.publish({ name: 'github.push', data })
+    data.tags.push('mutated')
+
+    const first = await bridge.fetch(ref.id)
+    expect(first?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
+    ;(first!.data as { tags: string[] }).tags.push('mutated')
+
+    const second = await bridge.fetch(ref.id)
+    expect(second?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
+  })
+
   it('evicts oldest entries FIFO when MemoryStore exceeds maxEntries', async () => {
     expect(DEFAULT_MAX_ENTRIES).toBe(1000)
 
