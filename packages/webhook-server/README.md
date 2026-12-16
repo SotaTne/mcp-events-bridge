@@ -10,7 +10,7 @@ MCP Events was merged into the TypeScript SDK in [modelcontextprotocol/typescrip
 pnpm add @mcp-events-bridge/webhook-server @modelcontextprotocol/server
 ```
 
-Requires `@modelcontextprotocol/server` 2.5 or later. Earlier versions have no `extensions` option.
+Requires `@modelcontextprotocol/server` 2.5.x. Earlier versions have no `extensions` option; 2.6 ships Events itself, so use it directly there (see [Migrating to 2.6](#migrating-to-26)).
 
 ## Usage
 
