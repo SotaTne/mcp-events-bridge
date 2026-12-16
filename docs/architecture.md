@@ -4,11 +4,10 @@ The app chooses a delivery path per recipient. For example, it can keep sending 
 
 ## Package boundaries
 
-The planned pnpm workspace has four packages.
+The pnpm workspace publishes three packages. There is no combined package: an app that serves the fetch tool installs core and tools, and an app that only publishes events installs core.
 
 - **core** owns storage, reference creation and formatting. Keep SDK and framework types out of its public API.
 - **tools** uses core and the official MCP server SDK to register a read-only fetch tool.
-- **mcp-events-bridge** composes core and tools. It has no dependency on the webhook package.
 - **webhook** is a temporary webhook-mode polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) (`0652cc374d782b694fe0bbde886c26e871112a7a`) with `@modelcontextprotocol/client` as a peer dependency and no dependency on other bridge packages. It intentionally adds no custom APIs so users migrate with a single import change.
 
 ## One event, two requests

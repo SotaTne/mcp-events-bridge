@@ -12,21 +12,22 @@ Ideally, this library should not need to exist. Prefer native MCP Events deliver
 
 ## Installation
 
-Planned command after release, for apps already using the TypeScript MCP server SDK.
+Planned commands after release, for apps already using the TypeScript MCP server SDK. Install only `@mcp-events-bridge/core` where you publish events without an MCP server.
 
 ```sh
-pnpm add mcp-events-bridge
+pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools
 ```
 
 ## Quick start
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createBridge, formatEventRef } from 'mcp-events-bridge'
+import { createBridge, formatEventRef } from '@mcp-events-bridge/core'
+import { registerTools } from '@mcp-events-bridge/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
 const bridge = createBridge({ toolName: 'github_events_fetch' })
-bridge.registerTools(server)
+registerTools(server, bridge)
 
 const ref = await bridge.publish({
   name: 'github.push',
@@ -55,7 +56,6 @@ Specify a unique `toolName` for each bridge. The fetch tool is a regular MCP too
 - [core](packages/core/README.md) — store events and format references
 - [tools](packages/tools/README.md) — register the fetch tool on an existing server
 - [webhook](packages/webhook/README.md) — optional temporary MCP Events webhook polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)
-- [mcp-events-bridge](packages/mcp-events-bridge/README.md) — combined core and tools API
 
 ## Roadmap
 
