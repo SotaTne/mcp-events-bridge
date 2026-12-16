@@ -12,21 +12,22 @@
 
 ## インストール
 
-公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。
+公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-bridge/core` だけを追加します。
 
 ```sh
-pnpm add mcp-events-bridge
+pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools
 ```
 
 ## 使い方
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createBridge, formatEventRef } from 'mcp-events-bridge'
+import { createBridge, formatEventRef } from '@mcp-events-bridge/core'
+import { registerTools } from '@mcp-events-bridge/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
 const bridge = createBridge({ toolName: 'github_events_fetch' })
-bridge.registerTools(server)
+registerTools(server, bridge)
 
 const ref = await bridge.publish({
   name: 'github.push',
@@ -55,7 +56,6 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
 - [webhook](packages/webhook/README.md) — [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) 準拠の暫定MCP Events Webhook Polyfill
-- [mcp-events-bridge](packages/mcp-events-bridge/README.md) — coreとtoolsをまとめたAPI
 
 ## ロードマップ
 
