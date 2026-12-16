@@ -1,0 +1,48 @@
+import { createMcpHonoApp } from '@modelcontextprotocol/hono'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import {
+  createBridge,
+  createMemoryStore,
+  formatEventRef,
+  type EventStore,
+  type StoredEvent,
+} from '@mcp-events-bridge/core'
+import { registerTools } from '@mcp-events-bridge/tools'
+
+// Single-tenant example: one shared store across per-request McpServer instances.
+export function createApp(store: EventStore = createMemoryStore()) {
+  const app = createMcpHonoApp()
+  const bridge = createBridge({ toolName: 'hono_events_fetch', store })
+
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: 'hono-example', version: '0.0.1' })
+    registerTools(server, bridge)
+    return server
+  })
+
+  app.all('/mcp', (c) => handler.fetch(c.req.raw))
+
+  return { app, bridge }
+}
+
+// Multi-tenant pattern: bind the store to the verified tenant on every read and write.
+export function createScopedStore(backing: Map<string, StoredEvent>, tenantId: string): EventStore {
+  return {
+    async put(id, event) {
+      backing.set(`${tenantId}:${id}`, event)
+    },
+    async get(id) {
+      return backing.get(`${tenantId}:${id}`) ?? null
+    },
+  }
+}
+
+export async function demo() {
+  const { app, bridge } = createApp()
+  const ref = await bridge.publish({
+    name: 'github.push',
+    data: { ref: 'refs/heads/main' },
+  })
+  console.log(formatEventRef(ref))
+  return app
+}

@@ -1,0 +1,19 @@
+{
+  "name": "example-hono",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mcp-events-bridge/core": "workspace:*",
+    "@mcp-events-bridge/tools": "workspace:*",
+    "@modelcontextprotocol/hono": "^2.0.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "hono": "^4.13.27"
+  },
+  "devDependencies": {
+    "@mcp-events-bridge/typescript-config": "workspace:*",
+    "typescript": "^7.0.2"
+  }
+}
