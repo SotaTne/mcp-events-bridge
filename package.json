@@ -1,0 +1,22 @@
+{
+  "name": "mcp-events-bridge-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "oxlint --no-error-on-unmatched-pattern",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.29.0"
+}
