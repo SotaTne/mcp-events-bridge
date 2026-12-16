@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - examples/*
+  - tests/*
+permissions:
+  tsdown:
+    skills: false
