@@ -5,7 +5,7 @@ Proposed v0.0.1 entry point combining [core](../core/README.md) and [tools](../t
 ```ts
 import { createBridge, formatEventRef } from 'mcp-events-bridge'
 
-const bridge = createBridge({ store })
+const bridge = createBridge({ toolName: 'github_events_fetch', store })
 bridge.registerTools(server)
 
 const ref = await bridge.publish(event)
