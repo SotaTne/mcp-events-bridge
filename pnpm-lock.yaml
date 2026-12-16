@@ -181,7 +181,7 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-pnpmfileChecksum: sha256-elcDBfbA6AOuwcwAPne4G7lRtPH8lYVE2woSl2UGunY=
+pnpmfileChecksum: sha256-cjSAIomqAPQxYFC7EpbO5w1wx/Eq08M1fs0jaB58BPU=
 
 importers:
 
@@ -196,9 +196,6 @@ importers:
       oxlint:
         specifier: ^1.98.0
         version: 1.98.0
-      sdk-core-preview:
-        specifier: https://pkg.pr.new/@modelcontextprotocol/core@abf757e
-        version: '@modelcontextprotocol/core@https://pkg.pr.new/@modelcontextprotocol/core@abf757e'
 
   examples/hono:
     dependencies:
@@ -261,6 +258,12 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(vite@8.4.3(yaml@2.9.1))
+
+  packages/sdk-core-preview:
+    dependencies:
+      sdk-core-preview:
+        specifier: https://pkg.pr.new/@modelcontextprotocol/core@abf757e
+        version: '@modelcontextprotocol/core@https://pkg.pr.new/@modelcontextprotocol/core@abf757e'
 
   packages/tools:
     dependencies:
@@ -1801,7 +1804,7 @@ snapshots:
 
   '@modelcontextprotocol/server@https://pkg.pr.new/@modelcontextprotocol/server@abf757e':
     dependencies:
-      '@modelcontextprotocol/core': link:node_modules/sdk-core-preview
+      '@modelcontextprotocol/core': link:packages/sdk-core-preview
       '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 

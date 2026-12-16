@@ -15,11 +15,7 @@ export default defineConfig({
       '@modelcontextprotocol/server/_shims',
     ],
     neverBundle: ['@modelcontextprotocol/server', 'zod', /^zod\//],
-    // The preview build is named @modelcontextprotocol/server, and pulls in its core.
-    onlyBundle: [
-      'sdk-server-preview',
-      '@modelcontextprotocol/server',
-      '@modelcontextprotocol/core',
-    ],
+    // Checked by package name: the preview builds are named @modelcontextprotocol/server and /core.
+    onlyBundle: ['@modelcontextprotocol/server', '@modelcontextprotocol/core'],
   },
 })
