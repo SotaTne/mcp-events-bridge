@@ -287,6 +287,34 @@ importers:
 
   packages/typescript-config: {}
 
+  packages/webhook:
+    dependencies:
+      zod:
+        specifier: ^4.2.0
+        version: 4.6.7
+    devDependencies:
+      '@mcp-events-bridge/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@modelcontextprotocol/client':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: ^2.5.0
+        version: 2.5.0
+      publint:
+        specifier: ^0.3.25
+        version: 0.3.25
+      tsdown:
+        specifier: ^0.23.10
+        version: 0.23.10(publint@0.3.25)(typescript@7.0.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(vite@8.4.3(yaml@2.9.1))
+
   tests/integration:
     dependencies:
       '@mcp-events-bridge/core':
