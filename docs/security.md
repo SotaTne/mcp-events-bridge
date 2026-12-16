@@ -2,7 +2,7 @@
 
 ## Before sending a reference
 
-Verify the incoming webhook against the original bytes using the sender's signature scheme. Map external event names to trusted labels. Use a configured tool name and a fresh, unpredictable retrieval ID. Never interpolate issue titles, upstream IDs or payload fields into a notification.
+Verify the incoming webhook against the original bytes using the sender's signature scheme. Map external event names to trusted labels. Use a configured tool name and a fresh, unpredictable retrieval ID; if overriding `generateId`, return an application-controlled, unpredictable ID rather than an unverified upstream webhook ID. Never interpolate issue titles, upstream IDs or payload fields into a notification.
 
 ## At retrieval
 
