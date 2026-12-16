@@ -1,4 +1,3 @@
-// Interim entry point: EventsClientExtension and its types land in the next PR.
 export {
   DELIVERY_ERROR_CATEGORIES,
   DELIVERY_MODES,
@@ -17,6 +16,8 @@ export {
   WEBHOOK_SUBSCRIPTION_ID_HEADER,
 } from './constants'
 export { EventsError, NoCompatibleDeliveryModeError } from './errors'
+export type { EventsClientOptions } from './extension'
+export { EventsClientExtension } from './extension'
 export type {
   DeliveryErrorCategory,
   DeliveryMode,
@@ -47,3 +48,4 @@ export type {
   WebhookTerminatedBody,
   WebhookVerificationBody,
 } from './schemas'
+export type { EventSubscription, SubscribeOptions } from './subscription'
