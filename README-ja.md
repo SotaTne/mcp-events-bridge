@@ -4,7 +4,7 @@
 
 [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を取得できるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
 
-**開発状況**　v0.0.1の設計段階です。以下は予定しているAPIで、実装とnpm公開はこれからです。
+**開発状況**　v0.0.1は実装とテストが済んでいます。npmにはまだ公開していません。
 
 ## 設計思想
 
@@ -12,11 +12,13 @@
 
 ## インストール
 
-公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-bridge/core` だけを追加します。
+公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できます。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-bridge/core` だけを追加します。
 
 ```sh
 pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools
 ```
+
+MCPサーバーのイベントをWebhookで受け取る場合は、`@mcp-events-bridge/webhook-client` も追加します（[パッケージ](#パッケージ)を参照）。
 
 ## 使い方
 
@@ -55,22 +57,29 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
-- [webhook](packages/webhook/README.md) — [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) 準拠の暫定MCP Events Webhook Polyfill
+- [webhook-client](packages/webhook-client/README.md) — 任意。MCPサーバーのイベントをWebhookで購読する。公式の[MCP Events](https://modelcontextprotocol.io/seps/3415-events-extension)クライアントをSDK 2.5で使う
+- [webhook-server](packages/webhook-server/README.md) — 任意。自分のMCPサーバーからMCP Eventsを送る。公式のサーバー拡張をSDK 2.5で使う
+
+## サンプル
+
+- [examples/minimal](examples/minimal/src/index.ts) — イベントを保存し、参照情報を表示する
+- [examples/hono](examples/hono/src/index.ts) — HonoでStreamable HTTPの取得ツールを提供する
+- [tests/integration/webhook.test.ts](tests/integration/webhook.test.ts) — MCPサーバーのイベントをWebhookで受け取って保存し、エージェントとして取得する
 
 ## ロードマップ
 
 ### v0.0.1
 
-- [ ] Core
-- [ ] MCPツール
-- [ ] Webhook対応
-- [ ] 実行可能なサンプル
-- [ ] ドキュメント
+- [x] Core
+- [x] MCPツール
+- [x] Webhook対応
+- [x] 実行可能なサンプル
+- [x] ドキュメント
 - [ ] npm公開
 
 ### 今後
 
-- [ ] [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) のリリース後に1行のimport変更での互換性を検証し、`@mcp-events-bridge/webhook` を廃止する
+- [ ] SDK 2.6でMCP Events（[SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)）がリリースされたら、`@mcp-events-bridge/webhook-client` と `@mcp-events-bridge/webhook-server` を非推奨にする。移行はimport 1行の変更で済む
 
 ## 開発への参加
 

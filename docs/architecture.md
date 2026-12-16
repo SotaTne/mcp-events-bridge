@@ -4,11 +4,11 @@ The app chooses a delivery path per recipient. For example, it can keep sending 
 
 ## Package boundaries
 
-The pnpm workspace publishes three packages. There is no combined package: an app that serves the fetch tool installs core and tools, and an app that only publishes events installs core.
+The pnpm workspace publishes four packages. There is no combined package: an app that serves the fetch tool installs core and tools, and an app that only publishes events installs core. The two webhook packages are optional and independent of core and tools.
 
 - **core** owns storage, reference creation and formatting. Keep SDK and framework types out of its public API.
 - **tools** uses core and the official MCP server SDK to register a read-only fetch tool.
-- **webhook** is a temporary webhook-mode polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) (`0652cc374d782b694fe0bbde886c26e871112a7a`) with `@modelcontextprotocol/client` as a peer dependency and no dependency on other bridge packages. It intentionally adds no custom APIs so users migrate with a single import change.
+- **webhook-client** and **webhook-server** carry the official MCP Events implementation ([SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209), commit `abf757e`) to SDK 2.5 until 2.6 releases it. Each bundles the SDK's preview build and wraps it only where 2.5 lacks what the official code needs; it has no webhook code of its own. Their peer dependency is `@modelcontextprotocol/client` or `@modelcontextprotocol/server` `~2.5.0`. They add no custom APIs, so users migrate with a single import change. The preview build depends on its `@modelcontextprotocol/core` by URL, which pnpm's `blockExoticSubdeps` refuses; `.pnpmfile.cjs` points that one dependency at the private workspace package `packages/sdk-core-preview` instead. Remove both, with the two packages' preview devDependencies, when 2.6 ships.
 
 ## One event, two requests
 
@@ -23,4 +23,4 @@ A reference carries the retrieval tool because an out-of-band message loses MCP 
 
 Two store operations support lookup by known ID. They do not provide unread discovery, atomic deduplication or guaranteed delivery. An agent without a notification channel needs an external inbox. The core bridge does not select clients or manage subscriptions.
 
-The optional `@mcp-events-bridge/webhook` package mirrors [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)'s webhook-mode behavior (acknowledging `2xx` once queued in memory, without guaranteeing persistence before ack), omits `poll` and `push`, and will be deprecated once the official SDK ships and verifies drop-in `import` compatibility against the [webhook package README](../packages/webhook/README.md).
+The webhook packages behave as the official SDK does: webhook-client acknowledges a delivery with `2xx` once it is queued in memory, without persisting it first. Neither uses push delivery, which SDK 2.5 cannot carry; subscriptions use webhook or poll. Both will be deprecated once SDK 2.6 ships MCP Events (see each package's README for the import change).
