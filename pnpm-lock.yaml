@@ -295,6 +295,43 @@ importers:
 
   packages/typescript-config: {}
 
+  packages/webhook-client:
+    dependencies:
+      zod:
+        specifier: ^4.2.0
+        version: 4.6.7
+    devDependencies:
+      '@mcp-events-bridge/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@mcp-events-bridge/webhook-server':
+        specifier: workspace:*
+        version: link:../webhook-server
+      '@modelcontextprotocol/client':
+        specifier: ~2.5.0
+        version: 2.5.0
+      '@modelcontextprotocol/server':
+        specifier: ~2.5.0
+        version: 2.5.0
+      publint:
+        specifier: ^0.3.25
+        version: 0.3.25
+      sdk-client-preview:
+        specifier: https://pkg.pr.new/@modelcontextprotocol/client@abf757e
+        version: '@modelcontextprotocol/client@https://pkg.pr.new/@modelcontextprotocol/client@abf757e'
+      sdk-server-preview:
+        specifier: https://pkg.pr.new/@modelcontextprotocol/server@abf757e
+        version: '@modelcontextprotocol/server@https://pkg.pr.new/@modelcontextprotocol/server@abf757e'
+      tsdown:
+        specifier: ^0.23.10
+        version: 0.23.10(publint@0.3.25)(typescript@7.0.2)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(vite@8.4.3(yaml@2.9.1))
+
   packages/webhook-server:
     dependencies:
       zod:
@@ -452,6 +489,11 @@ packages:
 
   '@modelcontextprotocol/client@2.5.0':
     resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
+    engines: {node: '>=20'}
+
+  '@modelcontextprotocol/client@https://pkg.pr.new/@modelcontextprotocol/client@abf757e':
+    resolution: {integrity: sha512-5UmCFXtrC7BzvScGZys96qoJ7PzrP0seKUY3cJ8C7RyCmDfc47hBIURoRbKHdm9726hfcBrbNwwZZ757H03orw==, tarball: https://pkg.pr.new/@modelcontextprotocol/client@abf757e}
+    version: 2.5.0
     engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.5.0':
@@ -1775,6 +1817,17 @@ snapshots:
   '@modelcontextprotocol/client@2.5.0':
     dependencies:
       '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
+      cross-spawn: 7.1.2
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      jose: 6.3.1
+      pkce-challenge: 5.0.2
+      zod: 4.6.7
+
+  '@modelcontextprotocol/client@https://pkg.pr.new/@modelcontextprotocol/client@abf757e':
+    dependencies:
+      '@modelcontextprotocol/core': link:packages/sdk-core-preview
       '@opentelemetry/api': 1.9.1
       cross-spawn: 7.1.2
       eventsource: 3.0.7
