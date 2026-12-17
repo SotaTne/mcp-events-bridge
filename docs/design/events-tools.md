@@ -139,6 +139,107 @@ sequenceDiagram
 
 サーバーの作者がすることは、これまでの Events の設定を `createEventsTools` で包み、`registerEventsTools(server)` と `onPublish` を足すことだけ。イベントの定義（`match`、`transform`、`onSubscribe`、`check`）は、Events のクライアントとツールのエージェントで共通。
 
+### 比較：mcp-events-bridge を使わない場合
+
+同じアプリを、公式の Events だけで書いたもの。SDK 2.6 で Events がリリースされた後の形で、2.5 では動かない（2.5 には Events がなく、今は webhook-server で補っている）。エージェントは Events に対応していて、自分の webhook の受信口を持っている必要がある。
+
+```ts
+import { serve } from '@hono/node-server'
+import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
+import { nodeWebhookSender } from '@modelcontextprotocol/server/ext/events/node'
+import { createMcpHonoApp } from '@modelcontextprotocol/hono'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { AuthInfo } from '@modelcontextprotocol/server'
+import * as z from 'zod/v4'
+
+// 1. 利用者の見分け方（ブリッジありと同じ）。通知先の Slack は要らない。
+const users = new Map([
+  ['token-alice', { clientId: 'alice' }],
+  ['token-bob', { clientId: 'bob' }],
+])
+
+function authenticate(request: Request): AuthInfo | undefined {
+  const token = request.headers.get('authorization')?.replace(/^Bearer /, '')
+  const user = token === undefined ? undefined : users.get(token)
+  return user === undefined ? undefined : { token: token!, clientId: user.clientId, scopes: [] }
+}
+
+// 2. 保存先と参照は要らない。イベントの本文は webhook でエージェントに直接届く。
+
+// 3. Events。普通に作る。
+const events = new EventsExtension({
+  getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
+  webhookTtlMs: 24 * 60 * 60 * 1000,
+  webhookSender: nodeWebhookSender(), // エージェントが購読時に指定した URL に送る
+})
+
+// 4. イベントの定義（ブリッジありと同じ）
+const issueOpened = events.registerEvent('issue.opened', {
+  emitOnly: true,
+  description: 'An issue was opened in a repository',
+  inputSchema: z.object({ repo: z.string() }),
+  payloadSchema: z.object({ repo: z.string(), title: z.string(), url: z.string() }),
+  match: (_ctx, event, args) => event.data.repo === args.repo,
+})
+
+// 5. MCP サーバー。ツールは登録しない（events/* のメソッドを EventsExtension が出す）。
+const handler = createMcpHandler(
+  () => new McpServer({ name: 'issues', version: '1.0.0' }, { extensions: [events] }),
+)
+
+const app = createMcpHonoApp()
+
+app.all('/mcp', (c) => {
+  const authInfo = authenticate(c.req.raw)
+  if (authInfo === undefined) return c.json({ error: 'unauthorized' }, 401)
+  return handler.fetch(c.req.raw, { authInfo })
+})
+
+// 6. イベントの発生源（ブリッジありと同じ）
+app.post('/demo/issues', async (c) => {
+  const issue = await c.req.json<{ repo: string; title: string; url: string }>()
+  await issueOpened.emit({ data: issue })
+  return c.body(null, 202)
+})
+
+serve({ fetch: app.fetch, port: 3000 })
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 利用者
+    participant Agent as エージェント（Events 対応、受信口あり）
+    participant Server as MCP サーバー
+
+    User->>Agent: 「example/repo に issue ができたら教えて」
+    Agent->>Server: events/list
+    Server-->>Agent: issue.opened など
+    Agent->>Server: events/subscribe（issue.opened, repo: example/repo, delivery: url, secret）
+    Server->>Agent: 受信口に検証の POST
+    Agent-->>Server: チャレンジを返す
+    Server-->>Agent: 購読 ID、refreshBefore
+    Note over Server: issue ができて emit
+    Server->>Agent: 受信口に本文の POST（署名付き）
+    Agent->>Agent: 署名を確かめる
+    Agent->>User: 「新しい issue です：…」
+    Note over Agent,Server: refreshBefore の前に events/subscribe を送り直す
+```
+
+#### 違い
+
+| | ブリッジあり | ブリッジなし（公式だけ） |
+|---|---|---|
+| 対象のエージェント | ツールが使えれば何でもよい（古いプロトコルでもよい） | Events 対応で、外から届く https の受信口を持つもの |
+| サーバーの作者が足すもの | `createEventsTools`（`events` の作成を包む）、`registerEventsTools(server)`、`onPublish`、保存先 | なし |
+| イベントの定義 | 同じ | 同じ |
+| 届け方 | 参照だけをアプリのチャネル（Slack など）で送り、本文は `events_fetch` で取らせる | 本文を webhook でエージェントの受信口に直接送る |
+| サーバーが外へ送る先 | アプリが決めた通知先だけ | エージェントが購読時に指定した URL（公式の SSRF 対策と検証で守る） |
+| 本文の保存 | サーバー側に保存する（保存期間の管理が要る） | 保存しない |
+| エージェント側の仕事 | ツールを呼ぶだけ | 受信口、署名の確認、購読の更新 |
+
+ブリッジありのコードとの差分は、`createEventsTools` まわりと通知先、保存先だけで、イベントの定義と Hono のルートは変わらない。エージェントが Events に対応したら、サーバーはブリッジありのまま、Events のメソッドでもツールでも受けられる。
+
 ## 3. ツール
 
 Events のメソッドと同じ名前・引数・結果の形にそろえる。
