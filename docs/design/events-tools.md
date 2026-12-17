@@ -114,6 +114,29 @@ serve({ fetch: app.fetch, port: 3000 })
 3. エージェントが `events_fetch({ id: 'evt_…' })` で本文を取る。bob のトークンでは取れない
 4. Slack を見ていなかった間の分は `events_poll` で拾い直せる
 
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 利用者
+    participant Agent as エージェント
+    participant Server as MCP サーバー（＋ブリッジ）
+    participant Slack as 利用者の Slack
+
+    User->>Agent: 「example/repo に issue ができたら教えて」
+    Agent->>Server: events_list
+    Server-->>Agent: issue.opened など
+    Agent->>Server: events_subscribe（issue.opened, repo: example/repo）
+    Server-->>Agent: 購読できた
+    Note over Server: issue ができて emit
+    Server->>Server: 保存して参照を作る（alice の分）
+    Server->>Slack: onPublish がアプリの方法で送る：[mcp-events:events_fetch] issue.opened id=evt_…
+    Slack-->>Agent: エージェントが参照を読む
+    Agent->>Server: events_fetch（id）
+    Server-->>Agent: 本文（alice のものだけ）
+    Agent->>User: 「新しい issue です：…」
+    Note over Agent,Server: 見ていなかった間の分は events_poll で拾い直す
+```
+
 サーバーの作者がすることは、これまでの Events の設定を `createEventsTools` で包み、`registerEventsTools(server)` と `onPublish` を足すことだけ。イベントの定義（`match`、`transform`、`onSubscribe`、`check`）は、Events のクライアントとツールのエージェントで共通。
 
 ## 3. ツール
@@ -144,13 +167,31 @@ Events のメソッドと同じ名前・引数・結果の形にそろえる。
 
 ### 案 A：ブリッジ専用の内部接続を通して、公式の処理をそのまま使う（推奨）
 
-```
-エージェント ──tools/call（古いプロトコルでもよい）──▶ McpServer
-                                                      │ events_subscribe など
-                                                      ▼
-                         ブリッジ ──InMemoryTransport（2026-07-28、呼び出し元の authInfo 付き）──▶ 内部用 McpServer（同じ EventsExtension）
-                            ▲                                                                       │
-                            └──── webhookSender が内部の URL 宛ての POST を横取りして保存 ◀────────────┘
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Agent as エージェント
+    participant Public as 外向けの McpServer
+    participant Bridge as ブリッジ（createEventsTools）
+    participant Internal as 内部用 McpServer
+    participant Events as EventsExtension（共有）
+
+    Note over Agent,Public: 古いプロトコル（2025-11-25）でもよい
+    Agent->>Public: tools/call events_subscribe（name, arguments）
+    Public->>Bridge: ツールの処理（呼んだ相手の authInfo）
+    Bridge->>Internal: events/subscribe（2026-07-28、同じ authInfo、届け先は https://bridge.invalid/…）
+    Internal->>Events: 公式の購読処理（getPrincipal、onSubscribe）
+    Events->>Bridge: webhookSender で検証の POST（横取り）
+    Bridge-->>Events: チャレンジを返す
+    Events-->>Internal: 購読 ID、refreshBefore
+    Internal-->>Bridge: 結果
+    Bridge-->>Agent: ツールの結果（events/subscribe と同じ形）
+
+    Note over Events: アプリが emit
+    Events->>Bridge: webhookSender でイベントの POST（match、transform 済み、署名付き）
+    Bridge->>Bridge: 署名を確かめ、bridge.publish で保存（principal 付き）
+    Bridge-->>Events: 2xx
+    Bridge->>Bridge: onPublish(ref, principal)
 ```
 
 1. ブリッジは、同じ `EventsExtension` を持つ内部用の `McpServer` を 1 つ作り、`InMemoryTransport` で新しいプロトコルの接続を張る。`EventsExtension` の状態（購読、バッファ、リース）は拡張のインスタンスが持つので、外向けのサーバーと内部用のサーバーで共有される。
