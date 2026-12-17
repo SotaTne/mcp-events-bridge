@@ -15,34 +15,106 @@ MCP を知らない人でも、Events（SEP-3415）に対応していないエ�
 
 ## 2. 利用者（サーバーの作者）から見た形
 
+Hono で動かす完全な例。`createEventsTools` はまだないので今は動かないが、実装したらこのまま動くことを目標にする（実装時に `examples/` へ置き、型チェックとテストを通す）。
+
+```sh
+pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @mcp-events-bridge/webhook-server \
+  @modelcontextprotocol/server @modelcontextprotocol/hono hono @hono/node-server zod
+```
+
 ```ts
-import { createBridge, formatEventRef } from '@mcp-events-bridge/core'
+import { serve } from '@hono/node-server'
+import { createBridge, createMemoryStore, formatEventRef } from '@mcp-events-bridge/core'
 import { createEventsTools } from '@mcp-events-bridge/tools'
-import { EventsExtension } from '@mcp-events-bridge/webhook-server' // 2.6 では公式から
+import { EventsExtension } from '@mcp-events-bridge/webhook-server' // 2.6 では '@modelcontextprotocol/server/ext/events'
+import { nodeWebhookSender } from '@mcp-events-bridge/webhook-server/node'
+import { createMcpHonoApp } from '@modelcontextprotocol/hono'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { AuthInfo } from '@modelcontextprotocol/server'
+import * as z from 'zod/v4'
 
-const events = new EventsExtension({ getPrincipal, webhookTtlMs, webhookSender })
-const issueOpened = events.registerEvent('issue.opened', { emitOnly: true, inputSchema, payloadSchema, match, transform })
+// 1. 利用者の見分け方。ここでは固定のベアラーと利用者の表。実際のアプリでは、もともと使っている認証に置き換える。
+const users = new Map([
+  ['token-alice', { clientId: 'alice', slack: process.env.ALICE_SLACK_WEBHOOK_URL }],
+  ['token-bob', { clientId: 'bob', slack: process.env.BOB_SLACK_WEBHOOK_URL }],
+])
 
-const bridge = createBridge({ toolName: 'events_fetch', store })
-const tools = createEventsTools({
-  events,
+function authenticate(request: Request): AuthInfo | undefined {
+  const token = request.headers.get('authorization')?.replace(/^Bearer /, '')
+  const user = token === undefined ? undefined : users.get(token)
+  return user === undefined ? undefined : { token: token!, clientId: user.clientId, scopes: [] }
+}
+
+// 2. 保存先と参照。参照の通知を受けたエージェントは events_fetch で本文を取りに来る。
+const bridge = createBridge({ toolName: 'events_fetch', store: createMemoryStore() })
+
+// 3. Events とツール。events は createEventsTools の中で作る。wrap は webhookSender と
+//    trustedOrigins を包み、ブリッジ宛ての配信を横取りできるようにする。
+const { events, registerEventsTools } = createEventsTools({
   bridge,
   modes: ['poll', 'webhook'], // ['poll'] なら 2 つ、['webhook'] なら 4 つ、両方なら 5 つ
+  events: (wrap) =>
+    new EventsExtension(
+      wrap({
+        getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null, // authInfo から決める（7 章）
+        webhookTtlMs: 24 * 60 * 60 * 1000,
+        webhookSender: nodeWebhookSender(), // Events 対応のクライアント宛ての配信はこれまでどおり
+      }),
+    ),
+  // 参照ができたら呼ばれる。送り方と送り先はアプリが決める（ここでは利用者ごとの Slack）。
   onPublish: async (ref, { principal }) => {
-    await notify(principal, formatEventRef(ref)) // 送り方と送り先はアプリが決める
+    const slack = [...users.values()].find((user) => user.clientId === principal)?.slack
+    if (slack === undefined) return
+    await fetch(slack, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: formatEventRef(ref) }),
+    })
   },
 })
 
-createMcpHandler(() => {
-  const server = new McpServer(info, { extensions: [events] })
-  tools.register(server) // events_list などを登録する
+// 4. イベントの定義。Events のクライアントとツールのエージェントで共通。
+const issueOpened = events.registerEvent('issue.opened', {
+  emitOnly: true,
+  description: 'An issue was opened in a repository',
+  inputSchema: z.object({ repo: z.string() }),
+  payloadSchema: z.object({ repo: z.string(), title: z.string(), url: z.string() }),
+  match: (_ctx, event, args) => event.data.repo === args.repo, // 購読した repo のものだけ届ける
+})
+
+// 5. MCP サーバー。リクエストごとに作り、ツールを登録する。
+const handler = createMcpHandler(() => {
+  const server = new McpServer({ name: 'issues', version: '1.0.0' }, { extensions: [events] })
+  registerEventsTools(server) // events_list、events_subscribe、events_unsubscribe、events_poll、events_fetch
   return server
 })
 
-await issueOpened.emit({ data }) // これまでどおり。ツール経由の購読者にも届く
+const app = createMcpHonoApp()
+
+app.all('/mcp', (c) => {
+  const authInfo = authenticate(c.req.raw)
+  if (authInfo === undefined) return c.json({ error: 'unauthorized' }, 401)
+  return handler.fetch(c.req.raw, { authInfo })
+})
+
+// 6. イベントの発生源。ここでは例として HTTP で受けるが、実際には GitHub の webhook やアプリの処理から emit する。
+app.post('/demo/issues', async (c) => {
+  const issue = await c.req.json<{ repo: string; title: string; url: string }>()
+  await issueOpened.emit({ data: issue })
+  return c.body(null, 202)
+})
+
+serve({ fetch: app.fetch, port: 3000 })
 ```
 
-サーバーの作者がすることは、これまでの Events の設定に `createEventsTools` を 1 つ足すことだけ。イベントの定義（`match`、`transform`、`onSubscribe`、`check`）は、Events のクライアントとツールのエージェントで共通。
+エージェント（`Authorization: Bearer token-alice` で `http://localhost:3000/mcp` を追加したもの）から見ると、次のようにチャットだけで使える。
+
+1. 「example/repo に issue ができたら教えて」→ エージェントが `events_list` で `issue.opened` を見つけ、`events_subscribe({ name: 'issue.opened', arguments: { repo: 'example/repo' } })` を呼ぶ
+2. issue ができる（`/demo/issues` に POST）→ alice の Slack に `[mcp-events:events_fetch] issue.opened id=evt_…` が届く
+3. エージェントが `events_fetch({ id: 'evt_…' })` で本文を取る。bob のトークンでは取れない
+4. Slack を見ていなかった間の分は `events_poll` で拾い直せる
+
+サーバーの作者がすることは、これまでの Events の設定を `createEventsTools` で包み、`registerEventsTools(server)` と `onPublish` を足すことだけ。イベントの定義（`match`、`transform`、`onSubscribe`、`check`）は、Events のクライアントとツールのエージェントで共通。
 
 ## 3. ツール
 
@@ -83,7 +155,7 @@ Events のメソッドと同じ名前・引数・結果の形にそろえる。
 
 1. ブリッジは、同じ `EventsExtension` を持つ内部用の `McpServer` を 1 つ作り、`InMemoryTransport` で新しいプロトコルの接続を張る。`EventsExtension` の状態（購読、バッファ、リース）は拡張のインスタンスが持つので、外向けのサーバーと内部用のサーバーで共有される。
 2. ツールが呼ばれたら、同じ引数で `events/*` のリクエストを内部接続に送る。このとき、ツールを呼んだ相手の `authInfo` を付ける（`InMemoryTransport.send` の `options.authInfo`）。公式の `getPrincipal` は外から来たリクエストと同じ相手を見分ける。
-3. webhook の購読は、届け先 URL をブリッジ内部の URL（例：`https://bridge.invalid/<購読の鍵>`）にし、その起点を `trustedOrigins` に入れる。ブリッジは `webhookSender` を包み、内部の URL 宛ての POST だけを横取りして処理する（検証のチャレンジに答える、署名を確かめる、`bridge.publish` で保存する、`onPublish` を呼ぶ）。ほかの宛ては、アプリの元の `webhookSender` にそのまま渡す。
+3. webhook の購読は、届け先 URL をブリッジ内部の URL（例：`https://bridge.invalid/<購読の鍵>`）にし、その起点を `trustedOrigins` に入れる。2 章の `wrap` がこれを行う。ブリッジは `webhookSender` を包み、内部の URL 宛ての POST だけを横取りして処理する（検証のチャレンジに答える、署名を確かめる、`bridge.publish` で保存する、`onPublish` を呼ぶ）。ほかの宛ては、アプリの元の `webhookSender` にそのまま渡す。
 
 よいところ：
 - `match`、`transform`、`onSubscribe`、`check` の繰り返し、cursor、再送、`gap`、上限など、公式の振る舞いをすべてそのまま使える。ブリッジ側で作り直さない。
@@ -93,7 +165,7 @@ Events のメソッドと同じ名前・引数・結果の形にそろえる。
 弱いところ・確かめること（スパイクで確認する）：
 - `InMemoryTransport` で渡した `authInfo` が、公式の処理の `ctx.http?.authInfo` に届くか。届かなければ、`getPrincipal` を包む必要がある。
 - アプリの `getPrincipal` が `authInfo` 以外（IP やヘッダー）で相手を見分けている場合は、内部接続では同じ結果にならない。`getPrincipal` は `authInfo` から決めることを前提条件として書く。
-- 内部の URL は `https` で、アプリの `trustedOrigins` に足す必要がある。`createEventsTools` が `EventsExtension` を作る前に起点を返す形にするか、作者に足してもらう。
+- 内部の URL は `https` で、`trustedOrigins` に足す必要がある。2 章のとおり、`createEventsTools` が `EventsExtension` の作成を受け持ち、`wrap` で足す。
 - 内部用 `McpServer` 1 つで、多くの相手の呼び出しを同時にさばけるか（リクエストごとに `authInfo` が違うだけなので、さばけるはず）。
 
 ### 案 B：イベントの定義を横取りして、配信をブリッジで作り直す
@@ -152,7 +224,7 @@ Events のメソッドと同じ名前・引数・結果の形にそろえる。
 
 ## 9. 未決
 
-1. 内部の URL の起点を、作者の `trustedOrigins` にどう入れてもらうか（`createEventsTools` が先に起点を返す、`EventsExtension` を包んで作る、など）。
+1. `createEventsTools` が `EventsExtension` の作成を受け持つ形（2 章の `events: (wrap) => …`）でよいか。作者が `webhookSender` や `trustedOrigins` を自分で包む形よりは間違いにくいが、作り方が普通の Events と少し変わる。
 2. 保存期間と、取り出されなかったイベントの扱い。
 3. `onPublish` が失敗したときに、再送するか（今は再送しない）。
 4. ツールの名前を変えられるようにするか（`events_` の接頭辞を、複数のサーバーで衝突しないように変えたい場合）。
