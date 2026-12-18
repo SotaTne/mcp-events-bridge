@@ -1,31 +1,21 @@
-import { expect, it } from 'vitest'
-import { auth, observe, params } from '../tests/observe'
+import { Client, ProtocolError } from '@modelcontextprotocol/client'
+import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import { expect, it, vi } from 'vitest'
+import { createPolling } from './poll'
 
-it('does not fetch descriptors for plain poll or retry unrelated failures', async () => {
-  const { pipe, methods, close } = observe()
-  await pipe.poll({ name: 'plain' }, auth)
-  await expect(pipe.poll({ name: 'missing' }, auth)).rejects.toThrow()
-  expect(methods()).toEqual(['server/discover', 'events/poll', 'server/discover', 'events/poll'])
-  expect(close).toHaveBeenCalledTimes(2)
-})
-
-it('learns the missing declaration once and rebuilds headers from the next caller', async () => {
-  const { pipe, methods } = observe()
-  await pipe.poll(params, auth)
-  await pipe.poll({ name: 'tagged', arguments: { key: 'new' } }, { ...auth, clientId: 'other' })
-  expect(methods()).toEqual([
-    'server/discover',
-    'events/poll',
-    'events/list',
-    'events/poll',
-    'server/discover',
-    'events/poll',
-  ])
-})
-
-it('uses an earlier list to avoid even the first header mismatch', async () => {
-  const { pipe, methods } = observe()
-  await pipe.list({}, auth)
-  await pipe.poll(params, auth)
-  expect(methods()).toEqual(['server/discover', 'events/list', 'server/discover', 'events/poll'])
+it('does not repeat a rejected request when refreshing cannot change the headers', async () => {
+  const client = new Client({ name: 'test', version: '1' })
+  const receiver = new EventsClientExtension()
+  const failure = new ProtocolError(-32020, 'header mismatch')
+  const request = vi.spyOn(client, 'request').mockRejectedValue(failure)
+  const list = vi.spyOn(receiver, 'list').mockResolvedValue({ events: [] })
+  const { poll } = createPolling({
+    open: vi.fn(),
+    once: (_, run) => run({ client, receiver, connect: async () => {}, close: async () => {} }),
+  })
+  await expect(poll({ name: 'event' }, { clientId: 'a', token: 'test', scopes: [] })).rejects.toBe(
+    failure,
+  )
+  expect(list).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledOnce()
 })

@@ -1,24 +1,26 @@
-import { expect, it } from 'vitest'
-import { auth, observe, params } from '../tests/observe'
+import { Client } from '@modelcontextprotocol/client'
+import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import { expect, it, vi } from 'vitest'
+import { createSubscribe } from './subscription'
 
-it('never opens a transport for a pre-aborted subscription', async () => {
-  const { pipe, methods, close } = observe()
-  await expect(pipe.subscribe(params, auth, AbortSignal.abort())).rejects.toMatchObject({
-    name: 'AbortError',
+it('closes exactly once when setup is aborted during subscribe', async () => {
+  const abort = new AbortController()
+  const close = vi.fn(async () => {})
+  const receiver = new EventsClientExtension()
+  const failure = new Error('connection closed')
+  vi.spyOn(receiver, 'subscribe').mockImplementationOnce(async () => {
+    abort.abort()
+    throw failure
   })
-  expect(methods()).toEqual([])
-  expect(close).not.toHaveBeenCalled()
-})
-
-it('uses only the push stream and releases the client on cancel', async () => {
-  const { pipe, methods, close, network } = observe()
-  const stream = await pipe.subscribe(params, auth)
-  try {
-    expect(methods()).toEqual(['server/discover', 'events/list', 'events/stream'])
-    expect(close).not.toHaveBeenCalled()
-    expect(network).not.toHaveBeenCalled()
-  } finally {
-    await stream.cancel()
-  }
+  const open = () => ({
+    client: new Client({ name: 'test', version: '1' }),
+    connect: async () => {},
+    close,
+    receiver,
+  })
+  const subscribe = createSubscribe({ open, once: vi.fn() }, vi.fn())
+  await expect(
+    subscribe({ name: 'event' }, { clientId: 'a', token: 'test', scopes: [] }, abort.signal),
+  ).rejects.toBe(failure)
   expect(close).toHaveBeenCalledOnce()
 })
