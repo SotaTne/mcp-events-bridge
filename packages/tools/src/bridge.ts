@@ -35,12 +35,12 @@ export function createEventsBridge(options: EventsBridgeOptions) {
 export function createBridgeWithPipe(pipe: EventPipe, options: BridgeOptions) {
   const modes: readonly string[] = options.modes ?? ['poll', 'subscribe']
   const poll = modes.includes('poll')
-  const push = modes.includes('subscribe')
+  const subscribe = modes.includes('subscribe')
   const notify = options.onPublish
-  if (push && !notify) throw new TypeError('Subscriptions require onPublish')
+  if (subscribe && !notify) throw new TypeError('Subscriptions require onPublish')
 
   const subscriptions =
-    push && notify
+    subscribe && notify
       ? createSubscriptions(pipe, options.store ?? createMemoryStore(), notify, options.onError)
       : undefined
   let closed = false
@@ -58,7 +58,9 @@ export function createBridgeWithPipe(pipe: EventPipe, options: BridgeOptions) {
       const events = page.events
         .map((e) => ({
           ...e,
-          delivery: e.delivery.filter((mode) => (mode === 'poll' ? poll : mode === 'push' && push)),
+          delivery: e.delivery.filter((mode) =>
+            mode === 'poll' ? poll : mode === 'push' && subscribe,
+          ),
         }))
         .filter((e) => e.delivery.length)
       return { ...page, events }
