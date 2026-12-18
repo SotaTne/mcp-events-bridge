@@ -8,15 +8,17 @@ The core package owns storage and references. The tools package adds either a fe
 
 ## One fetch path for push and webhook
 
-Choose one delivery method per subscription. The agent receives a reference and calls the same fetch tool for either source.
+Agents A and B subscribe directly. Only agent C needs the bridge. Choose one delivery method per subscription. The agent receives a reference and calls the same fetch tool for either source.
 
 ```mermaid
 flowchart LR
-  Push[Push stream] --> Pipe
-  Webhook[Verified webhook] --> Pipe
-  Pipe -->|publish| Store[(Event store)]
-  Pipe -->|onPublish| Agent
-  Agent -->|events_fetch by ID| Store
+  Events[EventsExtension] -->|Direct webhook| A[Agent A]
+  Events -->|Direct push| B[Agent B]
+  Events -->|Push or webhook| Pipe
+  Pipe -->|publish| Bridge
+  Bridge --> Store[(Event store)]
+  Pipe -->|onPublish with reference| C[Agent C]
+  C -->|events_fetch by ID| Bridge
 ```
 
 [Mermaid source](pipe.mmd) · [Pipe setup](../packages/pipe/README.md)

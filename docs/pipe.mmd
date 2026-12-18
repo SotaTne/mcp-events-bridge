@@ -1,6 +1,8 @@
 flowchart LR
-  Push[Push stream] --> Pipe
-  Webhook[Verified webhook] --> Pipe
-  Pipe -->|publish| Store[(Event store)]
-  Pipe -->|onPublish| Agent
-  Agent -->|events_fetch by ID| Store
+  Events[EventsExtension] -->|Direct webhook| A[Agent A]
+  Events -->|Direct push| B[Agent B]
+  Events -->|Push or webhook| Pipe
+  Pipe -->|publish| Bridge
+  Bridge --> Store[(Event store)]
+  Pipe -->|onPublish with reference| C[Agent C]
+  C -->|events_fetch by ID| Bridge
