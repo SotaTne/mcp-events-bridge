@@ -17,3 +17,10 @@ const { protocolEra, eventCount } = await pipe.check(authInfo)
 ```
 
 The check confirms discovery and listing only. Exercise a real subscription to verify delivery. A normal poll needs no prior check. After a list or check, the pipe reuses the registry's validated header paths and names. It builds header values from each request's arguments. On a header mismatch it refreshes the declarations and retries once only if the outgoing headers change.
+
+## Source map
+
+[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). [connection.ts](src/connection.ts) owns the local handler and creates an authenticated SDK client for each operation.
+
+- Single calls use `once`, which closes the client in a finally block. [poll.ts](src/poll.ts) shares the descriptor cache between listing, diagnostics and polling. [param-headers.ts](src/param-headers.ts) encodes values for each request.
+- [subscription.ts](src/subscription.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
