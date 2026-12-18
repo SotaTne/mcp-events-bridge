@@ -3,7 +3,7 @@ import { McpServer, createMcpHandler, type ServerContext } from '@modelcontextpr
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 import { expect, it, vi } from 'vitest'
-import { createEventsTools } from '../src/index'
+import { createEventsBridge, registerEventsTools } from '../src/index'
 
 const info = { name: 'test', version: '1' }
 const target = { name: 'todo.created', arguments: {} }
@@ -24,14 +24,14 @@ function setup(mode?: 'poll' | 'subscribe') {
       ended(ctx.principal)
     },
   })
-  const bridge = createEventsTools(
+  const bridge = createEventsBridge(
     mode === 'poll'
       ? { events, getPrincipal, onError, modes: ['poll'] }
       : { events, getPrincipal, onPublish, onError, modes: mode ? ['subscribe'] : undefined },
   )
   const handler = createMcpHandler(() => {
     const server = new McpServer(info, { extensions: [events] })
-    bridge.registerTools(server)
+    registerEventsTools(server, bridge)
     return server
   })
   async function call(
