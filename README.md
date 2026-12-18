@@ -4,7 +4,9 @@ English | [日本語](./README-ja.md)
 
 Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to fetch event payloads by ID. Your app sends a short reference through a channel the agent can read.
 
-**Status** • Design for v0.0.1. The examples describe the proposed API. Implementation and npm publication are pending.
+[Architecture and sequence diagrams](docs/architecture.md)
+
+With SDK 2.6.x, [createEventsTools](packages/tools/README.md) supports one-shot polling and long-running push subscriptions. The example below uses fetch only.
 
 ## Philosophy
 
@@ -55,22 +57,18 @@ Specify a unique `toolName` for each bridge. The fetch tool is a regular MCP too
 
 - [core](packages/core/README.md) — store events and format references
 - [tools](packages/tools/README.md) — register the fetch tool on an existing server
-- [webhook](packages/webhook/README.md) — optional temporary MCP Events webhook polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)
+- [webhook-client](packages/webhook-client/README.md) / [webhook-server](packages/webhook-server/README.md) — SDK 2.5.x
 
 ## Roadmap
 
 ### v0.0.1
 
-- [ ] Core
+- [x] Core
 - [ ] MCP tools
-- [ ] Webhook support
+- [x] Webhook support
 - [ ] Runnable examples
 - [ ] Documentation
 - [ ] Publish to npm
-
-### Future
-
-- [ ] Retire `@mcp-events-bridge/webhook` once [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) is released and verified compatible with a single import change.
 
 ## Contributing
 
