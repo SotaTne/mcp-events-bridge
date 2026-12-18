@@ -8,6 +8,7 @@ export default defineConfig({
   sourcemap: true,
   publint: { strict: true },
   deps: {
-    neverBundle: [/^@mcp-events-bridge\//, /^@modelcontextprotocol\//],
+    alwaysBundle: ['@mcp-events-bridge/pipe'],
+    neverBundle: [/^@mcp-events-bridge\/core$/, /^@modelcontextprotocol\//],
   },
 })

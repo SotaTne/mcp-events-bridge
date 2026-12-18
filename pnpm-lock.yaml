@@ -207,10 +207,10 @@ importers:
         version: link:../../packages/tools
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)
+        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -231,8 +231,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
     devDependencies:
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
@@ -295,16 +295,25 @@ importers:
       '@mcp-events-bridge/core':
         specifier: workspace:*
         version: link:../core
+      '@modelcontextprotocol/client':
+        specifier: ~2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/core':
+        specifier: ~2.6.0
+        version: 2.6.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@mcp-events-bridge/pipe':
+        specifier: workspace:*
+        version: link:../pipe
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
-      '@modelcontextprotocol/client':
-        specifier: ^2.5.0
-        version: 2.5.0
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       publint:
         specifier: ^0.3.25
         version: 0.3.25
@@ -397,14 +406,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/client':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)
+        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -1896,9 +1905,9 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)':
+  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)':
     dependencies:
-      '@modelcontextprotocol/server': 2.5.0
+      '@modelcontextprotocol/server': 2.6.0
       hono: 4.13.27
 
   '@modelcontextprotocol/server@2.5.0':
