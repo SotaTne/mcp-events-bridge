@@ -4,11 +4,80 @@ The app chooses a delivery path per recipient. For example, it can keep sending 
 
 ## Package boundaries
 
-The pnpm workspace publishes three packages. There is no combined package: an app that serves the fetch tool installs core and tools, and an app that only publishes events installs core.
+The core package owns storage and references. The tools package adds either a fetch-only tool or poll and subscription tools using the official SDK 2.6.x. The legacy webhook-client and webhook-server packages target SDK 2.5.x and are independent of this path.
 
-- **core** owns storage, reference creation and formatting. Keep SDK and framework types out of its public API.
-- **tools** uses core and the official MCP server SDK to register a read-only fetch tool.
-- **webhook** is a temporary webhook-mode polyfill matching [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) (`0652cc374d782b694fe0bbde886c26e871112a7a`) with `@modelcontextprotocol/client` as a peer dependency and no dependency on other bridge packages. It intentionally adds no custom APIs so users migrate with a single import change.
+## How a tool call reaches Events
+
+This is the target architecture for SDK 2.6.x. The public server accepts ordinary tools from older agents. The application creates one EventsExtension and one bridge per process, then registers tools on each public server instance. The internal server exposes only Events. The private pipe package is bundled into tools. Removing the tool registration and closing the bridge leaves native consumers and event definitions intact.
+
+```mermaid
+flowchart LR
+  Agent -->|tools/call| Tools[tools]
+  Tools -->|list, poll, subscribe| Pipe[pipe · private]
+  Pipe --> Client[SDK Client]
+  Client -->|local fetch| Handler[Private MCP handler]
+  Handler --> Events[Shared EventsExtension]
+  App -->|emit| Events
+  Native[Native agent] <-->|MCP Events| Events
+  Tools -->|publish and fetch| Core[core]
+  Core --> Store[(EventStore)]
+```
+
+### Single poll
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant T as Tools
+  participant P as Pipe
+  participant E as EventsExtension
+  A->>T: events_poll(name, arguments, cursor)
+  T->>P: poll(params, verified authInfo)
+  P->>E: events/poll via local handler
+  E-->>P: events, cursor and replay status
+  P-->>T: SDK result, temporary client closed
+  T-->>A: structuredContent and JSON text
+```
+
+Poll works without a notification channel. Pass the cursor back on the next call. A missing or null cursor starts from now. The SDK owns leases and replay limits. Check truncated and hasMore. Poll cannot discover stored references or guarantee recovery after downtime.
+
+### Continuing subscription
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant T as Tools
+  participant P as Pipe
+  participant E as EventsExtension
+  participant S as Store
+  participant N as App notifier
+  A->>T: events_subscribe
+  T->>P: subscribe with verified identity
+  P->>E: events/stream
+  E-->>P: active
+  T-->>A: subscription ID
+  Note over A,T: Agent can disconnect
+  E-->>P: matched and transformed event
+  P-->>T: async iterator
+  T->>S: save in principal scope
+  S-->>T: saved
+  T->>N: onPublish(ref, principal)
+  N-->>A: reference only
+  A->>T: events_fetch(id) with fresh authentication
+  T->>S: read in caller scope
+  S-->>T: payload or missing
+  T-->>A: tool result
+  A->>T: events_unsubscribe(name, arguments)
+  T->>P: cancel and close
+```
+
+## Lifetime and failures
+
+An older client calls a normal MCP tool. Each distinct subscription gets a dedicated SDK client with EventsClientExtension. StreamableHTTPClientTransport routes fetch directly to a private createMcpHandler in the same process. Only the EventsExtension instance is shared with the public server. No listener, outbound request or webhook receiver is needed. The SDK handles push, filtering, transformation and stream recovery. The bridge consumes the async iterator, stores each payload under a principal-prefixed key and passes a reference to the application.
+
+The process retains the original authInfo for the subscription lifetime. Expiry stops delivery when expiresAt is supplied. Earlier revocation requires application enforcement. Cancel subscriptions when access changes. No automatic restoration, cross-replica coordination or durable inbox is provided. Use a single long-lived owner for each subscription. Budget one stream and one client per active subscription. An agent disconnect leaves these running. Shutdown cancels streams but does not drain application callbacks already in flight.
+
+Report errors through a non-throwing onError callback. A storage failure ends consumption. A failed notification leaves the event stored and consumption continues. The app owns retries. A gap report means events may have been skipped.
 
 ## One event, two requests
 
@@ -22,5 +91,3 @@ A reference carries the retrieval tool because an out-of-band message loses MCP 
 ## Limits
 
 Two store operations support lookup by known ID. They do not provide unread discovery, atomic deduplication or guaranteed delivery. An agent without a notification channel needs an external inbox. The core bridge does not select clients or manage subscriptions.
-
-The optional `@mcp-events-bridge/webhook` package mirrors [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209)'s webhook-mode behavior (acknowledging `2xx` once queued in memory, without guaranteeing persistence before ack), omits `poll` and `push`, and will be deprecated once the official SDK ships and verifies drop-in `import` compatibility against the [webhook package README](../packages/webhook/README.md).
