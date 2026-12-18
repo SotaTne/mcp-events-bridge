@@ -1,6 +1,6 @@
 # @mcp-events-bridge/core
 
-Proposed v0.0.1 API. Store an event and return a reference without sending a notification.
+Store an event and return a reference without sending a notification.
 
 ```ts
 interface Event<T = unknown> {

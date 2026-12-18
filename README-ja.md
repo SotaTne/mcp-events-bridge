@@ -4,7 +4,9 @@
 
 [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を取得できるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
 
-**開発状況**　v0.0.1の設計段階です。以下は予定しているAPIで、実装とnpm公開はこれからです。
+[構成図と処理の流れ](docs/architecture.md)
+
+SDK 2.6.x では、[createEventsTools](packages/tools/README.md) で単発の poll と push の代理購読を提供します。代理購読には常駐プロセスが必要です。以下は取得専用の例です。
 
 ## 設計思想
 
@@ -55,22 +57,18 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
-- [webhook](packages/webhook/README.md) — [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) 準拠の暫定MCP Events Webhook Polyfill
+- [webhook-client](packages/webhook-client/README.md) / [webhook-server](packages/webhook-server/README.md) — SDK 2.5.x
 
 ## ロードマップ
 
 ### v0.0.1
 
-- [ ] Core
+- [x] Core
 - [ ] MCPツール
-- [ ] Webhook対応
+- [x] Webhook対応
 - [ ] 実行可能なサンプル
 - [ ] ドキュメント
 - [ ] npm公開
-
-### 今後
-
-- [ ] [SDK PR #3209](https://github.com/modelcontextprotocol/typescript-sdk/pull/3209) のリリース後に1行のimport変更での互換性を検証し、`@mcp-events-bridge/webhook` を廃止する
 
 ## 開発への参加
 

@@ -12,4 +12,6 @@ Treat notifications as forgeable. Allow only expected tools on trusted servers. 
 
 ## Storage and failure
 
-Keep secrets and raw payloads out of logs. Set retention in the store. Memory storage loses data on restart. Test that another tenant cannot retrieve the event, and for custom webhook handlers ensure a failed durable write cannot produce a successful webhook acknowledgment. Note that the temporary `@mcp-events-bridge/webhook` polyfill follows PR #3209's in-memory queue `2xx` behavior, so events queued in memory can be lost if the process exits before persistence.
+Keep secrets and raw payloads out of logs. Set retention in the store. Memory storage loses data on restart. Test that another tenant cannot retrieve the event, and for custom webhook handlers ensure a failed durable write cannot produce a successful webhook acknowledgment.
+
+For internal Events calls, forward only verified authInfo. Derive the same tenant and subject on both handlers from authInfo alone. Check authorization in event definitions and on subsequent reads. Application middleware on the public HTTP route does not run on internal requests. The app must handle revocation before token expiry. The legacy SDK 2.5 webhook client can acknowledge an in-memory queue before durable storage.
