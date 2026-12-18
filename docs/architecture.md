@@ -23,6 +23,13 @@ flowchart LR
   Core --> Store[(EventStore)]
 ```
 
+### Tool registration and lifetime
+
+1. The app calls `createEventsBridge` once. The bridge owns the pipe and any active subscriptions. Poll-only bridges skip subscription state and storage.
+2. For each public server, `registerEventsTools(server, bridge)` uses only `Pick<McpServer, "registerTool">`. It returns the SDK registration handles. Registration opens no event connections.
+3. Internal tool definitions validate inputs through the SDK, resolve the authenticated caller and format MCP results. The bridge filters delivery modes and runs operations for that caller.
+4. Closing a request server leaves subscriptions running. The app calls `await bridge.close()` at shutdown.
+
 ### Single poll
 
 ```mermaid

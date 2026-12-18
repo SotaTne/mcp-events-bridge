@@ -6,7 +6,7 @@
 
 [構成図と処理の流れ](docs/architecture.md)
 
-SDK 2.6.x では、[createEventsTools](packages/tools/README.md) で単発の poll と push の代理購読を提供します。代理購読には常駐プロセスが必要です。以下は取得専用の例です。
+SDK 2.6.x では、[createEventsBridge](packages/tools/README.md) で単発の poll と push の代理購読を提供します。代理購読には常駐プロセスが必要です。以下は取得専用の例です。
 
 ## 設計思想
 

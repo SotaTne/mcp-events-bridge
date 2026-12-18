@@ -26,11 +26,11 @@ Use the official MCP server SDK 2.6.x in a long-running process. Create the exte
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { formatEventRef } from '@mcp-events-bridge/core'
-import { createEventsTools } from '@mcp-events-bridge/tools'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-bridge/tools'
 
 const events = new EventsExtension({ getPrincipal })
 // Register event definitions on events, including per-recipient access checks.
-const bridge = createEventsTools({
+const bridge = createEventsBridge({
   events,
   getPrincipal,
   store,
@@ -40,7 +40,7 @@ const bridge = createEventsTools({
 
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
-  bridge.registerTools(server)
+  registerEventsTools(server, bridge)
   return server
 })
 ```
