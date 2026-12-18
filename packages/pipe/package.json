@@ -1,0 +1,24 @@
+{
+  "name": "@mcp-events-bridge/pipe",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "~2.6.0",
+    "@modelcontextprotocol/core": "~2.6.0",
+    "@modelcontextprotocol/server": "~2.6.0"
+  },
+  "devDependencies": {
+    "@mcp-events-bridge/typescript-config": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,1 @@
+export { createEventPipe } from './pipe'
