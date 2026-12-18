@@ -3,9 +3,11 @@ import type { SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from './connection'
 
+export type SubscriptionParams = Omit<SubscribeOptions, 'delivery'>
+
 export function createSubscribe({ open }: Connections, onError: (error: Error) => void) {
   return async function subscribe(
-    params: Omit<SubscribeOptions, 'delivery'>,
+    params: SubscriptionParams,
     auth: AuthInfo,
     signal?: AbortSignal,
     webhook?: WebhookReceiver,
