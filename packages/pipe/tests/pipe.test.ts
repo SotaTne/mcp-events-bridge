@@ -59,7 +59,7 @@ it('isolates simultaneous poll leases and applies the authenticated match', asyn
   expect(results.map((r) => r.events.map((e) => e.data))).toEqual([[{ seq: 1 }], []])
 })
 
-it('recovers after the registry changes the mirrored header', async () => {
+it('uses the updated header when the registry changes after listing', async () => {
   const { pipe, todo } = setup()
   await pipe.list({}, auth)
   todo.update({
