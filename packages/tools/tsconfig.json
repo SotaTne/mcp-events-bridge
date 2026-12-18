@@ -1,4 +1,5 @@
 {
   "extends": "@mcp-events-bridge/typescript-config/base.json",
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "../pipe/src"],
+  "exclude": ["../pipe/src/**/*.test.ts"]
 }

@@ -8,9 +8,8 @@ import { createSubscriptions } from './subscriptions'
 import type { EventsExtension, EventsOptions } from '@modelcontextprotocol/server/ext/events'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 
-export type EventsBridgeOptions = {
+type BridgeOptions = {
   onError(error: unknown): void
-  events: EventsExtension
   getPrincipal: NonNullable<EventsOptions['getPrincipal']>
 } & (
   | {
@@ -24,10 +23,16 @@ export type EventsBridgeOptions = {
   | { modes: readonly ['poll']; store?: never; onPublish?: never }
 )
 
+export type EventsBridgeOptions = BridgeOptions & { events: EventsExtension }
+type EventPipe = Pick<ReturnType<typeof createEventPipe>, 'list' | 'poll' | 'subscribe'>
+
 export type EventsBridge = ReturnType<typeof createEventsBridge>
 
 export function createEventsBridge(options: EventsBridgeOptions) {
-  const pipe = createEventPipe(options.events, options.onError)
+  return createBridgeWithPipe(createEventPipe(options.events, options.onError), options)
+}
+
+export function createBridgeWithPipe(pipe: EventPipe, options: BridgeOptions) {
   const modes: readonly string[] = options.modes ?? ['poll', 'subscribe']
   const poll = modes.includes('poll')
   const push = modes.includes('subscribe')
