@@ -1,3 +1,4 @@
+import type { WebhookReceiver } from './webhook'
 import type { SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from './connection'
@@ -7,9 +8,10 @@ export function createSubscribe({ open }: Connections, onError: (error: Error) =
     params: Omit<SubscribeOptions, 'delivery'>,
     auth: AuthInfo,
     signal?: AbortSignal,
+    webhook?: WebhookReceiver,
   ) {
     signal?.throwIfAborted()
-    const pipe = open(auth)
+    const pipe = open(auth, webhook)
     let closing: Promise<void> | undefined
     function close() {
       signal?.removeEventListener('abort', abort)
@@ -21,7 +23,10 @@ export function createSubscribe({ open }: Connections, onError: (error: Error) =
     try {
       signal?.addEventListener('abort', abort, { once: true })
       await pipe.connect()
-      const stream = await pipe.receiver.subscribe({ ...params, delivery: 'push' })
+      const stream = await pipe.receiver.subscribe({
+        ...params,
+        delivery: webhook ? 'webhook' : 'push',
+      })
       signal?.throwIfAborted()
       return {
         get cursor() {

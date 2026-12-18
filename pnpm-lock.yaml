@@ -271,6 +271,9 @@ importers:
         specifier: ~2.6.0
         version: 2.6.0
     devDependencies:
+      '@mcp-events-bridge/core':
+        specifier: workspace:*
+        version: link:../core
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

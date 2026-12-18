@@ -1,3 +1,4 @@
+import type { WebhookReceiver } from './webhook'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
@@ -9,8 +10,9 @@ export function createConnections(events: EventsExtension, onError: (error: Erro
   const handler = createMcpHandler(() => new McpServer(info, { extensions: [events] }))
   const endpoint = new URL('https://bridge.invalid/mcp')
 
-  function open(authInfo: AuthInfo) {
-    const receiver = new EventsClientExtension()
+  function open(authInfo: AuthInfo, webhook?: WebhookReceiver) {
+    const route = webhook?.open()
+    const receiver = route?.receiver ?? new EventsClientExtension()
     const client = new Client(info, {
       versionNegotiation: { mode: 'auto' },
       extensions: [receiver],
@@ -23,7 +25,13 @@ export function createConnections(events: EventsExtension, onError: (error: Erro
       client,
       receiver,
       connect: () => client.connect(transport),
-      close: () => client.close(),
+      close: async () => {
+        try {
+          await client.close()
+        } finally {
+          route?.remove()
+        }
+      },
     }
   }
 
