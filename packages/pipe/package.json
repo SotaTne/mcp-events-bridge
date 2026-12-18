@@ -16,7 +16,6 @@
     "@modelcontextprotocol/server": "~2.6.0"
   },
   "devDependencies": {
-    "@mcp-events-bridge/core": "workspace:*",
     "@mcp-events-bridge/typescript-config": "workspace:*",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",

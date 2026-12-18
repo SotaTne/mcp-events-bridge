@@ -4,8 +4,6 @@ English | [日本語](./README-ja.md)
 
 Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to fetch event payloads by ID. Your app sends a short reference through a channel the agent can read.
 
-Choose delivery per recipient. Agents that support push or webhooks can keep receiving events directly. Use the bridge for agents that need a fetch tool.
-
 [Architecture and sequence diagrams](docs/architecture.md)
 
 With SDK 2.6.x, [createEventsTools](packages/tools/README.md) supports one-shot polling and long-running push subscriptions. The example below uses fetch only.
