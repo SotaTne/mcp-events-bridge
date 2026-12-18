@@ -4,9 +4,8 @@ import {
   type PollEventsRequestParams,
   type ListEventsRequestParams,
 } from '@modelcontextprotocol/core/ext/events'
-import { ProtocolError } from '@modelcontextprotocol/client'
-import { paramHeaders } from './param-headers'
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+
+import { Client, ProtocolError, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import {
   EventsClientExtension,
   type SubscribeOptions,
@@ -14,11 +13,26 @@ import {
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
 import type { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 
+import { buildMcpParamHeaders, scanXMcpHeaderDeclarations } from './param-headers'
+
 // Only the Events extension is shared. The internal endpoint is never mounted.
 export function createEventPipe(events: EventsExtension, onError: (error: Error) => void) {
   const info = { name: 'mcp-events-bridge', version: '0.0.1' }
   const handler = createMcpHandler(() => new McpServer(info, { extensions: [events] }))
   const endpoint = new URL('https://bridge.invalid/mcp')
+
+  // Input schemas belong to the shared registry. Auth and delivery modes vary per call.
+  const declarations = new Map<string, ReturnType<typeof scanXMcpHeaderDeclarations>>()
+  async function list(receiver: EventsClientExtension, params: ListEventsRequestParams = {}) {
+    const page = await receiver.list(params)
+    if (params.cursor === undefined) declarations.clear()
+    for (const event of page.events) {
+      const fields = scanXMcpHeaderDeclarations(event.inputSchema)
+      if (fields.length) declarations.set(event.name, fields)
+      else declarations.delete(event.name)
+    }
+    return page
+  }
 
   function open(authInfo: AuthInfo) {
     const receiver = new EventsClientExtension()
@@ -48,23 +62,31 @@ export function createEventPipe(events: EventsExtension, onError: (error: Error)
   }
 
   return {
+    check: (auth: AuthInfo) =>
+      once(auth, async ({ client, receiver }) => {
+        const page = await list(receiver)
+        return { protocolEra: client.getProtocolEra(), eventCount: page.events.length }
+      }),
     list: (params: ListEventsRequestParams, auth: AuthInfo) =>
-      once(auth, (p) => p.receiver.list(params)),
+      once(auth, (p) => list(p.receiver, params)),
     poll: (params: PollEventsRequestParams, auth: AuthInfo) =>
       once(auth, async ({ client, receiver }) => {
         const send = (headers?: Record<string, string>) =>
           client.request({ method: EVENTS_POLL_METHOD, params }, PollEventsResultSchema, {
             headers,
           })
+        const headers = () =>
+          buildMcpParamHeaders(declarations.get(params.name) ?? [], params.arguments)
+        const initial = headers()
         try {
-          return await send()
+          return await send(initial)
         } catch (error) {
           // The SDK rejects missing mirrored headers before dispatching the poll.
           if (!(error instanceof ProtocolError) || error.code !== -32020) throw error
-          const page = await receiver.list()
-          const schema = page.events.find((e) => e.name === params.name)?.inputSchema
-          if (!schema) throw error
-          return send(paramHeaders(schema, params.arguments))
+          await list(receiver)
+          const refreshed = headers()
+          if (JSON.stringify(initial) === JSON.stringify(refreshed)) throw error
+          return send(refreshed)
         }
       }),
     async subscribe(
