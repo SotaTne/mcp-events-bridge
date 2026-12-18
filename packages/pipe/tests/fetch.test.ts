@@ -31,7 +31,7 @@ function setup() {
   return { webhook, posts, pipe, bridge, onError, todo }
 }
 
-it.each(['push', 'webhook'])('publishes a fetchable reference via %s', async (mode) => {
+it.each(['push', 'webhook'])('%s で受信したイベントを参照 ID で取得できる', async (mode) => {
   const { webhook, posts, pipe, bridge, onError, todo } = setup()
   const onPublish = vi.fn(async (ref: EventRef) => {
     expect(await bridge.fetch(ref.id)).toMatchObject({ name: params.name, data: { seq: 1 } })
@@ -65,7 +65,7 @@ it.each(['push', 'webhook'])('publishes a fetchable reference via %s', async (mo
   if (mode === 'webhook') expect((await webhook.handle(posts[0]!)).status).toBe(404)
 })
 
-it('keeps stored events on notification failure and skips failed writes without retrying', async () => {
+it('保存失敗時は通知せず、通知失敗時は保存内容を残し、どちらも再試行しない', async () => {
   const { pipe, bridge, onError, todo } = setup()
   const publish = vi.spyOn(bridge, 'publish').mockRejectedValueOnce(new Error('write'))
   const onPublish = vi.fn(async (_ref: EventRef) => {}).mockRejectedValueOnce(new Error('notify'))
@@ -83,7 +83,7 @@ it('keeps stored events on notification failure and skips failed writes without 
   }
 })
 
-it('isolates concurrent webhook routes and removes only the cancelled route', async () => {
+it('同時に開いた Webhook の受信経路を分離し、解除した経路だけを削除する', async () => {
   const { pipe, webhook, posts, bridge, todo } = setup()
   const first = vi.fn(),
     second = vi.fn()
@@ -115,7 +115,7 @@ it('isolates concurrent webhook routes and removes only the cancelled route', as
   expect(second).not.toHaveBeenCalled()
 })
 
-it('does not notify after cancellation during a write', async () => {
+it('保存中に購読を解除したら通知しない', async () => {
   const { pipe, bridge, todo } = setup()
   let release!: () => void
   const gate = new Promise<void>((resolve) => {

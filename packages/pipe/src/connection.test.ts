@@ -1,3 +1,4 @@
+import { createWebhookReceiver } from './webhook'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -60,3 +61,15 @@ it.each(['connect', 'callback'])(
     expect(closed).toHaveBeenCalledOnce()
   },
 )
+
+it('クライアントの終了に失敗しても Webhook の受信経路を削除する', async () => {
+  const webhook = createWebhookReceiver('https://example.org/hooks')
+  const route = webhook.open()
+  const remove = vi.spyOn(route, 'remove')
+  vi.spyOn(webhook, 'open').mockReturnValueOnce(route)
+  const connection = createConnections(new EventsExtension(), vi.fn()).open(auth, webhook)
+  const error = new Error('close failed')
+  vi.spyOn(connection.client, 'close').mockRejectedValueOnce(error)
+  await expect(connection.close()).rejects.toBe(error)
+  expect(remove).toHaveBeenCalledOnce()
+})
