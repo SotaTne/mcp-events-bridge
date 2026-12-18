@@ -1,0 +1,6 @@
+flowchart LR
+  Push[Push stream] --> Pipe
+  Webhook[Verified webhook] --> Pipe
+  Pipe -->|publish| Store[(Event store)]
+  Pipe -->|onPublish| Agent
+  Agent -->|events_fetch by ID| Store

@@ -6,6 +6,23 @@ The app chooses a delivery path per recipient. For example, it can keep sending 
 
 The core package owns storage and references. The tools package adds either a fetch-only tool or poll and subscription tools using the official SDK 2.6.x. The legacy webhook-client and webhook-server packages target SDK 2.5.x and are independent of this path.
 
+## One fetch path for push and webhook
+
+Choose one delivery method per subscription. The agent receives a reference and calls the same fetch tool for either source.
+
+```mermaid
+flowchart LR
+  Push[Push stream] --> Pipe
+  Webhook[Verified webhook] --> Pipe
+  Pipe -->|publish| Store[(Event store)]
+  Pipe -->|onPublish| Agent
+  Agent -->|events_fetch by ID| Store
+```
+
+[Mermaid source](pipe.mmd) · [Pipe setup](../packages/pipe/README.md)
+
+The pipe feeds each SDK iterator into the caller’s core bridge. The bridge stores the event before the pipe calls `onPublish` with its reference. The app controls access to that bridge and routes the notification. A webhook acknowledgement means the SDK accepted delivery. It does not confirm storage or notification. Neither the pipe nor the bridge retries notification failures. The SDK retains its own transport recovery and webhook retry policy.
+
 ## How a tool call reaches Events
 
 This is the target architecture for SDK 2.6.x. The public server accepts ordinary tools from older agents. The application creates one EventsExtension and one bridge per process, then registers tools on each public server instance. The internal server exposes only Events. The private pipe package is bundled into tools. Removing the tool registration and closing the bridge leaves native consumers and event definitions intact.
@@ -75,7 +92,7 @@ sequenceDiagram
 
 ## Lifetime and failures
 
-An older client calls a normal MCP tool. Each distinct subscription gets a dedicated SDK client with EventsClientExtension. StreamableHTTPClientTransport routes fetch directly to a private createMcpHandler in the same process. Only the EventsExtension instance is shared with the public server. No listener, outbound request or webhook receiver is needed. The SDK handles push, filtering, transformation and stream recovery. The bridge consumes the async iterator, stores each payload under a principal-prefixed key and passes a reference to the application.
+An older client calls a normal MCP tool. Each distinct subscription gets a dedicated SDK client with EventsClientExtension. StreamableHTTPClientTransport routes fetch directly to a private createMcpHandler in the same process. Only the EventsExtension instance is shared with the public server. For push, no listener, outbound request or webhook receiver is needed. The SDK handles push, filtering, transformation and stream recovery. The bridge consumes the async iterator, stores each payload under a principal-prefixed key and passes a reference to the application.
 
 The process retains the original authInfo for the subscription lifetime. Expiry stops delivery when expiresAt is supplied. Earlier revocation requires application enforcement. Cancel subscriptions when access changes. No automatic restoration, cross-replica coordination or durable inbox is provided. Use a single long-lived owner for each subscription. Budget one stream and one client per active subscription. An agent disconnect leaves these running. Shutdown cancels streams but does not drain application callbacks already in flight.
 
