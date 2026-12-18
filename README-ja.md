@@ -4,8 +4,6 @@
 
 [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を取得できるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
 
-同じイベントでも、受信者ごとに配信経路を選べます。push や Webhook に対応するエージェントには直接配信し、ツールで本文を取得するエージェントだけに Bridge を使えます。
-
 [構成図と処理の流れ](docs/architecture.md)
 
 SDK 2.6.x では、[createEventsTools](packages/tools/README.md) で単発の poll と push の代理購読を提供します。代理購読には常駐プロセスが必要です。以下は取得専用の例です。
