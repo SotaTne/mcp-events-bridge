@@ -33,7 +33,9 @@ sequenceDiagram
   participant E as EventsExtension
   A->>T: events_poll(name, arguments, cursor)
   T->>P: poll(params, verified authInfo)
-  P->>E: events/poll via local handler
+  P->>E: events/list via local handler
+  E-->>P: Current descriptors
+  P->>E: events/poll with mirrored parameter headers
   E-->>P: events, cursor and replay status
   P-->>T: SDK result, temporary client closed
   T-->>A: structuredContent and JSON text
