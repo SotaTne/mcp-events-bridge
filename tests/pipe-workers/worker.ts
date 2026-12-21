@@ -1,72 +1,50 @@
 import { DurableObject } from 'cloudflare:workers'
-import { createEventPipe } from '@mcp-events-bridge/pipe'
-import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { z } from 'zod/v4'
+import { createFixture } from './fixture'
+import { Stream } from './stream'
+export { Stream }
 
 declare global {
   namespace Cloudflare {
     interface Env {
-      FEEDS: DurableObjectNamespace<Feed>
+      BRIDGES: DurableObjectNamespace<Bridge>
+      STREAMS: DurableObjectNamespace<Stream>
     }
   }
 }
 
-const auth = { clientId: 'test', token: 'test', scopes: [] }
-const target = { name: 'item.created' }
-
-export class Feed extends DurableObject {
+export class Bridge extends DurableObject {
   readonly instance = crypto.randomUUID()
-  private readonly events = new EventsExtension()
-  private readonly pipe = createEventPipe({ events: this.events, onError: console.error })
-  closed = 0
-  private readonly source = this.events.registerEvent(target.name, {
-    emitOnly: true,
-    replay: false,
-    onUnsubscribe: () => {
-      this.closed++
-    },
-    payloadSchema: z.object({ seq: z.number().int().min(0).max(255) }),
-  })
-  private stopStream?: () => Promise<void>
+  private readonly fixture = createFixture()
+  private readonly stops = new Map<string, () => Promise<void>>()
 
-  async fetch() {
-    const stream = await this.pipe.push(target, auth)
-    const iterator = stream[Symbol.asyncIterator]()
-    // One byte per sequence number keeps the fixture independent of HTTP chunk boundaries.
-    return new Response(
-      new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          const item = await iterator.next()
-          if (item.done) controller.close()
-          else controller.enqueue(Uint8Array.of(Number(item.value.data.seq)))
-        },
-        cancel: () => stream.cancel(),
-      }),
-    )
-  }
-  async start() {
-    const stream = await this.pipe.push(target, auth)
-    const consume = async () => {
-      for await (const event of stream) {
-        await this.ctx.storage.put('last', event.data.seq)
+  async start(user = 'test') {
+    await this.ctx.blockConcurrencyWhile(async () => {
+      if (this.stops.has(user)) return
+      const pipe = this.fixture.createPipe(user)
+      const stream = await pipe.push(this.fixture.target)
+      const consume = async () => {
+        for await (const event of stream) {
+          await this.ctx.storage.put(user, event.data.seq)
+        }
       }
-    }
-    const done = consume()
-    this.ctx.waitUntil(done)
-    this.stopStream = async () => {
-      await stream.cancel()
-      await done
-    }
+      const done = consume().finally(() => this.stops.delete(user))
+      this.ctx.waitUntil(done)
+      this.stops.set(user, async () => {
+        await stream.cancel()
+        await done
+      })
+    })
   }
-  async stop() {
-    await this.stopStream?.()
-    this.stopStream = undefined
+
+  async stop(user = 'test') {
+    await this.stops.get(user)?.()
   }
-  async emit(seq: number) {
-    await this.source.emit({ data: { seq } })
-    await this.events.settled()
+
+  async emit(seq: number, user = 'test') {
+    await this.fixture.emit(seq, user)
   }
-  async state() {
-    return { active: !!this.stopStream, last: await this.ctx.storage.get<number>('last') }
+
+  async state(user = 'test') {
+    return { active: this.stops.has(user), last: await this.ctx.storage.get<number>(user) }
   }
 }

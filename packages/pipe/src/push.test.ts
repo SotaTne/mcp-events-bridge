@@ -19,8 +19,6 @@ it('closes exactly once when setup is aborted during subscribe', async () => {
     receiver,
   })
   const subscribe = createPush(open, vi.fn())
-  await expect(
-    subscribe({ name: 'event' }, { clientId: 'a', token: 'test', scopes: [] }, abort.signal),
-  ).rejects.toBe(failure)
+  await expect(subscribe({ name: 'event' }, abort.signal)).rejects.toBe(failure)
   expect(close).toHaveBeenCalledOnce()
 })

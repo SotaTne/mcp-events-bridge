@@ -1,3 +1,4 @@
+import { localFactory } from './local'
 import {
   EventsExtension,
   EventsError,
@@ -6,7 +7,6 @@ import {
 import { it, expect, vi } from 'vitest'
 import { z } from 'zod/v4'
 import {
-  createEventPipe,
   createWebhookHandler,
   createWebhookSender,
   createMemoryWebhookSecrets,
@@ -43,7 +43,7 @@ function setup() {
       payloadSchema: z.object({ owner: z.string() }),
       match: (ctx, e) => ctx.principal === e.data.owner,
     })
-    return { events, todo, pipe: createEventPipe({ events, onError: vi.fn() }) }
+    return { events, todo, pipe: localFactory(events) }
   }
   return { worker, secrets, accepted, sender, store, receive }
 }
@@ -52,8 +52,8 @@ it('1 つの URL で複数の購読を識別し、クライアント終了後も
   const { worker, secrets, accepted, sender, store } = setup()
   const { pipe } = worker()
   const [a, b] = await Promise.all([
-    pipe.webhook(target, auth('a'), { url, secrets }),
-    pipe.webhook(target, auth('b'), { url, secrets }),
+    pipe(auth('a')).webhook(target, { url, secrets }),
+    pipe(auth('b')).webhook(target, { url, secrets }),
   ])
   expect(a.id).not.toBe(b.id)
   expect(sender).toHaveBeenCalledTimes(2)
@@ -65,19 +65,19 @@ it('1 つの URL で複数の購読を識別し、クライアント終了後も
   expect(accepted).toMatchObject([
     { kind: 'event', subscriptionId: b.id, event: { name: target.name, data: { owner: 'b' } } },
   ])
-  await other.unsubscribeWebhook(target, auth('b'), url)
+  await other(auth('b')).unsubscribeWebhook(target, url)
   expect(await store.get(b.id)).toBeUndefined()
   expect(await store.get(a.id)).toBeDefined()
   await secrets.delete(b.id)
-  await other.unsubscribeWebhook(target, auth('a'), url)
+  await other(auth('a')).unsubscribeWebhook(target, url)
 })
 
 it('更新時は同じ購読 ID に鍵を追加し、終了通知の署名も検証する', async () => {
   const { worker, secrets, accepted, store } = setup()
   const { events, todo, pipe } = worker()
-  const a = await pipe.webhook(target, auth('a'), { url, secrets })
+  const a = await pipe(auth('a')).webhook(target, { url, secrets })
   const old = await secrets.forSubscription(a.id)
-  const next = await pipe.webhook({ ...target, cursor: a.cursor }, auth('a'), { url, secrets })
+  const next = await pipe(auth('a')).webhook({ ...target, cursor: a.cursor }, { url, secrets })
   expect(next.id).toBe(a.id)
   const keys = await secrets.forSubscription(a.id)
   expect(keys).toHaveLength(2)
@@ -92,7 +92,7 @@ it('更新時は同じ購読 ID に鍵を追加し、終了通知の署名も検
 it('受信できない URL への購読は失敗し、仮登録した鍵を残さない', async () => {
   const { worker, secrets, accepted } = setup()
   const { pipe } = worker()
-  await expect(pipe.webhook(target, auth('a'), { url: url + '/other', secrets })).rejects.toThrow()
+  await expect(pipe(auth('a')).webhook(target, { url: url + '/other', secrets })).rejects.toThrow()
   expect([...(await secrets.pending())]).toEqual([])
   expect(accepted).toEqual([])
 })
@@ -100,7 +100,7 @@ it('受信できない URL への購読は失敗し、仮登録した鍵を残�
 it('署名の不正なイベントは処理せず、受信処理の失敗も成功応答にしない', async () => {
   const { worker, secrets, sender, accepted, receive } = setup()
   const { pipe, todo, events } = worker()
-  await pipe.webhook(target, auth('a'), { url, secrets })
+  await pipe(auth('a')).webhook(target, { url, secrets })
   await todo.emit({ data: { owner: 'a' } })
   await events.settled()
   const [{ headers, body }] = sender.mock.calls.at(-1)!
@@ -113,5 +113,5 @@ it('署名の不正なイベントは処理せず、受信処理の失敗も成�
   })
   await expect(createWebhookHandler(secrets, write)(post(body))).rejects.toBe(failure)
   expect(write).toHaveBeenCalledOnce()
-  await pipe.unsubscribeWebhook(target, auth('a'), url)
+  await pipe(auth('a')).unsubscribeWebhook(target, url)
 })

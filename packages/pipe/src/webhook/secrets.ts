@@ -15,7 +15,7 @@ const graceMs = 300_000
 
 export function createMemoryWebhookSecrets(): WebhookSecretStore {
   const pending = new Set<string>()
-  const keys = new Map<string, { current: string; previous?: string; until: number }>()
+  const keys = new Map<string, { current: string; previous?: string; previousExpiresAt: number }>()
   return {
     prepare(secret) {
       pending.add(secret)
@@ -29,13 +29,18 @@ export function createMemoryWebhookSecrets(): WebhookSecretStore {
     bind(id, secret) {
       const old = keys.get(id)
       if (old?.current !== secret)
-        keys.set(id, { current: secret, previous: old?.current, until: Date.now() + graceMs })
+        keys.set(id, {
+          current: secret,
+          previous: old?.current,
+          previousExpiresAt: Date.now() + graceMs,
+        })
       pending.delete(secret)
     },
     forSubscription(id) {
       const record = keys.get(id)
       if (!record) return undefined
-      if (record.previous && Date.now() < record.until) return [record.current, record.previous]
+      if (record.previous && Date.now() < record.previousExpiresAt)
+        return [record.current, record.previous]
       delete record.previous
       return [record.current]
     },

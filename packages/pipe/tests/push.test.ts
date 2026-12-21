@@ -1,7 +1,7 @@
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
-import { createEventPipe } from '../src/index'
+import { localFactory } from './local'
 
 it('同じ条件の並列購読も独立し、一つだけ解除できる', async () => {
   const events = new EventsExtension({
@@ -12,10 +12,10 @@ it('同じ条件の並列購読も独立し、一つだけ解除できる', asyn
     payloadSchema: z.object({ owner: z.string() }),
     match: (ctx, event) => ctx.principal === event.data.owner,
   })
-  const pipe = createEventPipe({ events, onError: vi.fn() })
+  const createPipe = localFactory(events)
   const streams = await Promise.all(
     ['a', 'b', 'a'].map((clientId) =>
-      pipe.push({ name: 'todo.created' }, { clientId, token: 'test', scopes: [] }),
+      createPipe({ clientId, token: 'test', scopes: [] }).push({ name: 'todo.created' }),
     ),
   )
   const seen = streams.map(() => [] as unknown[])
