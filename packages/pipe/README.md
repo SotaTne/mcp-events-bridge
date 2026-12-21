@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests and [sender.ts](src/webhook/sender.ts) routes outbound ones.
+- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests. The server-side sender that reaches it in process is in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox), because Pipe is a client.
 
 ## Standalone delivery
 
@@ -82,7 +82,7 @@ Each call owns an independent client. Migrate earlier `pipe.subscribe(params, si
 
 ### Webhook without a listener
 
-The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookSender` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
+The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookInbox` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the handler in process. A deployed HTTP route can invoke the same handler.
 
 ```mermaid
 sequenceDiagram
@@ -111,9 +111,9 @@ Verification challenges and rejected requests return SDK responses without calli
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import {
-  createEventPipe, createMemoryWebhookSecrets,
-  createWebhookHandler, createWebhookSender,
+  createEventPipe, createMemoryWebhookSecrets, createWebhookHandler,
 } from '@mcp-events-bridge/pipe'
+import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
 const secrets = createMemoryWebhookSecrets()
@@ -121,10 +121,12 @@ const receive = createWebhookHandler(secrets, async delivery => {
   // Handle event, gap and terminated. Persist or forward before acknowledging.
   await acceptOnce(delivery.subscriptionId, delivery.webhookId, delivery)
 })
+const inbox = createWebhookInbox()
+inbox.attach('pipe.invalid', receive)
 const events = new EventsExtension({
   getPrincipal,
   webhookTtlMs: 600_000,
-  webhookSender: createWebhookSender(url, receive),
+  webhookSender: createWebhookSender({ inbox }),
 })
 // Register the event types on events before creating the shared handler.
 const handler = createMcpHandler(() =>
@@ -143,13 +145,13 @@ await pipe.unsubscribeWebhook(target, url)
 await secrets.delete(grant.id)
 ```
 
-The sender dispatches the configured URL directly to a Fetch handler. Other URLs fail closed unless you pass a third argument, a secure fallback WebhookSender. Reserve the callback URL for this receiver. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The handler authenticates delivery, not access to an application's saved data.
+The sender hands POSTs for a host attached to the inbox to its handler, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this handler. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The handler authenticates delivery, not access to an application's saved data.
 
 ### Verification limits in SDK 2.6.0
 
 A single EventsExtension allows **10 verification challenges per hostname in a rolling 60-second window**. The in-process sender is subject to the same limit. All principals using `https://pipe.invalid/hooks` share this budget. Changing the path does not split it. This limits verification attempts, not active subscriptions. Renewals can reuse verification while the extension retains the same principal and exact URL.
 
-Stagger new grants. If the server rejects a request with `data.limit === 'verification'`, wait at least `data.retryAfterMs` milliseconds before retrying. Pipe propagates this error without retrying. Keep the sender restricted to the exact trusted callback URL. For a burst of new consumers, consider push where supported.
+Stagger new grants. If the server rejects a request with `data.limit === 'verification'`, wait at least `data.retryAfterMs` milliseconds before retrying. Pipe propagates this error without retrying. Attach only the trusted callback host. For a burst of new consumers, consider push where supported.
 
 ### Grant succeeded but key storage failed
 

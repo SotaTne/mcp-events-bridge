@@ -7,10 +7,10 @@ import {
 import { z } from 'zod/v4'
 import {
   createWebhookHandler,
-  createWebhookSender,
   createMemoryWebhookSecrets,
   type VerifiedDelivery,
 } from '@mcp-events-bridge/pipe'
+import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
 
 export const url = 'https://pipe.invalid/hooks'
 export const target = { name: 'todo.created', arguments: { project: '仕事' } }
@@ -22,7 +22,9 @@ export function createWebhookApp() {
   const receive = createWebhookHandler(secrets, (delivery) => {
     accepted.push(delivery)
   })
-  const send = createWebhookSender(url, receive)
+  const inbox = createWebhookInbox()
+  inbox.attach(new URL(url).hostname, receive)
+  const send = createWebhookSender({ inbox })
   const requests: WebhookSendRequest[] = []
   function sender(request: WebhookSendRequest) {
     requests.push(request)

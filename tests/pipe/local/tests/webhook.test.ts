@@ -94,9 +94,7 @@ it('terminate: サーバーの購読を削除する', async () => {
 it('webhook: 受信先の検証失敗時は仮登録を破棄する', async () => {
   const { worker, secrets } = createWebhookApp()
   await expect(
-    worker()
-      .pipe(auth('a'))
-      .webhook(target, { url: url + '/other', secrets }),
+    worker().pipe(auth('a')).webhook(target, { url: 'https://unattached.invalid/hooks', secrets }),
   ).rejects.toThrow()
   expect(Array.from(await secrets.pending())).toEqual([])
 })
