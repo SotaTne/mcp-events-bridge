@@ -18,7 +18,7 @@ flowchart TB
   Tools -->|fetch by ID| Core
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge. The older webhook-client and webhook-server packages target SDK 2.5.x and are separate from Pipe's SDK 2.6.x path.
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge.
 
 | Owner | Responsibility |
 | --- | --- |

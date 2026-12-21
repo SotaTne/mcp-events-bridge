@@ -57,7 +57,7 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
 - [tools](packages/tools/README.md) — 既存サーバーへの取得ツールの登録
-- [webhook-client](packages/webhook-client/README.md) / [webhook-server](packages/webhook-server/README.md) — SDK 2.5.x
+- [pipe](packages/pipe/README.md) — SDK 2.6.x で Events を呼び出す（一覧・Poll・Push・Webhook）
 
 ## ロードマップ
 
