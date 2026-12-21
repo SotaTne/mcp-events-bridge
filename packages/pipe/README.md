@@ -171,7 +171,7 @@ Use the same protected storage namespace for the subscribing client and the rece
 import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
 
 const secrets = createWebhookSecrets({ storage, pendingTtlMs: 300_000 })
-const receive = createWebhookHandler(secrets, processDelivery)
+const receive = createWebhookHandler(secrets, consume)
 await pipe.webhook(target, { url, secrets })
 ```
 
