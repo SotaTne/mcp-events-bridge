@@ -1,4 +1,3 @@
-import type { ProtocolEra } from '@modelcontextprotocol/client'
 import type {
   ListEventsRequestParams,
   ListEventsResult,
@@ -7,41 +6,28 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import { FetchConnection, withConnection, type Connection, type Session } from './connection'
+import { check } from './check'
+import { withConnection, type Connection, type Session } from './connection'
+import { FetchConnection } from './fetch-connection'
 import { poll } from './poll'
-import { push, type PushParams, type PushSubscription } from './push'
-import {
-  subscribeWebhook,
-  unsubscribeWebhook,
-  type WebhookOperations,
-  type WebhookOptions,
-  type WebhookParams,
-  type WebhookTarget,
-} from './webhook/subscription'
-
-export interface PipeOptions {
-  fetch: (request: Request) => Promise<Response>
-  onError: (error: Error) => void
-}
-
-export interface ConnectionCheck {
-  protocolEra: ProtocolEra | undefined
-  /** Number of visible event descriptors across all pages. */
-  eventCount: number
-}
-
-export interface EventPipe extends WebhookOperations {
-  check(): Promise<ConnectionCheck>
-  list(params: ListEventsRequestParams): Promise<ListEventsResult>
-  poll(params: PollEventsRequestParams): Promise<PollEventsResult>
-  push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription>
-}
+import { push } from './push'
+import { subscribeWebhook, unsubscribeWebhook } from './webhook/subscription'
+import type {
+  ConnectionCheck,
+  EventPipe,
+  PipeOptions,
+  PushParams,
+  PushSubscription,
+  WebhookOptions,
+  WebhookParams,
+  WebhookTarget,
+} from './event-pipe'
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
   return new Pipe(() => new FetchConnection(fetch, onError), onError)
 }
 
-// Every call opens its own connection. Pipe depends only on the Connection interface.
+// Routes each call to its operation on a connection of its own.
 class Pipe implements EventPipe {
   readonly #open: () => Connection
   readonly #onError: PipeOptions['onError']
@@ -52,10 +38,7 @@ class Pipe implements EventPipe {
   }
 
   check(): Promise<ConnectionCheck> {
-    return this.#run(async ({ client, receiver }) => {
-      const { events } = await receiver.list()
-      return { protocolEra: client.getProtocolEra(), eventCount: events.length }
-    })
+    return this.#run(check)
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {

@@ -1,11 +1,5 @@
-import type { EventSubscription, SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type { Connection } from './connection'
-
-export type PushParams = Omit<SubscribeOptions, 'delivery'>
-export type PushSubscription = Pick<
-  EventSubscription,
-  'cursor' | 'cancel' | typeof Symbol.asyncIterator
->
+import type { PushParams, PushSubscription } from './event-pipe'
 
 /** Opens a push stream on its own connection, which closes when the stream ends. */
 export async function push(

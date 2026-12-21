@@ -2,7 +2,8 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
-import { FetchConnection, withConnection } from './connection'
+import { withConnection } from './connection'
+import { FetchConnection } from './fetch-connection'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnection() {

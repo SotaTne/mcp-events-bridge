@@ -1,16 +1,7 @@
-import type { WebhookSecrets } from '@modelcontextprotocol/client/ext/events'
 import { MemoryStorage } from './memory-storage'
+import { activeKeys, rotate, type KeyRecord } from './rotation'
+import type { WebhookSecretStore } from './secret-store'
 import type { TransactionalStorage } from './storage'
-
-type Write = void | Promise<void>
-
-export interface WebhookSecretStore extends WebhookSecrets {
-  prepare(secret: string): Write
-  /** Atomically move the pending key to this ID, retaining the old key during rotation. */
-  bind(id: string, secret: string): Write
-  discard(secret: string): Write
-  delete(id: string): Write
-}
 
 export interface WebhookSecretsOptions {
   storage: TransactionalStorage
@@ -29,21 +20,7 @@ export function createMemoryWebhookSecrets(
   return new StorageWebhookSecrets({ ...options, storage: new MemoryStorage() })
 }
 
-// Matches the rotation grace period of EventsExtension 2.6.
-const graceMs = 300_000
-
-type KeyRecord = { current: string; previous?: string; previousExpiresAt: number }
 type PendingRecord = { secret: string; expiresAt: number }
-
-function rotate(old: KeyRecord | undefined, current: string): KeyRecord {
-  return { current, previous: old?.current, previousExpiresAt: Date.now() + graceMs }
-}
-
-function activeKeys(record: KeyRecord): string[] {
-  if (record.previous && Date.now() < record.previousExpiresAt)
-    return [record.current, record.previous]
-  return [record.current]
-}
 
 // The digest keeps the raw secret out of key names.
 async function pendingKey(secret: string): Promise<string> {
@@ -56,6 +33,7 @@ function subscriptionKey(id: string): string {
   return `subscription:${id}`
 }
 
+// Lays the store out on transactional storage: pending keys and subscription keys.
 class StorageWebhookSecrets implements WebhookSecretStore {
   readonly #storage: TransactionalStorage
   readonly #pendingTtlMs: number
