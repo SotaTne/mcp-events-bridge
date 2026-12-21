@@ -4,7 +4,7 @@ import type { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { createWebhookOperations } from './webhook/subscription'
 import { createConnections } from './connection'
 import { createPoll } from './poll'
-import { createSubscribe } from './subscription'
+import { createPush } from './push'
 
 interface PipeOptions {
   events: EventsExtension
@@ -24,7 +24,7 @@ export function createEventPipe(
 
 function assemble({ events, onError }: PipeOptions) {
   const connections = createConnections(events, onError)
-  const push = createSubscribe(connections, onError)
+  const push = createPush(connections.open, onError)
   return {
     check: (auth: AuthInfo) =>
       connections.once(auth, async ({ client, receiver }) => {
@@ -33,9 +33,9 @@ function assemble({ events, onError }: PipeOptions) {
       }),
     list: (params: ListEventsRequestParams, auth: AuthInfo) =>
       connections.once(auth, ({ receiver }) => receiver.list(params)),
-    poll: createPoll(connections),
+    poll: createPoll(connections.once),
     push,
     subscribe: push,
-    ...createWebhookOperations(connections),
+    ...createWebhookOperations(connections.once),
   }
 }

@@ -3,7 +3,7 @@
 Private workspace package for the [internal Events connection](../../docs/architecture.md). Import createEventPipe from this package and pass a shared SDK 2.6 EventsExtension and a non-throwing error reporter. Each call needs verified AuthInfo.
 
 - list(params, auth) and poll(params, auth) close their clients on return.
-- subscribe(params, auth, signal?) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
+- push(params, auth, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
 
 The caller manages identity expiry and decides what to store or deliver. This package has no core or tools dependency.
 
@@ -31,7 +31,8 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 [pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). [connection.ts](src/connection.ts) owns the local handler and creates an authenticated SDK client for each operation.
 
 - Single calls use `once`, which closes the client in a finally block. [poll.ts](src/poll.ts) looks up the current descriptor for each poll. [param-headers.ts](src/param-headers.ts) encodes values for each request.
-- [subscription.ts](src/subscription.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
+- [push.ts](src/push.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
+- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions. [delivery.ts](src/webhook/delivery.ts) handles delivery and [secrets.ts](src/webhook/secrets.ts) defines the signing secret store.
 
 ## Standalone delivery
 

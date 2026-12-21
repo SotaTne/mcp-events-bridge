@@ -27,7 +27,10 @@ export function createConnections(events: EventsExtension, onError: (error: Erro
     }
   }
 
-  async function once<T>(auth: AuthInfo, run: (pipe: ReturnType<typeof open>) => Promise<T>) {
+  async function once<T>(
+    auth: AuthInfo,
+    run: (pipe: Pick<ReturnType<typeof open>, 'client' | 'receiver'>) => Promise<T>,
+  ) {
     const pipe = open(auth)
     try {
       await pipe.connect()

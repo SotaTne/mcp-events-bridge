@@ -8,13 +8,13 @@ import {
 } from '@modelcontextprotocol/core/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from '../connection'
-import { eventHeaders } from '../headers'
+import { eventHeaders } from '../param-headers'
 import type { WebhookSecretStore } from './secrets'
 
 type Target = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
 type Params = Target & Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
 
-export function createWebhookOperations({ once }: Pick<Connections, 'once'>) {
+export function createWebhookOperations(once: Connections['once']) {
   return {
     webhook(
       params: Params,

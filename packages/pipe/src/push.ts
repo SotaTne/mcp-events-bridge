@@ -2,8 +2,8 @@ import type { SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from './connection'
 
-export function createSubscribe({ open }: Connections, onError: (error: Error) => void) {
-  return async function subscribe(
+export function createPush(open: Connections['open'], onError: (error: Error) => void) {
+  return async function push(
     params: Omit<SubscribeOptions, 'delivery'>,
     auth: AuthInfo,
     signal?: AbortSignal,

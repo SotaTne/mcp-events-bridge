@@ -5,9 +5,9 @@ import {
 } from '@modelcontextprotocol/core/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from './connection'
-import { eventHeaders } from './headers'
+import { eventHeaders } from './param-headers'
 
-export function createPoll({ once }: Pick<Connections, 'once'>) {
+export function createPoll(once: Connections['once']) {
   return (params: PollEventsRequestParams, auth: AuthInfo) =>
     once(auth, async ({ client, receiver }) => {
       const headers = await eventHeaders(receiver, params)

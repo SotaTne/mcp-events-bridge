@@ -1,3 +1,14 @@
+import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+
+export async function eventHeaders(
+  receiver: Pick<EventsClientExtension, 'list'>,
+  params: { name: string; arguments?: Record<string, unknown> },
+) {
+  const { events } = await receiver.list()
+  const event = events.find(({ name }) => name === params.name)
+  return buildMcpParamHeaders(scanXMcpHeaderDeclarations(event?.inputSchema), params.arguments)
+}
+
 // SEP-2243. EventsClientExtension.list() already excludes invalid declarations.
 // Only retain paths and names from that validated schema, never argument values.
 type Declaration = { path: string[]; headerName: string }
