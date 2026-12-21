@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createWebhookSender } from './delivery'
+import { createWebhookSender } from './sender'
 
 const url = 'https://pipe.invalid/hooks'
 const post = {

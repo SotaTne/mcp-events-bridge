@@ -3,11 +3,6 @@ import {
   type VerifiedWebhookRequest,
   type WebhookSecrets,
 } from '@modelcontextprotocol/client/ext/events'
-import type {
-  WebhookSender,
-  WebhookSendRequest,
-  WebhookSendOutcome,
-} from '@modelcontextprotocol/server/ext/events'
 
 export type VerifiedDelivery = Exclude<
   VerifiedWebhookRequest,
@@ -15,6 +10,7 @@ export type VerifiedDelivery = Exclude<
 >
 export type WebhookHandler = (request: Request) => Promise<Response>
 
+/** Verifies an inbound webhook request and passes events, gaps and terminations on. */
 export function createWebhookHandler(
   secrets: WebhookSecrets,
   accept: (delivery: VerifiedDelivery) => void | Promise<void>,
@@ -24,18 +20,5 @@ export function createWebhookHandler(
     if (result.kind === 'rejected' || result.kind === 'verification') return result.response
     await accept(result)
     return new Response(null, { status: 204 })
-  }
-}
-
-export function createWebhookSender(
-  url: string,
-  receive: WebhookHandler,
-  fallback?: WebhookSender,
-): WebhookSender {
-  return async (request: WebhookSendRequest): Promise<WebhookSendOutcome> => {
-    if (request.url !== url) return fallback ? fallback(request) : { error: 'connection_refused' }
-    const { headers, body, signal } = request
-    const response = await receive(new Request(url, { method: 'POST', headers, body, signal }))
-    return { status: response.status, body: await response.text() }
   }
 }

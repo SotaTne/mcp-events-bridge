@@ -1,57 +1,27 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import type { Client } from '@modelcontextprotocol/client'
+import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 
-interface Session {
-  client: Client
-  receiver: EventsClientExtension
+/** What an operation needs from a connected client. */
+export interface Session {
+  readonly client: Client
+  readonly receiver: EventsClientExtension
 }
 
-interface Connection extends Session {
+/** A client that the caller connects and closes. */
+export interface Connection extends Session {
   connect(): Promise<void>
   close(): Promise<void>
 }
 
-type Operation<T> = (session: Session) => Promise<T>
-
-export interface Connections {
-  open(): Connection
-  once<T>(run: Operation<T>): Promise<T>
-}
-
-export function createConnections(
-  fetchRequest: (request: Request) => Promise<Response>,
-  onError: (error: Error) => void,
-): Connections {
-  const info = { name: 'mcp-events-bridge', version: '0.0.1' }
-  const endpoint = new URL('https://bridge.invalid/mcp')
-
-  function open(): Connection {
-    const receiver = new EventsClientExtension()
-    const client = new Client(info, {
-      versionNegotiation: { mode: 'auto' },
-      extensions: [receiver],
-    })
-    client.onerror = onError
-    const transport = new StreamableHTTPClientTransport(endpoint, {
-      fetch: (input, init) => fetchRequest(new Request(input, init)),
-    })
-    return {
-      client,
-      receiver,
-      connect: () => client.connect(transport),
-      close: () => client.close(),
-    }
+/** Connects, runs the operation and closes, whether or not it succeeds. */
+export async function withConnection<T>(
+  connection: Connection,
+  operation: (session: Session) => Promise<T>,
+): Promise<T> {
+  try {
+    await connection.connect()
+    return await operation(connection)
+  } finally {
+    await connection.close()
   }
-
-  async function once<T>(run: Operation<T>): Promise<T> {
-    const connection = open()
-    try {
-      await connection.connect()
-      return await run(connection)
-    } finally {
-      await connection.close()
-    }
-  }
-
-  return { open, once }
 }
