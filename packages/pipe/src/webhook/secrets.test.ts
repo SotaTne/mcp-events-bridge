@@ -90,3 +90,11 @@ it('通常配信では仮登録を走査せず、同じ鍵の再登録でも旧�
   expect(records.get('subscription:id')).not.toContain('"old"')
   expect(list).not.toHaveBeenCalled()
 })
+
+it('メモリ版も期限切れの仮登録を検証候補から外す', async () => {
+  vi.useFakeTimers()
+  const store = createMemoryWebhookSecrets({ pendingTtlMs: 1000 })
+  await store.prepare('a')
+  vi.advanceTimersByTime(1000)
+  expect([...(await store.pending())]).toEqual([])
+})

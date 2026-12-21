@@ -25,37 +25,6 @@ function activeKeys(record: KeyRecord): string[] {
   return [record.current]
 }
 
-export function createMemoryWebhookSecrets(): WebhookSecretStore {
-  const pending = new Set<string>()
-  const keys = new Map<string, KeyRecord>()
-  return {
-    prepare(secret) {
-      pending.add(secret)
-    },
-    pending() {
-      return pending.values()
-    },
-    discard(secret) {
-      pending.delete(secret)
-    },
-    bind(id, secret) {
-      const old = keys.get(id)
-      if (old?.current !== secret) keys.set(id, rotate(old, secret))
-      pending.delete(secret)
-    },
-    forSubscription(id) {
-      const record = keys.get(id)
-      if (!record) return undefined
-      const active = activeKeys(record)
-      if (active.length === 1) delete record.previous
-      return active
-    },
-    delete(id) {
-      keys.delete(id)
-    },
-  }
-}
-
 export interface SecretTransaction {
   get(key: string): Promise<string | null | undefined>
   put(key: string, value: string): Promise<void>
@@ -141,6 +110,46 @@ export function createWebhookSecrets({
     },
     async delete(id) {
       await storage.transaction((tx) => tx.delete(`subscription:${id}`))
+    },
+  }
+}
+
+/** A single-process store. Pending keys expire like in createWebhookSecrets. */
+export function createMemoryWebhookSecrets(
+  options: Omit<WebhookSecretsOptions, 'storage'> = {},
+): WebhookSecretStore {
+  return createWebhookSecrets({ ...options, storage: memoryStorage() })
+}
+
+// Runs transactions one at a time and applies their writes only on success.
+function memoryStorage(): TransactionalStorage {
+  const records = new Map<string, string>()
+  let queue: Promise<unknown> = Promise.resolve()
+  return {
+    transaction(run) {
+      const result = queue.then(async () => {
+        const writes = new Map<string, string | undefined>()
+        const read = (key: string) => (writes.has(key) ? writes.get(key) : records.get(key))
+        const value = await run({
+          get: async (key) => read(key),
+          put: async (key, value) => {
+            writes.set(key, value)
+          },
+          delete: async (key) => writes.set(key, undefined),
+          list: async (prefix) =>
+            [...new Set([...records.keys(), ...writes.keys()])].flatMap((key) => {
+              const value = key.startsWith(prefix) ? read(key) : undefined
+              return value === undefined ? [] : [[key, value] as const]
+            }),
+        })
+        for (const [key, value] of writes) {
+          if (value === undefined) records.delete(key)
+          else records.set(key, value)
+        }
+        return value
+      })
+      queue = result.catch(() => {})
+      return result
     },
   }
 }

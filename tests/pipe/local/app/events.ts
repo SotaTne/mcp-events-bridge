@@ -3,11 +3,11 @@ import { z } from 'zod/v4'
 import { localFactory } from './client'
 
 export const auth = { clientId: 'a', token: 'test', scopes: [] }
+const byClientId = () =>
+  new EventsExtension({ getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null })
 export const params = { name: 'todo.created', arguments: { project: '仕事' } }
 export function todos(ended: (principal: string | null) => void = () => {}) {
-  const events = new EventsExtension({
-    getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
-  })
+  const events = byClientId()
   const todo = events.registerEvent(params.name, {
     emitOnly: true,
     inputSchema: z.object({ project: z.string().meta({ 'x-mcp-header': 'Project' }) }),
@@ -42,9 +42,7 @@ export function pollOnly() {
   return { pipe, input }
 }
 export function inbox(check: (user: string | null, limit: number | undefined) => void = () => {}) {
-  const events = new EventsExtension({
-    getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
-  })
+  const events = byClientId()
   events.registerEvent('inbox.changed', {
     payloadSchema: z.object({ owner: z.string() }),
     check(ctx) {
@@ -57,9 +55,7 @@ export function inbox(check: (user: string | null, limit: number | undefined) =>
   return { pipe, request }
 }
 export function ownedTodos() {
-  const events = new EventsExtension({
-    getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
-  })
+  const events = byClientId()
   const todo = events.registerEvent('todo.created', {
     emitOnly: true,
     payloadSchema: z.object({ owner: z.string() }),
@@ -69,7 +65,7 @@ export function ownedTodos() {
   return { createPipe, todo }
 }
 export function registry() {
-  const events = new EventsExtension({ getPrincipal: (c) => c.http?.authInfo?.clientId ?? null })
+  const events = byClientId()
   const base = { emitOnly: true as const, payloadSchema: z.object({}) }
   events.registerEvent('plain', { ...base, inputSchema: z.object({}) })
   events.registerEvent('tagged', {

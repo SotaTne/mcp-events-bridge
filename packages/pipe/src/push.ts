@@ -11,19 +11,19 @@ type Push = (params: PushParams, signal?: AbortSignal) => Promise<PushSubscripti
 export function createPush(open: Connections['open'], onError: (error: Error) => void): Push {
   return async function push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription> {
     signal?.throwIfAborted()
-    const pipe = open()
+    const connection = open()
     let closing: Promise<void> | undefined
     function close(): Promise<void> {
       signal?.removeEventListener('abort', abort)
-      return (closing ??= pipe.close())
+      return (closing ??= connection.close())
     }
     function abort(): void {
       void close().catch(onError)
     }
     try {
       signal?.addEventListener('abort', abort, { once: true })
-      await pipe.connect()
-      const stream = await pipe.receiver.subscribe({ ...params, delivery: 'push' })
+      await connection.connect()
+      const stream = await connection.receiver.subscribe({ ...params, delivery: 'push' })
       signal?.throwIfAborted()
       return {
         get cursor(): PushSubscription['cursor'] {

@@ -44,12 +44,12 @@ export function createConnections(
   }
 
   async function once<T>(run: Operation<T>): Promise<T> {
-    const pipe = open()
+    const connection = open()
     try {
-      await pipe.connect()
-      return await run(pipe)
+      await connection.connect()
+      return await run(connection)
     } finally {
-      await pipe.close()
+      await connection.close()
     }
   }
 
