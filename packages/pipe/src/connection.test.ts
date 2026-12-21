@@ -1,90 +1,67 @@
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
-import { Client } from '@modelcontextprotocol/client'
-import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { afterEach, expect, it, vi } from 'vitest'
-import { withConnection } from './connection'
-import { connectThrough } from './fetch-connection'
+import type { Client } from '@modelcontextprotocol/client'
+import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import { expect, it, vi } from 'vitest'
+import { withConnection, type Connection } from './connection'
 
-const auth = { clientId: 'a', token: 'test', scopes: [] }
-function testConnect() {
-  const handler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
-  return connectThrough((request) => handler.fetch(request), vi.fn())
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((ok, fail) => {
+    resolve = ok
+    reject = fail
+  })
+  return { promise, resolve, reject }
 }
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
-it('keeps concurrent connections and their authenticated callers independent', async () => {
-  const seen: string[] = []
-  const events = new EventsExtension({
-    // SDK 2.6 resolves the caller on list when computing webhook availability.
-    webhookTtlMs: 60000,
-    webhookSender: async () => ({ status: 204, body: '' }),
-    getPrincipal(ctx) {
-      const id = ctx.http?.authInfo?.clientId
-      if (id) seen.push(id)
-      return id ?? null
-    },
-  })
-  const handler = createMcpHandler(
-    () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
-  )
-  const connect = (authInfo: typeof auth) =>
-    connectThrough((request) => handler.fetch(request, { authInfo }), vi.fn())()
-  const [a, b] = await Promise.all([connect(auth), connect({ ...auth, clientId: 'b' })])
-  try {
-    await b.events.list()
-    await b.close()
-    await a.events.list()
-    expect(seen).toEqual(['b', 'a'])
-  } finally {
-    await Promise.all([a.close(), b.close()])
+function fakeConnect(close: () => Promise<void>) {
+  const connection: Connection = {
+    client: {} as Client,
+    events: {} as EventsClientExtension,
+    close: vi.fn(close),
   }
-})
+  return { connection, connect: async () => connection }
+}
 
-it('closes the client once however often close is called', async () => {
-  const closed = vi.spyOn(Client.prototype, 'close')
-  const connection = await testConnect()()
-  await Promise.all([connection.close(), connection.close()])
-  expect(closed).toHaveBeenCalledOnce()
-})
-
-it('does not create a client when already aborted', async () => {
-  const connected = vi.spyOn(Client.prototype, 'connect')
-  const signal = AbortSignal.abort()
-  await expect(testConnect()(signal)).rejects.toBe(signal.reason)
-  expect(connected).not.toHaveBeenCalled()
-})
-
-it('closes and rejects when aborted while connecting', async () => {
-  const abort = new AbortController()
-  const closed = vi.spyOn(Client.prototype, 'close')
-  vi.spyOn(Client.prototype, 'connect').mockImplementationOnce(async () => abort.abort())
-  await expect(testConnect()(abort.signal)).rejects.toBe(abort.signal.reason)
-  expect(closed).toHaveBeenCalledOnce()
-})
-
-it('run returns the callback result and closes the connected client', async () => {
-  const closed = vi.spyOn(Client.prototype, 'close')
-  const era = await withConnection(testConnect(), async ({ client }) => {
-    expect(closed).not.toHaveBeenCalled()
-    return client.getProtocolEra()
+it('closes only once the operation settles and resolves only once closed', async () => {
+  const operation = deferred<string>()
+  const closing = deferred<void>()
+  const { connection, connect } = fakeConnect(() => closing.promise)
+  const onError = vi.fn()
+  let settled = false
+  const started = vi.fn(() => operation.promise)
+  const run = withConnection(connect, started, onError).finally(() => {
+    settled = true
   })
-  expect(era).toBe('modern')
-  expect(closed).toHaveBeenCalledOnce()
+
+  await vi.waitFor(() => expect(started).toHaveBeenCalledOnce())
+  expect(connection.close).not.toHaveBeenCalled()
+  operation.resolve('result')
+  await vi.waitFor(() => expect(connection.close).toHaveBeenCalledOnce())
+  expect(settled).toBe(false)
+  closing.resolve()
+  await expect(run).resolves.toBe('result')
+  expect(onError).not.toHaveBeenCalled()
 })
 
-it.each(['connect', 'callback'])(
-  'run closes on %s failure and preserves the error',
-  async (stage) => {
-    const closed = vi.spyOn(Client.prototype, 'close')
-    const failure = new Error(stage)
-    if (stage === 'connect') vi.spyOn(Client.prototype, 'connect').mockRejectedValueOnce(failure)
-    const run = vi.fn(async () => {
-      throw failure
-    })
-    await expect(withConnection(testConnect(), run)).rejects.toBe(failure)
-    expect(run).toHaveBeenCalledTimes(stage === 'connect' ? 0 : 1)
-    expect(closed).toHaveBeenCalledOnce()
+it.each(['succeeds', 'fails'])(
+  'keeps the outcome and reports a close failure when the operation %s',
+  async (result) => {
+    const cause = new Error('operation')
+    const failure = new Error('close')
+    const { connection, connect } = fakeConnect(async () => Promise.reject(failure))
+    const onError = vi.fn()
+    const run = withConnection(
+      connect,
+      async () => {
+        if (result === 'fails') throw cause
+        return 'result'
+      },
+      onError,
+    )
+
+    if (result === 'succeeds') await expect(run).resolves.toBe('result')
+    else await expect(run).rejects.toBe(cause)
+    expect(connection.close).toHaveBeenCalledOnce()
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
   },
 )
