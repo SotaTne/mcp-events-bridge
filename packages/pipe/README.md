@@ -149,6 +149,22 @@ The sender dispatches the configured URL directly to a Fetch handler. Other URLs
 
 For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The same handler works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
 
-Implement WebhookSecretStore over shared, protected storage. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. If binding fails after the server grants a subscription, reconcile by subscribing again. Keep keys through in-flight deliveries and termination, then delete them. The memory implementation is for a single process.
+### External secret storage
+
+Use the same protected storage namespace for the subscribing client and the receiver. Each can construct its own helper.
+
+```ts
+import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
+
+const secrets = createWebhookSecrets({ storage, pendingTtlMs: 300_000 })
+const receive = createWebhookHandler(secrets, accept)
+await pipe.webhook(target, { url, secrets })
+```
+
+The [DO Storage example](../../tests/pipe/workers/tests/secrets.test.ts) implements `TransactionalStorage`. The adapter must serialize conflicting transactions, roll back failed callbacks and make commits immediately visible to other readers. A callback wrapper over eventually consistent KV does not meet this contract. Within a transaction, `list(prefix)` returns **all key/value pairs** for the prefix, including all pages.
+
+Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the raw secret out of key names. Values still contain secrets and require protected storage. Pending entries expire after five minutes by default. Choose a TTL longer than the subscription handshake. Expired entries are removed on the next pending scan. Binding writes `subscription:<id>` and deletes the pending key in one transaction. Rotation retains the preceding key for a separate five-minute grace period.
+
+Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. If binding fails after the server grants a subscription, reconcile by subscribing again. Keep keys through in-flight deliveries and termination, then delete them. The memory implementation is for a single process.
 
 The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. The handler returns 204 after success and propagates application errors. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.
