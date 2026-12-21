@@ -9,3 +9,7 @@ minimumReleaseAgeExclude:
 permissions:
   tsdown:
     skills: false
+  esbuild:
+    build: false
+  workerd:
+    build: false
