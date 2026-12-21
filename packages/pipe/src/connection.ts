@@ -1,14 +1,31 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 
+interface Session {
+  client: Client
+  receiver: EventsClientExtension
+}
+
+interface Connection extends Session {
+  connect(): Promise<void>
+  close(): Promise<void>
+}
+
+type Operation<T> = (session: Session) => Promise<T>
+
+export interface Connections {
+  open(): Connection
+  once<T>(run: Operation<T>): Promise<T>
+}
+
 export function createConnections(
   fetchRequest: (request: Request) => Promise<Response>,
   onError: (error: Error) => void,
-) {
+): Connections {
   const info = { name: 'mcp-events-bridge', version: '0.0.1' }
   const endpoint = new URL('https://bridge.invalid/mcp')
 
-  function open() {
+  function open(): Connection {
     const receiver = new EventsClientExtension()
     const client = new Client(info, {
       versionNegotiation: { mode: 'auto' },
@@ -26,9 +43,7 @@ export function createConnections(
     }
   }
 
-  async function once<T>(
-    run: (pipe: Pick<ReturnType<typeof open>, 'client' | 'receiver'>) => Promise<T>,
-  ) {
+  async function once<T>(run: Operation<T>): Promise<T> {
     const pipe = open()
     try {
       await pipe.connect()
@@ -40,4 +55,3 @@ export function createConnections(
 
   return { open, once }
 }
-export type Connections = ReturnType<typeof createConnections>

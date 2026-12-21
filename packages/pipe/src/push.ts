@@ -1,16 +1,23 @@
-import type { SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
+import type { EventSubscription, SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type { Connections } from './connection'
 
-export function createPush(open: Connections['open'], onError: (error: Error) => void) {
-  return async function push(params: Omit<SubscribeOptions, 'delivery'>, signal?: AbortSignal) {
+export type PushParams = Omit<SubscribeOptions, 'delivery'>
+export type PushSubscription = Pick<
+  EventSubscription,
+  'cursor' | 'cancel' | typeof Symbol.asyncIterator
+>
+type Push = (params: PushParams, signal?: AbortSignal) => Promise<PushSubscription>
+
+export function createPush(open: Connections['open'], onError: (error: Error) => void): Push {
+  return async function push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription> {
     signal?.throwIfAborted()
     const pipe = open()
     let closing: Promise<void> | undefined
-    function close() {
+    function close(): Promise<void> {
       signal?.removeEventListener('abort', abort)
       return (closing ??= pipe.close())
     }
-    function abort() {
+    function abort(): void {
       void close().catch(onError)
     }
     try {
@@ -19,10 +26,10 @@ export function createPush(open: Connections['open'], onError: (error: Error) =>
       const stream = await pipe.receiver.subscribe({ ...params, delivery: 'push' })
       signal?.throwIfAborted()
       return {
-        get cursor() {
+        get cursor(): PushSubscription['cursor'] {
           return stream.cursor
         },
-        async cancel() {
+        async cancel(): Promise<void> {
           try {
             await stream.cancel()
           } finally {

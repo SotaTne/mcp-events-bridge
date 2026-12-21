@@ -12,15 +12,18 @@ import type { Connections } from '../connection'
 import { eventHeaders } from '../param-headers'
 import type { WebhookSecretStore } from './secrets'
 
-type Target = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
-type Params = Target & Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
+export type WebhookTarget = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
+export type WebhookParams = WebhookTarget &
+  Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
+
+export interface WebhookOptions {
+  url: string
+  secrets: WebhookSecretStore
+}
 
 export interface WebhookOperations {
-  webhook(
-    params: Params,
-    options: { url: string; secrets: WebhookSecretStore },
-  ): Promise<SubscribeEventsResult>
-  unsubscribeWebhook(target: Target, url: string): Promise<UnsubscribeEventsResult>
+  webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
+  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
 }
 
 export function createWebhookOperations(once: Connections['once']): WebhookOperations {

@@ -1,5 +1,4 @@
 import type { ProtocolEra } from '@modelcontextprotocol/client'
-import type { EventSubscription, SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type {
   ListEventsRequestParams,
   ListEventsResult,
@@ -9,20 +8,24 @@ import type {
 import { createWebhookOperations, type WebhookOperations } from './webhook/subscription'
 import { createConnections } from './connection'
 import { createPoll } from './poll'
-import { createPush } from './push'
+import { createPush, type PushParams, type PushSubscription } from './push'
 
-interface PipeOptions {
+export interface PipeOptions {
   fetch: (request: Request) => Promise<Response>
   onError: (error: Error) => void
 }
 
-type PushSubscription = Pick<EventSubscription, 'cursor' | 'cancel' | typeof Symbol.asyncIterator>
+export interface ConnectionCheck {
+  protocolEra: ProtocolEra | undefined
+  /** Number of events on the first page. */
+  eventCount: number
+}
 
 export interface EventPipe extends WebhookOperations {
-  check(): Promise<{ protocolEra: ProtocolEra | undefined; eventCount: number }>
+  check(): Promise<ConnectionCheck>
   list(params: ListEventsRequestParams): Promise<ListEventsResult>
   poll(params: PollEventsRequestParams): Promise<PollEventsResult>
-  push(params: Omit<SubscribeOptions, 'delivery'>, signal?: AbortSignal): Promise<PushSubscription>
+  push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription>
   subscribe: EventPipe['push']
 }
 

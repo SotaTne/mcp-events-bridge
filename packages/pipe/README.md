@@ -4,13 +4,13 @@ Private workspace package for the [internal Events connection](../../docs/archit
 
 ```ts
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
-import { createEventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe, type EventPipe } from '@mcp-events-bridge/pipe'
 
 const handler = createMcpHandler(() =>
   new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
 )
 
-function createPipe(authInfo: AuthInfo) {
+function createPipe(authInfo: AuthInfo): EventPipe {
   return createEventPipe({
     fetch: request => handler.fetch(request, { authInfo }),
     onError: reportError,

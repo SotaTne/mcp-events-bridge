@@ -77,13 +77,16 @@ async function pendingKey(secret: string): Promise<string> {
   return `pending:${hex}`
 }
 
+export interface WebhookSecretsOptions {
+  storage: TransactionalStorage
+  /** Pending challenge lifetime in milliseconds. Defaults to five minutes. */
+  pendingTtlMs?: number
+}
+
 export function createWebhookSecrets({
   storage,
   pendingTtlMs = 300_000,
-}: {
-  storage: TransactionalStorage
-  pendingTtlMs?: number
-}): WebhookSecretStore {
+}: WebhookSecretsOptions): WebhookSecretStore {
   if (!Number.isSafeInteger(pendingTtlMs) || pendingTtlMs <= 0) {
     throw new RangeError('pendingTtlMs must be a positive safe integer')
   }
