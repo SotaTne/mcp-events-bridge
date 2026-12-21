@@ -6,12 +6,11 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import { check } from './check'
-import { withConnection, type Connection, type Session } from './connection'
-import { FetchConnection } from './fetch-connection'
+import { withConnection, type Connect, type Session } from './connection'
+import { connectThrough } from './fetch-connection'
 import { poll } from './poll'
 import { push } from './push'
-import { subscribeWebhook, unsubscribeWebhook } from './webhook/subscription'
+import { unsubscribeWebhook, webhook } from './webhook/subscription'
 import type {
   ConnectionCheck,
   EventPipe,
@@ -24,25 +23,29 @@ import type {
 } from './event-pipe'
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
-  return new Pipe(() => new FetchConnection(fetch, onError), onError)
+  return new Pipe(connectThrough(fetch, onError), onError)
 }
 
-// Routes each call to its operation on a connection of its own.
+// Decides how long each call's connection lives. One-shot calls connect, run and close.
+// Push hands its connection to the stream, which closes it when the stream ends.
 class Pipe implements EventPipe {
-  readonly #open: () => Connection
+  readonly #connect: Connect
   readonly #onError: PipeOptions['onError']
 
-  constructor(open: () => Connection, onError: PipeOptions['onError']) {
-    this.#open = open
+  constructor(connect: Connect, onError: PipeOptions['onError']) {
+    this.#connect = connect
     this.#onError = onError
   }
 
   check(): Promise<ConnectionCheck> {
-    return this.#run(check)
+    return this.#run(async ({ client, events }) => {
+      const { events: descriptors } = await events.list()
+      return { protocolEra: client.getProtocolEra(), eventCount: descriptors.length }
+    })
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {
-    return this.#run(({ receiver }) => receiver.list(params))
+    return this.#run(({ events }) => events.list(params))
   }
 
   poll(params: PollEventsRequestParams): Promise<PollEventsResult> {
@@ -50,13 +53,12 @@ class Pipe implements EventPipe {
   }
 
   async push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription> {
-    // Reject, not throw, and before any connection exists.
-    signal?.throwIfAborted()
-    return push(this.#open(), params, { signal, onError: this.#onError })
+    const connection = await this.#connect(signal)
+    return push(connection, params, { signal, onError: this.#onError })
   }
 
   webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult> {
-    return this.#run((session) => subscribeWebhook(session, params, options))
+    return this.#run((session) => webhook(session, params, options))
   }
 
   unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult> {
@@ -64,6 +66,6 @@ class Pipe implements EventPipe {
   }
 
   #run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
-    return withConnection(this.#open(), operation)
+    return withConnection(this.#connect, operation)
   }
 }
