@@ -1,16 +1,12 @@
-import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
-
 type Declaration = { path: string[]; headerName: string }
 type ParamHeaders = Record<string, string>
 
-export async function eventHeaders(
-  events: Pick<EventsClientExtension, 'list'>,
-  params: { name: string; arguments?: Record<string, unknown> },
-): Promise<ParamHeaders> {
-  const { events: descriptors } = await events.list()
-  const event = descriptors.find(({ name }) => name === params.name)
-  const declarations = scanXMcpHeaderDeclarations(event?.inputSchema)
-  return buildMcpParamHeaders(declarations, params.arguments)
+/** Encodes the arguments the event type declares as Mcp-Param headers. No event, no headers. */
+export function paramHeaders(
+  event: { inputSchema?: unknown } | undefined,
+  args?: Record<string, unknown>,
+): ParamHeaders {
+  return buildMcpParamHeaders(scanXMcpHeaderDeclarations(event?.inputSchema), args)
 }
 
 // The SDK validates x-mcp-header declarations during list() (SEP-2243).

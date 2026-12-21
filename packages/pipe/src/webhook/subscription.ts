@@ -8,7 +8,8 @@ import {
   type UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
 import type { Session } from '../connection'
-import { eventHeaders } from '../param-headers'
+import { findEvent } from '../find-event'
+import { paramHeaders } from '../param-headers'
 import type { WebhookOptions, WebhookParams, WebhookTarget } from '../event-pipe'
 import type { PendingSecrets } from './secret-store'
 
@@ -27,7 +28,8 @@ export async function subscribeWebhook(
   params: WebhookParams,
   { url, secrets }: WebhookOptions,
 ): Promise<SubscribeEventsResult> {
-  const headers = await eventHeaders(events, params)
+  const event = await findEvent(events, params.name)
+  const headers = paramHeaders(event, params.arguments)
   return withPendingSecret(secrets, (secret) =>
     client.request(
       {
@@ -73,7 +75,8 @@ export async function unsubscribeWebhook(
   target: WebhookTarget,
   url: string,
 ): Promise<UnsubscribeEventsResult> {
-  const headers = await eventHeaders(events, target)
+  const event = await findEvent(events, target.name)
+  const headers = paramHeaders(event, target.arguments)
   return client.request(
     {
       method: EVENTS_UNSUBSCRIBE_METHOD,
