@@ -5,6 +5,8 @@ import {
   SubscribeEventsResultSchema,
   UnsubscribeEventsResultSchema,
   type SubscribeEventsRequestParams,
+  type SubscribeEventsResult,
+  type UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { Connections } from '../connection'
@@ -14,13 +16,18 @@ import type { WebhookSecretStore } from './secrets'
 type Target = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
 type Params = Target & Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
 
-export function createWebhookOperations(once: Connections['once']) {
+interface WebhookOperations {
+  webhook(
+    params: Params,
+    auth: AuthInfo,
+    options: { url: string; secrets: WebhookSecretStore },
+  ): Promise<SubscribeEventsResult>
+  unsubscribeWebhook(target: Target, auth: AuthInfo, url: string): Promise<UnsubscribeEventsResult>
+}
+
+export function createWebhookOperations(once: Connections['once']): WebhookOperations {
   return {
-    webhook(
-      params: Params,
-      auth: AuthInfo,
-      { url, secrets }: { url: string; secrets: WebhookSecretStore },
-    ) {
+    webhook(params, auth, { url, secrets }) {
       return once(auth, async ({ client, receiver }) => {
         const headers = await eventHeaders(receiver, params)
         const secret = generateWebhookSecret()
@@ -46,7 +53,7 @@ export function createWebhookOperations(once: Connections['once']) {
         }
       })
     },
-    unsubscribeWebhook(target: Target, auth: AuthInfo, url: string) {
+    unsubscribeWebhook(target, auth, url) {
       return once(auth, async ({ client, receiver }) => {
         const headers = await eventHeaders(receiver, target)
         return client.request(
