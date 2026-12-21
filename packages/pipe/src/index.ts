@@ -1,4 +1,4 @@
-export { createEventPipe } from './pipe'
+export { createEventPipe, type EventPipe } from './pipe'
 export {
   createWebhookSecrets,
   type SecretTransaction,

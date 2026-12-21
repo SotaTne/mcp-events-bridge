@@ -15,7 +15,7 @@ import type { WebhookSecretStore } from './secrets'
 type Target = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
 type Params = Target & Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
 
-interface WebhookOperations {
+export interface WebhookOperations {
   webhook(
     params: Params,
     options: { url: string; secrets: WebhookSecretStore },
