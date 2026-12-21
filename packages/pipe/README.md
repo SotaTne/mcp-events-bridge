@@ -1,9 +1,27 @@
 # @mcp-events-bridge/pipe
 
-Private workspace package for the [internal Events connection](../../docs/architecture.md). Import createEventPipe from this package and pass a shared SDK 2.6 EventsExtension and a non-throwing error reporter. Each call needs verified AuthInfo.
+Private workspace package for the [internal Events connection](../../docs/architecture.md). Bind one Pipe per verified identity. Creating a Pipe opens no connection.
 
-- list(params, auth) and poll(params, auth) close their clients on return.
-- push(params, auth, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
+```ts
+import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
+import { createEventPipe } from '@mcp-events-bridge/pipe'
+
+const handler = createMcpHandler(() =>
+  new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
+)
+
+function createPipe(authInfo: AuthInfo) {
+  return createEventPipe({
+    fetch: request => handler.fetch(request, { authInfo }),
+    onError: reportError,
+  })
+}
+```
+
+Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](tests/hono.test.ts) and [Durable Objects](../../tests/pipe-workers/README.md).
+
+- list(params) and poll(params) close their clients on return.
+- push(params, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
 
 The caller manages identity expiry and decides what to store or deliver. This package has no core or tools dependency.
 
@@ -13,22 +31,22 @@ The pipe keeps no cache or cursor across calls. The application owns the shared 
 
 Each poll opens one temporary client, calls `events/list` with the caller’s identity, builds parameter headers from the current descriptor and arguments, then sends `events/poll` once. An earlier list or check has no effect. If listing fails, the pipe stops before polling. A poll error goes straight to the caller.
 
-This costs a full listing on each poll, including for events without parameter headers. The requests stay in process. Large registries still incur serialization and schema processing costs.
+This costs a full listing on each poll, including for events without parameter headers. Local handlers keep requests in process. Large registries still incur serialization and schema processing costs.
 
 ## Check a connection
 
 Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. An empty registry is a successful check. Connection and listing errors reject the promise.
 
 ```ts
-const pipe = createEventPipe(events, reportError)
-const { protocolEra, eventCount } = await pipe.check(authInfo)
+const pipe = createPipe(authInfo)
+const { protocolEra, eventCount } = await pipe.check()
 ```
 
 The check confirms discovery and listing only. Exercise a real subscription to verify delivery. A normal poll needs no prior check.
 
 ## Source map
 
-[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). [connection.ts](src/connection.ts) owns the local handler and creates an authenticated SDK client for each operation.
+[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). [connection.ts](src/connection.ts) uses the injected fetch to create an SDK client for each operation.
 
 - Single calls use `once`, which closes the client in a finally block. [poll.ts](src/poll.ts) looks up the current descriptor for each poll. [param-headers.ts](src/param-headers.ts) encodes values for each request.
 - [push.ts](src/push.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
@@ -36,7 +54,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 ## Standalone delivery
 
-Pipe has no dependency on a framework, Bridge, or a background scheduler. It opens no port. Use a shared server-side EventsExtension. Pass verified AuthInfo for each operation and resolve the principal from it in the extension. A signing secret authenticates webhook deliveries only.
+Pipe has no dependency on a framework, Bridge, or a background scheduler. It opens no port. Use a shared server-side EventsExtension. Bind verified AuthInfo in the fetch callback and resolve the principal from it in the extension. A signing secret authenticates webhook deliveries only.
 
 ```mermaid
 flowchart LR
@@ -53,8 +71,8 @@ flowchart LR
 ### Push
 
 ```ts
-const pipe = createEventPipe({ events, onError: reportError })
-const stream = await pipe.push({ name: 'todo.created' }, authInfo)
+const pipe = createPipe(authInfo)
+const stream = await pipe.push({ name: 'todo.created' })
 for await (const event of stream) await consume(event)
 ```
 
@@ -80,14 +98,20 @@ const events = new EventsExtension({
   webhookTtlMs: 600_000,
   webhookSender: createWebhookSender(url, receive),
 })
-// Register the event types on events.
-const pipe = createEventPipe({ events, onError: reportError })
+// Register the event types on events before creating the shared handler.
+const handler = createMcpHandler(() =>
+  new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
+)
+const pipe = createEventPipe({
+  fetch: request => handler.fetch(request, { authInfo }),
+  onError: reportError,
+})
 const target = { name: 'todo.created', arguments: {} }
-const grant = await pipe.webhook(target, authInfo, { url, secrets })
+const grant = await pipe.webhook(target, { url, secrets })
 // Before grant.refreshBefore, call webhook again with the same identity,
 // target and URL, supplying the latest processed cursor for replay.
 // To remove this subscription:
-await pipe.unsubscribeWebhook(target, authInfo, url)
+await pipe.unsubscribeWebhook(target, url)
 await secrets.delete(grant.id)
 ```
 

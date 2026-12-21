@@ -23,6 +23,8 @@ flowchart LR
   Core --> Store[(EventStore)]
 ```
 
+Create one Pipe per verified identity with `createEventPipe({ fetch, onError })`. The application binds credentials in the fetch callback. It can call a shared local handler or forward requests to a trusted MCP endpoint. The [Node test](../packages/pipe/tests/hono.test.ts) uses HTTP. In the [Durable Object example](../tests/pipe-workers/README.md), the consumer runs alongside Pipe and receives events directly through the async iterator. The RPC caller does not hold a second stream open.
+
 ### Single poll
 
 ```mermaid
@@ -32,7 +34,7 @@ sequenceDiagram
   participant P as Pipe
   participant E as EventsExtension
   A->>T: events_poll(name, arguments, cursor)
-  T->>P: poll(params, verified authInfo)
+  T->>P: poll(params) on caller-scoped Pipe
   P->>E: events/list via local handler
   E-->>P: Current descriptors
   P->>E: events/poll with mirrored parameter headers
@@ -54,7 +56,7 @@ sequenceDiagram
   participant S as Store
   participant N as App notifier
   A->>T: events_subscribe
-  T->>P: subscribe with verified identity
+  T->>P: push(params) on caller-scoped Pipe
   P->>E: events/stream
   E-->>P: active
   T-->>A: subscription ID
@@ -77,7 +79,7 @@ sequenceDiagram
 
 An older client calls a normal MCP tool. Each distinct subscription gets a dedicated SDK client with EventsClientExtension. StreamableHTTPClientTransport routes fetch directly to a private createMcpHandler in the same process. Only the EventsExtension instance is shared with the public server. No listener, outbound request or webhook receiver is needed. The SDK handles push, filtering, transformation and stream recovery. The bridge consumes the async iterator, stores each payload under a principal-prefixed key and passes a reference to the application.
 
-The process retains the original authInfo for the subscription lifetime. Expiry stops delivery when expiresAt is supplied. Earlier revocation requires application enforcement. Cancel subscriptions when access changes. No automatic restoration, cross-replica coordination or durable inbox is provided. Use a single long-lived owner for each subscription. Budget one stream and one client per active subscription. An agent disconnect leaves these running. Shutdown cancels streams but does not drain application callbacks already in flight.
+The process retains the original authInfo for the subscription lifetime. The application must stop delivery on credential expiry. Earlier revocation requires application enforcement. Cancel subscriptions when access changes. No automatic restoration, cross-replica coordination or durable inbox is provided. Use a single long-lived owner for each subscription. Budget one stream and one client per active subscription. An agent disconnect need not terminate a subscription while its owner remains active. A Durable Object can be evicted and requires explicit recovery. Shutdown cancels streams but does not drain application callbacks already in flight.
 
 Report errors through a non-throwing onError callback. A storage failure ends consumption. A failed notification leaves the event stored and consumption continues. The app owns retries. A gap report means events may have been skipped.
 
