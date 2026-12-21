@@ -66,6 +66,6 @@ class Pipe implements EventPipe {
   }
 
   #run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
-    return withConnection(this.#connect, operation)
+    return withConnection(this.#connect, operation, this.#onError)
   }
 }

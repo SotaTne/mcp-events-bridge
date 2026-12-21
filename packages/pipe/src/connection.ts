@@ -15,15 +15,19 @@ export interface Connection extends Session {
 /** Resolves with a connected client, or rejects having closed it. */
 export type Connect = (signal?: AbortSignal) => Promise<Connection>
 
-/** Connects, runs the operation and closes, whether or not it succeeds. */
+/**
+ * Connects, runs the operation and closes, whether or not it succeeds.
+ * The operation's outcome wins: a close failure goes to onError.
+ */
 export async function withConnection<T>(
   connect: Connect,
   operation: (session: Session) => Promise<T>,
+  onError: (error: Error) => void,
 ): Promise<T> {
   const connection = await connect()
   try {
     return await operation(connection)
   } finally {
-    await connection.close()
+    await connection.close().catch(onError)
   }
 }

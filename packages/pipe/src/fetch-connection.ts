@@ -22,14 +22,18 @@ export function connectThrough(
 
     let closing: Promise<void> | undefined
     const close = (): Promise<void> => (closing ??= client.close())
-    const abort = (): void => void close().catch(onError)
+    // Closes a client nobody will receive. Both the abort and the failure
+    // path call it, so a close failure is reported once and the cause kept.
+    let discarding: Promise<void> | undefined
+    const discard = (): Promise<void> => (discarding ??= close().catch(onError))
+    const abort = (): void => void discard()
 
     signal?.addEventListener('abort', abort, { once: true })
     try {
       await client.connect(transport)
       signal?.throwIfAborted()
     } catch (error) {
-      await close()
+      await discard()
       throw error
     } finally {
       signal?.removeEventListener('abort', abort)
