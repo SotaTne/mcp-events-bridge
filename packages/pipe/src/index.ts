@@ -1,5 +1,6 @@
 export { createEventPipe, type EventPipe, type PipeOptions, type ConnectionCheck } from './pipe'
 export type { PushParams, PushSubscription } from './push'
+export { WebhookBindError } from './webhook/subscription'
 export type {
   WebhookOperations,
   WebhookOptions,

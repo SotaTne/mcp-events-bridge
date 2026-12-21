@@ -153,7 +153,7 @@ Stagger new grants. If the server rejects a request with `data.limit === 'verifi
 
 ### Grant succeeded but key storage failed
 
-If `secrets.bind` fails after the server issues a grant, `pipe.webhook` rejects with `WebhookBindError`. Its `subscriptionId` identifies the server grant and `cause` is the storage error. The server may still deliver until expiry. Without a bound key the receiver cannot verify those events. Pipe attempts to discard the pending secret. It does not cancel the grant automatically, since a renewal can share an existing ID.
+If `secrets.bind` fails after the server issues a grant, `pipe.webhook` rejects with `WebhookBindError`. Its `subscriptionId` identifies the server grant and `cause` is the storage error. The server may still deliver until expiry. Without a bound key the receiver cannot verify those events. Pipe attempts to discard the pending secret. If cleanup also fails, the rejection is an `AggregateError` containing the original failure first and the cleanup error second. It does not cancel the grant automatically, since a renewal can share an existing ID.
 
 After storage recovers, subscribe again with the same identity, target and URL, or explicitly call `pipe.unsubscribeWebhook(target, url)` if you no longer need the subscription. Check for missed events and use replay if supported.
 

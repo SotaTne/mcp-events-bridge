@@ -1,5 +1,6 @@
+import { WebhookBindError } from '@mcp-events-bridge/pipe'
 import { EventsError } from '@modelcontextprotocol/server/ext/events'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createWebhookApp, target, url, auth } from '../app/webhook'
 
 async function subscribePair() {
@@ -98,4 +99,34 @@ it('webhook: 受信先の検証失敗時は仮登録を破棄する', async () =
       .webhook(target, { url: url + '/other', secrets }),
   ).rejects.toThrow()
   expect(Array.from(await secrets.pending())).toEqual([])
+})
+
+it('bind: 保存失敗時にサーバーで成立した購読 ID と原因を呼び出し元に返す', async () => {
+  const { worker, secrets, store } = createWebhookApp()
+  const failure = new Error('storage unavailable')
+  const bind = vi.spyOn(secrets, 'bind').mockRejectedValueOnce(failure)
+  const result = worker().pipe(auth('a')).webhook(target, { url, secrets })
+  await expect(result).rejects.toBeInstanceOf(WebhookBindError)
+  const id = bind.mock.calls[0]![0]
+  await expect(result).rejects.toMatchObject({ subscriptionId: id, cause: failure })
+  expect(await store.get(id)).toBeDefined()
+})
+
+it('bind: 保存失敗後に未確定の鍵を残さない', async () => {
+  const { worker, secrets } = createWebhookApp()
+  vi.spyOn(secrets, 'bind').mockRejectedValueOnce(new Error('storage unavailable'))
+  await expect(worker().pipe(auth('a')).webhook(target, { url, secrets })).rejects.toBeInstanceOf(
+    WebhookBindError,
+  )
+  expect(Array.from(await secrets.pending())).toEqual([])
+})
+
+it('discard: 後処理も失敗した場合は購読エラーと後処理エラーを両方保持する', async () => {
+  const { worker, secrets } = createWebhookApp()
+  const cleanup = new Error('cleanup failed')
+  vi.spyOn(secrets, 'bind').mockRejectedValueOnce(new Error('write failed'))
+  vi.spyOn(secrets, 'discard').mockRejectedValueOnce(cleanup)
+  await expect(worker().pipe(auth('a')).webhook(target, { url, secrets })).rejects.toMatchObject({
+    errors: [expect.any(WebhookBindError), cleanup],
+  })
 })

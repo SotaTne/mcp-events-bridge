@@ -21,6 +21,16 @@ export interface WebhookOptions {
   secrets: WebhookSecretStore
 }
 
+export class WebhookBindError extends Error {
+  readonly subscriptionId: string
+
+  constructor(subscriptionId: string, cause: unknown) {
+    super('Webhook granted but the verification key could not be stored', { cause })
+    this.name = 'WebhookBindError'
+    this.subscriptionId = subscriptionId
+  }
+}
+
 export interface WebhookOperations {
   webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
   unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
@@ -33,8 +43,9 @@ export function createWebhookOperations(once: Connections['once']): WebhookOpera
         const headers = await eventHeaders(receiver, params)
         const secret = generateWebhookSecret()
         await secrets.prepare(secret)
+        let grant: SubscribeEventsResult | undefined
         try {
-          const result = await client.request(
+          grant = await client.request(
             {
               method: EVENTS_SUBSCRIBE_METHOD,
               params: {
@@ -46,11 +57,19 @@ export function createWebhookOperations(once: Connections['once']): WebhookOpera
             SubscribeEventsResultSchema,
             { headers },
           )
-          await secrets.bind(result.id, secret)
-          return result
+          await secrets.bind(grant.id, secret)
+          return grant
         } catch (error) {
-          await secrets.discard(secret)
-          throw error
+          const failure = grant ? new WebhookBindError(grant.id, error) : error
+          try {
+            await secrets.discard(secret)
+          } catch (cleanupError) {
+            throw new AggregateError(
+              [failure, cleanupError],
+              'Webhook setup and secret cleanup failed',
+            )
+          }
+          throw failure
         }
       })
     },
