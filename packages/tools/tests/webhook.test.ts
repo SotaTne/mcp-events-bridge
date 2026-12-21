@@ -12,15 +12,22 @@ const echo = (): WebhookHandler =>
   vi.fn(async (request: Request) => new Response(`${request.url} ${await request.text()}`))
 
 describe('createWebhookInbox', () => {
-  it('完全一致のホストをワイルドカードより優先する', () => {
+  it('先につないだ受け口が勝つ', () => {
     const inbox = createWebhookInbox()
-    const exact = echo()
     const wildcard = echo()
+    const exact = echo()
     inbox.attach('*.pipe.invalid', wildcard)
     inbox.attach('one.pipe.invalid', exact)
-    expect(inbox.handlerFor('https://one.pipe.invalid/hooks')).toBe(exact)
-    expect(inbox.handlerFor('https://two.pipe.invalid/hooks')).toBe(wildcard)
+    expect(inbox.handlerFor('https://one.pipe.invalid/hooks')).toBe(wildcard)
     expect(inbox.handlerFor('https://a.b.pipe.invalid/hooks')).toBe(wildcard)
+  })
+
+  it(':名前はラベル 1 つ分だけに当たる', () => {
+    const inbox = createWebhookInbox()
+    const handler = echo()
+    inbox.attach(':id.pipe.invalid', handler)
+    expect(inbox.handlerFor('https://abc.pipe.invalid/hooks')).toBe(handler)
+    expect(inbox.handlerFor('https://a.b.pipe.invalid/hooks')).toBeUndefined()
   })
 
   it('ワイルドカードは親ドメインそのものには当たらない', () => {

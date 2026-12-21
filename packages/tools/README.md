@@ -35,7 +35,7 @@ const events = new EventsExtension({
 const detach = inbox.attach('*.pipe.invalid', receive)
 ```
 
-The inbox stands in for the network and routes by host only. `*.pipe.invalid` matches every subdomain, and an exact host wins over a wildcard. A second handler for the same host throws. The handler gets the original URL and verifies the signature and challenge itself, for example one made by `createWebhookHandler` in Pipe.
+The inbox stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second handler for the same pattern throws. URLPattern needs Node 24 or later. The handler gets the original URL and verifies the signature and challenge itself, for example one made by `createWebhookHandler` in Pipe.
 
 A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
 

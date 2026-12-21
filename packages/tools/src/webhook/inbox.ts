@@ -7,46 +7,40 @@ export type WebhookHandler = (request: Request) => Promise<Response>
  */
 export interface WebhookInbox {
   /**
-   * Routes POSTs for the host to the handler and returns a function that detaches it.
-   * `*.example.invalid` matches every subdomain of example.invalid. An exact host wins.
+   * Routes POSTs whose host matches the URLPattern hostname to the handler, and returns a
+   * function that detaches it. `*.pipe.invalid` matches every subdomain, `:id.pipe.invalid`
+   * one label. The first attached match wins.
    *
-   * @throws {Error} when the host already has a handler.
+   * @throws {Error} when the same hostname pattern already has a handler.
    */
-  attach(host: string, handler: WebhookHandler): () => void
-  /** The handler attached for the URL's host, if any. */
+  attach(hostname: string, handler: WebhookHandler): () => void
+  /** The first attached handler whose hostname pattern matches the URL, if any. */
   handlerFor(url: string): WebhookHandler | undefined
 }
 
+interface Route {
+  readonly pattern: URLPattern
+  readonly handler: WebhookHandler
+}
+
 export function createWebhookInbox(): WebhookInbox {
-  const handlers = new Map<string, WebhookHandler>()
+  const routes: Route[] = []
 
   return {
-    attach(host, handler) {
-      const key = host.toLowerCase()
-      if (handlers.has(key)) throw new Error(`${host} already has a webhook handler`)
-      handlers.set(key, handler)
+    attach(hostname, handler) {
+      const pattern = new URLPattern({ hostname })
+      if (routes.some((route) => route.pattern.hostname === pattern.hostname)) {
+        throw new Error(`${hostname} already has a webhook handler`)
+      }
+      const route = { pattern, handler }
+      routes.push(route)
       return () => {
-        if (handlers.get(key) === handler) handlers.delete(key)
+        const index = routes.indexOf(route)
+        if (index !== -1) routes.splice(index, 1)
       }
     },
     handlerFor(url) {
-      const host = hostOf(url)
-      if (host === undefined) return undefined
-      const exact = handlers.get(host)
-      if (exact) return exact
-      for (let dot = host.indexOf('.'); dot !== -1; dot = host.indexOf('.', dot + 1)) {
-        const wildcard = handlers.get(`*${host.slice(dot)}`)
-        if (wildcard) return wildcard
-      }
-      return undefined
+      return routes.find((route) => route.pattern.test(url))?.handler
     },
-  }
-}
-
-function hostOf(url: string): string | undefined {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return undefined
   }
 }
