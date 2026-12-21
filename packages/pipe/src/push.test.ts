@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
-import { createPush } from './push'
+import { push } from './push'
 
 it('closes exactly once when setup is aborted during subscribe', async () => {
   const abort = new AbortController()
@@ -12,13 +12,13 @@ it('closes exactly once when setup is aborted during subscribe', async () => {
     abort.abort()
     throw failure
   })
-  const open = () => ({
+  const connection = {
     client: new Client({ name: 'test', version: '1' }),
     connect: async () => {},
     close,
     receiver,
-  })
-  const subscribe = createPush(open, vi.fn())
-  await expect(subscribe({ name: 'event' }, abort.signal)).rejects.toBe(failure)
+  }
+  const subscribe = push(connection, { name: 'event' }, { signal: abort.signal, onError: vi.fn() })
+  await expect(subscribe).rejects.toBe(failure)
   expect(close).toHaveBeenCalledOnce()
 })

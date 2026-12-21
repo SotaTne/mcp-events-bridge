@@ -1,57 +1,56 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 
-interface Session {
-  client: Client
-  receiver: EventsClientExtension
+const info = { name: 'mcp-events-bridge', version: '0.0.1' }
+// Requests never leave the process by this URL: the fetch callback routes them.
+const endpoint = new URL('https://bridge.invalid/mcp')
+
+/** What an operation needs from a connected client. */
+export interface Session {
+  readonly client: Client
+  readonly receiver: EventsClientExtension
 }
 
-interface Connection extends Session {
+/** A client that the caller connects and closes. */
+export interface Connection extends Session {
   connect(): Promise<void>
   close(): Promise<void>
 }
 
-type Operation<T> = (session: Session) => Promise<T>
+/** One SDK client whose requests go through the given fetch. */
+export class FetchConnection implements Connection {
+  readonly receiver = new EventsClientExtension()
+  readonly client = new Client(info, {
+    versionNegotiation: { mode: 'auto' },
+    extensions: [this.receiver],
+  })
+  readonly #transport: StreamableHTTPClientTransport
 
-export interface Connections {
-  open(): Connection
-  once<T>(run: Operation<T>): Promise<T>
-}
-
-export function createConnections(
-  fetchRequest: (request: Request) => Promise<Response>,
-  onError: (error: Error) => void,
-): Connections {
-  const info = { name: 'mcp-events-bridge', version: '0.0.1' }
-  const endpoint = new URL('https://bridge.invalid/mcp')
-
-  function open(): Connection {
-    const receiver = new EventsClientExtension()
-    const client = new Client(info, {
-      versionNegotiation: { mode: 'auto' },
-      extensions: [receiver],
-    })
-    client.onerror = onError
-    const transport = new StreamableHTTPClientTransport(endpoint, {
+  constructor(
+    fetchRequest: (request: Request) => Promise<Response>,
+    onError: (error: Error) => void,
+  ) {
+    this.client.onerror = onError
+    this.#transport = new StreamableHTTPClientTransport(endpoint, {
       fetch: (input, init) => fetchRequest(new Request(input, init)),
     })
-    return {
-      client,
-      receiver,
-      connect: () => client.connect(transport),
-      close: () => client.close(),
-    }
   }
 
-  async function once<T>(run: Operation<T>): Promise<T> {
-    const connection = open()
+  connect(): Promise<void> {
+    return this.client.connect(this.#transport)
+  }
+
+  close(): Promise<void> {
+    return this.client.close()
+  }
+
+  /** Connects, runs the operation and closes, whether or not it succeeds. */
+  async run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
     try {
-      await connection.connect()
-      return await run(connection)
+      await this.connect()
+      return await operation(this)
     } finally {
-      await connection.close()
+      await this.close()
     }
   }
-
-  return { open, once }
 }
