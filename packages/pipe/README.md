@@ -57,15 +57,17 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 Pipe has no dependency on a framework, Bridge, or a background scheduler. It opens no port. Use a shared server-side EventsExtension. Bind verified AuthInfo in the fetch callback and resolve the principal from it in the extension. A signing secret authenticates webhook deliveries only.
 
 ```mermaid
-flowchart LR
-  Pipe -->|local MCP requests| EventsExtension
-  EventsExtension -->|push| Stream[Caller-owned iterator]
-  EventsExtension -->|signed POST| Sender
-  Sender -->|exact callback URL| Receiver
-  Sender -->|other destinations| External[Optional external sender]
+flowchart TB
+  App["Caller"] -->|method call| Client
+  subgraph Pipe["Standalone Pipe"]
+    Client["Events client"] --> Transport["Streamable HTTP transport"]
+    Receiver["Webhook handler"]
+  end
+  Transport -->|Request| F["Injected fetch"]
+  F -->|local handler or HTTP| MCP["MCP Events server"]
+  MCP -->|signed POST| Receiver
   Receiver -->|verified delivery| App
-  Pipe -->|prepare and bind| Secrets[(Receiver secrets)]
-  Receiver -->|read| Secrets
+  Client -->|poll result or push iterator| App
 ```
 
 ### Push
@@ -79,6 +81,32 @@ for await (const event of stream) await consume(event)
 Each call owns an independent client. The original `pipe.subscribe` is an alias of `pipe.push`. The caller owns cancellation, credential expiry and any restart policy. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
 
 ### Webhook without a listener
+
+The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookSender` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
+
+```mermaid
+sequenceDiagram
+  participant P as Pipe client
+  participant K as App secret store
+  participant E as MCP server
+  participant R as Pipe receiver
+  participant A as Application
+  P->>K: Prepare pending key
+  P->>E: Subscribe with URL and key
+  E->>R: Signed verification challenge
+  R->>K: Read pending keys
+  R-->>E: Challenge response
+  E-->>P: Grant with subscription ID
+  P->>K: Bind key to ID
+  P->>P: Close temporary client
+  E->>R: Signed delivery
+  R->>K: Look up keys by ID
+  R->>A: Accept verified delivery
+  A-->>R: Completed
+  R-->>E: HTTP 204
+```
+
+Verification challenges and rejected requests return SDK responses without calling the application. The store must be accessible to both sides of the receiver setup.
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'

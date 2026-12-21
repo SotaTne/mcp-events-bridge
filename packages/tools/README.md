@@ -20,6 +20,8 @@ This tool does not subscribe to events or implement an Events protocol method.
 
 ## Events tools (SDK 2.6.x)
 
+> **Design proposal.** The following example describes a possible future adapter. This package currently exports `registerTools` for retrieval only. Use [Pipe directly](../pipe/README.md) for Events operations today.
+
 Use the official MCP server SDK 2.6.x in a long-running process. Create the extension and bridge once, then register tools on every server instance. This example assumes the app supplies an authenticated identity resolver, store, notifier and error reporter.
 
 ```ts

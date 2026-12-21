@@ -5,13 +5,18 @@ Run `pnpm --filter pipe-workers-tests test` from the repository root after insta
 [Bridge](fixtures/worker.ts) consumes Pipe events in the same Durable Object. Its start RPC returns after subscription setup. The caller never needs to read an HTTP stream. Storage records the last sequence per test user as a stand-in for publishing. The test uses one subscription per user. Real callers must derive the user from verified credentials and authorize every management operation.
 
 ```mermaid
-flowchart LR
-  Caller -->|short RPC| Bridge
-  subgraph DO
-    Bridge --> Pipe
-    Pipe -->|event| Bridge
+flowchart TB
+  Caller["Test caller"] -->|start or stop RPC| Consumer
+  subgraph DO["One shared Durable Object"]
+    Consumer["Bridge fixture"] -->|push| A["Pipe for user A"]
+    Consumer -->|push| B["Pipe for user B"]
+    A <-->|fetch and stream A| MCP["Shared test MCP handler"]
+    B <-->|fetch and stream B| MCP
+    A -->|iterator A| Consumer
+    B -->|iterator B| Consumer
+    Consumer -->|last sequence per user| Store[(DO storage)]
   end
-  Pipe <-->|Streamable HTTP| MCP
+  Caller -->|emit RPC via fixture| MCP
 ```
 
 [The test server](fixtures/mcp.ts) runs locally to make event injection deterministic. Replace the fetch callback to route requests to the deployment's MCP endpoint. [Stream](fixtures/stream.ts) separately tests optional HTTP forwarding and cancellation. It is not part of the Bridge path.

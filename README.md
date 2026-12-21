@@ -6,7 +6,7 @@ Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https:
 
 [Architecture and sequence diagrams](docs/architecture.md)
 
-With SDK 2.6.x, [createEventsTools](packages/tools/README.md) supports one-shot polling and long-running push subscriptions. The example below uses fetch only.
+Use [Pipe](packages/pipe/README.md) directly for SDK 2.6.x polling, push and webhooks. The example below registers the fetch tool.
 
 ## Philosophy
 
