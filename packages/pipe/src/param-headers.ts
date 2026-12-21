@@ -1,64 +1,79 @@
 import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 
+type Declaration = { path: string[]; headerName: string }
+type ParamHeaders = Record<string, string>
+
 export async function eventHeaders(
   receiver: Pick<EventsClientExtension, 'list'>,
   params: { name: string; arguments?: Record<string, unknown> },
-) {
+): Promise<ParamHeaders> {
   const { events } = await receiver.list()
   const event = events.find(({ name }) => name === params.name)
-  return buildMcpParamHeaders(scanXMcpHeaderDeclarations(event?.inputSchema), params.arguments)
+  const declarations = scanXMcpHeaderDeclarations(event?.inputSchema)
+  return buildMcpParamHeaders(declarations, params.arguments)
 }
 
-// SEP-2243. EventsClientExtension.list() already excludes invalid declarations.
-// Only retain paths and names from that validated schema, never argument values.
-type Declaration = { path: string[]; headerName: string }
-
+// The SDK validates x-mcp-header declarations during list() (SEP-2243).
 export function scanXMcpHeaderDeclarations(schema: unknown): Declaration[] {
   const declarations: Declaration[] = []
-  function visit(node: unknown, path: string[]) {
-    if (!node || typeof node !== 'object') return
-    if ('x-mcp-header' in node && typeof node['x-mcp-header'] === 'string' && path.length) {
-      declarations.push({ path, headerName: node['x-mcp-header'] })
+
+  function visit(node: unknown, path: string[]): void {
+    if (!isObject(node)) return
+
+    const headerName = node['x-mcp-header']
+    if (path.length > 0 && typeof headerName === 'string') {
+      declarations.push({ path, headerName })
     }
-    if ('properties' in node && node.properties && typeof node.properties === 'object') {
-      for (const [key, child] of Object.entries(node.properties)) visit(child, [...path, key])
+
+    if (!isObject(node.properties)) return
+    for (const [key, child] of Object.entries(node.properties)) {
+      visit(child, [...path, key])
     }
   }
+
   visit(schema, [])
   return declarations
-}
-
-function encode(text: string) {
-  if (
-    text &&
-    text === text.trim() &&
-    /^[\t -~]+$/.test(text) &&
-    !(text.startsWith('=?base64?') && text.endsWith('?='))
-  )
-    return text
-  const bytes = new TextEncoder().encode(text)
-  return '=?base64?' + btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) + '?='
 }
 
 export function buildMcpParamHeaders(
   declarations: readonly Declaration[],
   args?: Record<string, unknown>,
-) {
-  const headers: Record<string, string> = {}
+): ParamHeaders {
+  const headers: ParamHeaders = {}
   for (const { path, headerName } of declarations) {
-    let value: unknown = args
-    for (const key of path) {
-      if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) {
-        value = undefined
-        break
-      }
-      value = (value as Record<string, unknown>)[key]
-    }
-    if (typeof value === 'number') {
-      if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))
-        continue
-    } else if (typeof value !== 'string' && typeof value !== 'boolean') continue
-    headers['Mcp-Param-' + headerName] = encode(String(value))
+    const value = readArgument(args, path)
+    if (!isHeaderValue(value)) continue
+
+    headers[`Mcp-Param-${headerName}`] = encodeHeaderValue(String(value))
   }
   return headers
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object'
+}
+
+function readArgument(value: unknown, path: readonly string[]): unknown {
+  for (const key of path) {
+    if (!isObject(value) || !Object.hasOwn(value, key)) return undefined
+    value = value[key]
+  }
+  return value
+}
+
+function isHeaderValue(value: unknown): value is string | boolean | number {
+  if (typeof value !== 'number') return typeof value === 'string' || typeof value === 'boolean'
+  if (Number.isInteger(value)) return Number.isSafeInteger(value)
+  return Number.isFinite(value)
+}
+
+function encodeHeaderValue(text: string): string {
+  const isPlainAscii = /^[\t -~]+$/.test(text) && text === text.trim()
+  // Escape literal markers so the receiver decodes the original text exactly once.
+  const looksEncoded = text.startsWith('=?base64?') && text.endsWith('?=')
+  if (isPlainAscii && !looksEncoded) return text
+
+  const bytes = new TextEncoder().encode(text)
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')
+  return `=?base64?${btoa(binary)}?=`
 }
