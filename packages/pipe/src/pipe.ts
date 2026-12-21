@@ -42,7 +42,7 @@ class Pipe implements EventPipe {
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {
-    return this.#run(({ receiver }) => receiver.list(params))
+    return this.#run(({ events }) => events.list(params))
   }
 
   poll(params: PollEventsRequestParams): Promise<PollEventsResult> {

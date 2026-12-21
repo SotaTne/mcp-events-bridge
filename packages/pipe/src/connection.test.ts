@@ -35,9 +35,9 @@ it('keeps concurrent connections and their authenticated callers independent', a
   const b = connect({ ...auth, clientId: 'b' })
   try {
     await Promise.all([a.connect(), b.connect()])
-    await b.receiver.list()
+    await b.events.list()
     await b.close()
-    await a.receiver.list()
+    await a.events.list()
     expect(seen).toEqual(['b', 'a'])
   } finally {
     await Promise.all([a.close(), b.close()])

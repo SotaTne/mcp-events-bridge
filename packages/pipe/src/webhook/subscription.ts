@@ -23,11 +23,11 @@ export class WebhookBindError extends Error {
 }
 
 export async function subscribeWebhook(
-  { client, receiver }: Session,
+  { client, events }: Session,
   params: WebhookParams,
   { url, secrets }: WebhookOptions,
 ): Promise<SubscribeEventsResult> {
-  const headers = await eventHeaders(receiver, params)
+  const headers = await eventHeaders(events, params)
   return withPendingSecret(secrets, (secret) =>
     client.request(
       {
@@ -69,11 +69,11 @@ async function withPendingSecret<T extends { id: string }>(
 }
 
 export async function unsubscribeWebhook(
-  { client, receiver }: Session,
+  { client, events }: Session,
   target: WebhookTarget,
   url: string,
 ): Promise<UnsubscribeEventsResult> {
-  const headers = await eventHeaders(receiver, target)
+  const headers = await eventHeaders(events, target)
   return client.request(
     {
       method: EVENTS_UNSUBSCRIBE_METHOD,

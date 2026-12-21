@@ -8,10 +8,10 @@ import type { Session } from './connection'
 import { eventHeaders } from './param-headers'
 
 export async function poll(
-  { client, receiver }: Session,
+  { client, events }: Session,
   params: PollEventsRequestParams,
 ): Promise<PollEventsResult> {
-  const headers = await eventHeaders(receiver, params)
+  const headers = await eventHeaders(events, params)
   return client.request({ method: EVENTS_POLL_METHOD, params }, PollEventsResultSchema, {
     headers,
   })

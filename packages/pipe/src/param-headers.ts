@@ -4,11 +4,11 @@ type Declaration = { path: string[]; headerName: string }
 type ParamHeaders = Record<string, string>
 
 export async function eventHeaders(
-  receiver: Pick<EventsClientExtension, 'list'>,
+  events: Pick<EventsClientExtension, 'list'>,
   params: { name: string; arguments?: Record<string, unknown> },
 ): Promise<ParamHeaders> {
-  const { events } = await receiver.list()
-  const event = events.find(({ name }) => name === params.name)
+  const { events: descriptors } = await events.list()
+  const event = descriptors.find(({ name }) => name === params.name)
   const declarations = scanXMcpHeaderDeclarations(event?.inputSchema)
   return buildMcpParamHeaders(declarations, params.arguments)
 }

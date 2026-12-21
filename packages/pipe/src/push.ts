@@ -19,7 +19,7 @@ export async function push(
   try {
     signal?.addEventListener('abort', abort, { once: true })
     await connection.connect()
-    const stream = await connection.receiver.subscribe({ ...params, delivery: 'push' })
+    const stream = await connection.events.subscribe({ ...params, delivery: 'push' })
     signal?.throwIfAborted()
     return {
       get cursor(): PushSubscription['cursor'] {

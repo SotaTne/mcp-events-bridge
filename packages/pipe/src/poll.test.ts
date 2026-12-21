@@ -5,21 +5,21 @@ import { poll } from './poll'
 
 it('propagates a header mismatch without listing or polling again', async () => {
   const client = new Client({ name: 'test', version: '1' })
-  const receiver = new EventsClientExtension()
+  const events = new EventsClientExtension()
   const failure = new ProtocolError(-32020, 'header mismatch')
   const request = vi.spyOn(client, 'request').mockRejectedValue(failure)
-  const list = vi.spyOn(receiver, 'list').mockResolvedValue({ events: [] })
-  await expect(poll({ client, receiver }, { name: 'event' })).rejects.toBe(failure)
+  const list = vi.spyOn(events, 'list').mockResolvedValue({ events: [] })
+  await expect(poll({ client, events }, { name: 'event' })).rejects.toBe(failure)
   expect(list).toHaveBeenCalledOnce()
   expect(request).toHaveBeenCalledOnce()
 })
 
 it('stops before polling when the current list is unavailable', async () => {
   const client = new Client({ name: 'test', version: '1' })
-  const receiver = new EventsClientExtension()
+  const events = new EventsClientExtension()
   const failure = new Error('list unavailable')
-  vi.spyOn(receiver, 'list').mockRejectedValueOnce(failure)
+  vi.spyOn(events, 'list').mockRejectedValueOnce(failure)
   const request = vi.spyOn(client, 'request')
-  await expect(poll({ client, receiver }, { name: 'event' })).rejects.toBe(failure)
+  await expect(poll({ client, events }, { name: 'event' })).rejects.toBe(failure)
   expect(request).not.toHaveBeenCalled()
 })

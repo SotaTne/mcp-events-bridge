@@ -61,9 +61,9 @@ describe('eventHeaders', () => {
       .fn<EventsClientExtension['list']>()
       .mockResolvedValueOnce({ events: [event('issues', 'Repository')] })
       .mockResolvedValueOnce({ events: [] })
-    const receiver = { list }
-    expect(await eventHeaders(receiver, params)).toEqual({ 'Mcp-Param-Repository': 'repo' })
-    expect(await eventHeaders(receiver, params)).toEqual({})
+    const events = { list }
+    expect(await eventHeaders(events, params)).toEqual({ 'Mcp-Param-Repository': 'repo' })
+    expect(await eventHeaders(events, params)).toEqual({})
     expect(list).toHaveBeenCalledTimes(2)
   })
 

@@ -8,10 +8,10 @@ const endpoint = new URL('https://bridge.invalid/mcp')
 
 /** One SDK client whose requests go through the given fetch. */
 export class FetchConnection implements Connection {
-  readonly receiver = new EventsClientExtension()
+  readonly events = new EventsClientExtension()
   readonly client = new Client(info, {
     versionNegotiation: { mode: 'auto' },
-    extensions: [this.receiver],
+    extensions: [this.events],
   })
   readonly #transport: StreamableHTTPClientTransport
 

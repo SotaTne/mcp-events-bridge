@@ -6,9 +6,9 @@ import { push } from './push'
 it('closes exactly once when setup is aborted during subscribe', async () => {
   const abort = new AbortController()
   const close = vi.fn(async () => {})
-  const receiver = new EventsClientExtension()
+  const events = new EventsClientExtension()
   const failure = new Error('connection closed')
-  vi.spyOn(receiver, 'subscribe').mockImplementationOnce(async () => {
+  vi.spyOn(events, 'subscribe').mockImplementationOnce(async () => {
     abort.abort()
     throw failure
   })
@@ -16,7 +16,7 @@ it('closes exactly once when setup is aborted during subscribe', async () => {
     client: new Client({ name: 'test', version: '1' }),
     connect: async () => {},
     close,
-    receiver,
+    events,
   }
   const subscribe = push(connection, { name: 'event' }, { signal: abort.signal, onError: vi.fn() })
   await expect(subscribe).rejects.toBe(failure)

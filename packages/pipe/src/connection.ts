@@ -4,7 +4,7 @@ import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/eve
 /** What an operation needs from a connected client. */
 export interface Session {
   readonly client: Client
-  readonly receiver: EventsClientExtension
+  readonly events: EventsClientExtension
 }
 
 /** A client that the caller connects and closes. */
