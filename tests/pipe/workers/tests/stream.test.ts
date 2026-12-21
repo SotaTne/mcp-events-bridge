@@ -16,5 +16,14 @@ it('レスポンスを閉じる前に push イベントを順次読み出せる'
   } finally {
     await reader.cancel()
   }
+})
+
+it('cancel: HTTP の読み取りを中断すると購読が閉じる', async () => {
+  const feed = env.STREAMS.getByName('disconnect')
+  const response = await feed.fetch('https://pipe.invalid/stream')
+  const reader = response.body!.getReader()
+  await feed.emit(1)
+  await reader.read()
+  await reader.cancel()
   await expect.poll(() => runInDurableObject(feed, (instance) => instance.closed)).toBe(1)
 })
