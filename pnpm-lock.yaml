@@ -205,10 +205,10 @@ importers:
         version: link:../../packages/tools
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)
+        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -229,8 +229,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
     devDependencies:
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
@@ -265,13 +265,13 @@ importers:
       '@modelcontextprotocol/core':
         specifier: ~2.6.0
         version: 2.6.0
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
     devDependencies:
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@modelcontextprotocol/server':
+        specifier: ~2.6.0
+        version: 2.6.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -289,11 +289,11 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
       '@modelcontextprotocol/client':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       publint:
         specifier: ^0.3.25
         version: 0.3.25
@@ -318,14 +318,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/client':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)
+        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
       '@modelcontextprotocol/server':
-        specifier: ^2.5.0
-        version: 2.5.0
+        specifier: ~2.6.0
+        version: 2.6.0
       hono:
         specifier: ^4.13.27
         version: 4.13.27
@@ -375,6 +375,9 @@ importers:
       '@mcp-events-bridge/pipe':
         specifier: workspace:*
         version: link:../../../packages/pipe
+      '@mcp-events-bridge/tools':
+        specifier: workspace:*
+        version: link:../../../packages/tools
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
         version: link:../../../packages/typescript-config
@@ -889,16 +892,8 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
-  '@modelcontextprotocol/client@2.5.0':
-    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
-    engines: {node: '>=20'}
-
   '@modelcontextprotocol/client@2.6.0':
     resolution: {integrity: sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A==}
-    engines: {node: '>=20'}
-
-  '@modelcontextprotocol/core@2.5.0':
-    resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
     engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.6.0':
@@ -911,10 +906,6 @@ packages:
     peerDependencies:
       '@modelcontextprotocol/server': ^2.3.0
       hono: ^4.11.4
-
-  '@modelcontextprotocol/server@2.5.0':
-    resolution: {integrity: sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g==}
-    engines: {node: '>=20'}
 
   '@modelcontextprotocol/server@2.6.0':
     resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
@@ -2549,17 +2540,6 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
 
-  '@modelcontextprotocol/client@2.5.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.5.0
-      '@opentelemetry/api': 1.9.1
-      cross-spawn: 7.1.2
-      eventsource: 3.0.7
-      eventsource-parser: 3.1.1
-      jose: 6.3.1
-      pkce-challenge: 5.0.2
-      zod: 4.6.7
-
   '@modelcontextprotocol/client@2.6.0':
     dependencies:
       '@modelcontextprotocol/core': 2.6.0
@@ -2571,24 +2551,14 @@ snapshots:
       pkce-challenge: 5.0.2
       zod: 4.6.7
 
-  '@modelcontextprotocol/core@2.5.0':
-    dependencies:
-      zod: 4.6.7
-
   '@modelcontextprotocol/core@2.6.0':
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.5.0)(hono@4.13.27)':
+  '@modelcontextprotocol/hono@2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)':
     dependencies:
-      '@modelcontextprotocol/server': 2.5.0
+      '@modelcontextprotocol/server': 2.6.0
       hono: 4.13.27
-
-  '@modelcontextprotocol/server@2.5.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.5.0
-      '@opentelemetry/api': 1.9.1
-      zod: 4.6.7
 
   '@modelcontextprotocol/server@2.6.0':
     dependencies:

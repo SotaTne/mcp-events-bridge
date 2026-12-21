@@ -19,4 +19,3 @@ export {
   type WebhookSecretsOptions,
 } from './webhook/secrets'
 export { createWebhookHandler, type VerifiedDelivery, type WebhookHandler } from './webhook/handler'
-export { createWebhookSender } from './webhook/sender'

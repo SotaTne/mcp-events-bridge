@@ -8,7 +8,7 @@
   "dependencies": {
     "@mcp-events-bridge/core": "workspace:*",
     "@mcp-events-bridge/tools": "workspace:*",
-    "@modelcontextprotocol/server": "^2.5.0"
+    "@modelcontextprotocol/server": "~2.6.0"
   },
   "devDependencies": {
     "@mcp-events-bridge/typescript-config": "workspace:*",

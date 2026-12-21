@@ -18,6 +18,27 @@ The read-only tool (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHi
 
 This tool does not subscribe to events or implement an Events protocol method.
 
+## Webhook inbox
+
+Deliver webhooks to handlers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach handlers later.
+
+```ts
+import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
+import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
+
+const inbox = createWebhookInbox()
+const events = new EventsExtension({
+  getPrincipal,
+  webhookTtlMs: 600_000,
+  webhookSender: createWebhookSender({ inbox, passthrough: realSender }),
+})
+const detach = inbox.attach('*.pipe.invalid', receive)
+```
+
+The inbox stands in for the network and routes by host only. `*.pipe.invalid` matches every subdomain, and an exact host wins over a wildcard. A second handler for the same host throws. The handler gets the original URL and verifies the signature and challenge itself, for example one made by `createWebhookHandler` in Pipe.
+
+A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
+
 ## Events tools (SDK 2.6.x)
 
 > **Design proposal.** The following example describes a possible future adapter. This package currently exports `registerTools` for retrieval only. Use [Pipe directly](../pipe/README.md) for Events operations today.
