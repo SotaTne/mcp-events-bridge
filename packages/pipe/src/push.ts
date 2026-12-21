@@ -1,16 +1,15 @@
 import type { Connection } from './connection'
 import type { PushParams, PushSubscription } from './event-pipe'
 
-/** Opens a push stream on its own connection, which closes when the stream ends. */
+/** Opens a push stream on the given connection, which closes when the stream ends. */
 export async function push(
   connection: Connection,
   params: PushParams,
   { signal, onError }: { signal?: AbortSignal; onError: (error: Error) => void },
 ): Promise<PushSubscription> {
-  let closing: Promise<void> | undefined
   function close(): Promise<void> {
     signal?.removeEventListener('abort', abort)
-    return (closing ??= connection.close())
+    return connection.close()
   }
   function abort(): void {
     void close().catch(onError)
@@ -18,7 +17,6 @@ export async function push(
 
   try {
     signal?.addEventListener('abort', abort, { once: true })
-    await connection.connect()
     const stream = await connection.events.subscribe({ ...params, delivery: 'push' })
     signal?.throwIfAborted()
     return {

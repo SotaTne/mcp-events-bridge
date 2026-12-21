@@ -46,10 +46,10 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 ## Source map
 
-[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call opens its own [FetchConnection](src/fetch-connection.ts), which sends SDK requests through the injected fetch.
+[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `connectThrough` in [fetch-connection.ts](src/fetch-connection.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. [check.ts](src/check.ts) and [poll.ts](src/poll.ts) run on that connection. Poll looks up the current descriptor each time, and [param-headers.ts](src/param-headers.ts) encodes values for each request.
-- [push.ts](src/push.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
+- [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream.
 - [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests and [sender.ts](src/webhook/sender.ts) routes outbound ones.
 
 ## Standalone delivery

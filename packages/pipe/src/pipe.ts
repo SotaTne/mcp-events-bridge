@@ -7,8 +7,8 @@ import type {
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
 import { check } from './check'
-import { withConnection, type Connection, type Session } from './connection'
-import { FetchConnection } from './fetch-connection'
+import { withConnection, type Connect, type Session } from './connection'
+import { connectThrough } from './fetch-connection'
 import { poll } from './poll'
 import { push } from './push'
 import { subscribeWebhook, unsubscribeWebhook } from './webhook/subscription'
@@ -24,16 +24,16 @@ import type {
 } from './event-pipe'
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
-  return new Pipe(() => new FetchConnection(fetch, onError), onError)
+  return new Pipe(connectThrough(fetch, onError), onError)
 }
 
 // Routes each call to its operation on a connection of its own.
 class Pipe implements EventPipe {
-  readonly #open: () => Connection
+  readonly #connect: Connect
   readonly #onError: PipeOptions['onError']
 
-  constructor(open: () => Connection, onError: PipeOptions['onError']) {
-    this.#open = open
+  constructor(connect: Connect, onError: PipeOptions['onError']) {
+    this.#connect = connect
     this.#onError = onError
   }
 
@@ -50,9 +50,8 @@ class Pipe implements EventPipe {
   }
 
   async push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription> {
-    // Reject, not throw, and before any connection exists.
-    signal?.throwIfAborted()
-    return push(this.#open(), params, { signal, onError: this.#onError })
+    const connection = await this.#connect(signal)
+    return push(connection, params, { signal, onError: this.#onError })
   }
 
   webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult> {
@@ -64,6 +63,6 @@ class Pipe implements EventPipe {
   }
 
   #run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
-    return withConnection(this.#open(), operation)
+    return withConnection(this.#connect, operation)
   }
 }

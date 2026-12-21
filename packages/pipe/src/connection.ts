@@ -7,19 +7,21 @@ export interface Session {
   readonly events: EventsClientExtension
 }
 
-/** A client that the caller connects and closes. */
+/** A connected client. Closing it more than once closes it once. */
 export interface Connection extends Session {
-  connect(): Promise<void>
   close(): Promise<void>
 }
 
+/** Resolves with a connected client, or rejects having closed it. */
+export type Connect = (signal?: AbortSignal) => Promise<Connection>
+
 /** Connects, runs the operation and closes, whether or not it succeeds. */
 export async function withConnection<T>(
-  connection: Connection,
+  connect: Connect,
   operation: (session: Session) => Promise<T>,
 ): Promise<T> {
+  const connection = await connect()
   try {
-    await connection.connect()
     return await operation(connection)
   } finally {
     await connection.close()

@@ -3,7 +3,7 @@ import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
 import { push } from './push'
 
-it('closes exactly once when setup is aborted during subscribe', async () => {
+it('closes and rejects when setup is aborted during subscribe', async () => {
   const abort = new AbortController()
   const close = vi.fn(async () => {})
   const events = new EventsClientExtension()
@@ -14,11 +14,10 @@ it('closes exactly once when setup is aborted during subscribe', async () => {
   })
   const connection = {
     client: new Client({ name: 'test', version: '1' }),
-    connect: async () => {},
     close,
     events,
   }
   const subscribe = push(connection, { name: 'event' }, { signal: abort.signal, onError: vi.fn() })
   await expect(subscribe).rejects.toBe(failure)
-  expect(close).toHaveBeenCalledOnce()
+  expect(close).toHaveBeenCalled()
 })
