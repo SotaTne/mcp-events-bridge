@@ -48,10 +48,50 @@ describe('createWebhookInbox: which pattern matches which URL', () => {
       const inbox = createWebhookInbox()
       const handler = echo()
       inbox.attach(hostname, handler)
-      expect(inbox.handlerFor(url) === handler, `${kind} ${hostname}`).toBe(
+      expect(inbox.route(url)?.handler === handler, `${kind} ${hostname}`).toBe(
         expected[kind as keyof typeof expected],
       )
     }
+  })
+})
+
+describe('createWebhookInbox: what a match captures', () => {
+  const captures = {
+    none: ['pipe.invalid', 'pipe.invalid'],
+    wildcard: ['*.pipe.invalid', 'a.b.pipe.invalid'],
+    named: [':id.pipe.invalid', 'abc.pipe.invalid'],
+    several: [':id.:zone.invalid', 'a.b.invalid'],
+    // The optional label is left out, so URLPattern reports it as undefined.
+    omitted: ['{:id.}?pipe.invalid', 'pipe.invalid'],
+  } as const
+  const cases = ['lower', 'upper'] as const
+  // capture kind, host case → params. Hosts are lowercased before matching, and labels
+  // that were not captured are left out.
+  const table = [
+    ['none', 'lower', {}],
+    ['none', 'upper', {}],
+    ['wildcard', 'lower', { 0: 'a.b' }],
+    ['wildcard', 'upper', { 0: 'a.b' }],
+    ['named', 'lower', { id: 'abc' }],
+    ['named', 'upper', { id: 'abc' }],
+    ['several', 'lower', { id: 'a', zone: 'b' }],
+    ['several', 'upper', { id: 'a', zone: 'b' }],
+    ['omitted', 'lower', {}],
+    ['omitted', 'upper', {}],
+  ] as const
+
+  it('表は取り出し方とホストの大文字小文字の組み合わせをすべて含む', () => {
+    expect(table.map(([capture, hostCase]) => keyOf(capture, hostCase)).sort()).toEqual(
+      product(Object.keys(captures), cases).sort(),
+    )
+  })
+
+  it.each(table)('%s, %s host → %o', (capture, hostCase, params) => {
+    const [hostname, host] = captures[capture]
+    const inbox = createWebhookInbox()
+    inbox.attach(hostname, echo())
+    const url = `https://${hostCase === 'upper' ? host.toUpperCase() : host}/hooks`
+    expect(inbox.route(url)?.params).toStrictEqual(params)
   })
 })
 
@@ -85,7 +125,7 @@ describe('createWebhookInbox: overlapping patterns', () => {
         : (['label', 'wildcard'] as const)
     for (const kind of sequence) attach[kind]()
     const host = depth === 1 ? 'a.pipe.invalid' : 'a.b.pipe.invalid'
-    expect(inbox.handlerFor(`https://${host}/hooks`)).toBe(handlers[winner])
+    expect(inbox.route(`https://${host}/hooks`)?.handler).toBe(handlers[winner])
   })
 })
 
@@ -127,7 +167,7 @@ describe('createWebhookInbox: attaching twice', () => {
     inbox.attach('pipe.invalid', next)
     detach()
     detach()
-    expect(inbox.handlerFor('https://pipe.invalid/hooks')).toBe(next)
+    expect(inbox.route('https://pipe.invalid/hooks')?.handler).toBe(next)
   })
 })
 
@@ -222,10 +262,10 @@ describe('createWebhookSender: where a POST goes', () => {
     },
   )
 
-  it('受け口には元の URL、ヘッダー、本文、中断の合図をそのまま渡す', async () => {
+  it('受け口には元の URL、ヘッダー、本文、中断の合図と、当たった値を渡す', async () => {
     const inbox = createWebhookInbox()
     const handler = echo()
-    inbox.attach('*.pipe.invalid', handler)
+    inbox.attach(':id.pipe.invalid', handler)
     const abort = new AbortController()
     const url = 'https://u1.pipe.invalid/a?b=c'
     const result = await createWebhookSender({ inbox })({ ...post(url), signal: abort.signal })
@@ -233,6 +273,7 @@ describe('createWebhookSender: where a POST goes', () => {
     const request = handler.mock.calls[0]![0]
     expect(request.url).toBe(url)
     expect(request.headers.get('webhook-id')).toBe('msg_1')
+    expect(handler.mock.calls[0]![1]).toStrictEqual({ params: { id: 'u1' } })
     abort.abort()
     expect(request.signal.aborted).toBe(true)
   })
