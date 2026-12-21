@@ -6,6 +6,9 @@ import { expect, it, vi } from 'vitest'
 import { createWebhookHandler } from './handler'
 import { createMemoryWebhookSecrets } from './secrets'
 
+// These tests read as usage: they go through the SDK's verification and the
+// memory store rather than mocking them, so a failure may come from either.
+
 // Signs a POST the way an MCP server's webhook sender does (Standard Webhooks).
 async function signedPost(secret: string, subscriptionId: string, body: object) {
   const id = 'msg_1'
