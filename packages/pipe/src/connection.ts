@@ -1,15 +1,31 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
-import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
-import type { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 
-// Only the Events extension is shared. The internal endpoint is never mounted.
-export function createConnections(events: EventsExtension, onError: (error: Error) => void) {
+interface Session {
+  client: Client
+  receiver: EventsClientExtension
+}
+
+interface Connection extends Session {
+  connect(): Promise<void>
+  close(): Promise<void>
+}
+
+type Operation<T> = (session: Session) => Promise<T>
+
+export interface Connections {
+  open(): Connection
+  once<T>(run: Operation<T>): Promise<T>
+}
+
+export function createConnections(
+  fetchRequest: (request: Request) => Promise<Response>,
+  onError: (error: Error) => void,
+): Connections {
   const info = { name: 'mcp-events-bridge', version: '0.0.1' }
-  const handler = createMcpHandler(() => new McpServer(info, { extensions: [events] }))
   const endpoint = new URL('https://bridge.invalid/mcp')
 
-  function open(authInfo: AuthInfo) {
+  function open(): Connection {
     const receiver = new EventsClientExtension()
     const client = new Client(info, {
       versionNegotiation: { mode: 'auto' },
@@ -17,7 +33,7 @@ export function createConnections(events: EventsExtension, onError: (error: Erro
     })
     client.onerror = onError
     const transport = new StreamableHTTPClientTransport(endpoint, {
-      fetch: (input, init) => handler.fetch(new Request(input, init), { authInfo }),
+      fetch: (input, init) => fetchRequest(new Request(input, init)),
     })
     return {
       client,
@@ -27,16 +43,15 @@ export function createConnections(events: EventsExtension, onError: (error: Erro
     }
   }
 
-  async function once<T>(auth: AuthInfo, run: (pipe: ReturnType<typeof open>) => Promise<T>) {
-    const pipe = open(auth)
+  async function once<T>(run: Operation<T>): Promise<T> {
+    const connection = open()
     try {
-      await pipe.connect()
-      return await run(pipe)
+      await connection.connect()
+      return await run(connection)
     } finally {
-      await pipe.close()
+      await connection.close()
     }
   }
 
   return { open, once }
 }
-export type Connections = ReturnType<typeof createConnections>

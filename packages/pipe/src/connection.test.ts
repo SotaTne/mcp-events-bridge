@@ -1,9 +1,14 @@
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createConnections } from './connection'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
+function testConnections() {
+  const handler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
+  return createConnections((request) => handler.fetch(request), vi.fn())
+}
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -20,9 +25,13 @@ it('keeps concurrent connections and their authenticated callers independent', a
       return id ?? null
     },
   })
-  const connections = createConnections(events, vi.fn())
-  const a = connections.open(auth)
-  const b = connections.open({ ...auth, clientId: 'b' })
+  const handler = createMcpHandler(
+    () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
+  )
+  const connect = (authInfo: typeof auth) =>
+    createConnections((request) => handler.fetch(request, { authInfo }), vi.fn()).open()
+  const a = connect(auth)
+  const b = connect({ ...auth, clientId: 'b' })
   try {
     await Promise.all([a.connect(), b.connect()])
     await b.receiver.list()
@@ -35,9 +44,9 @@ it('keeps concurrent connections and their authenticated callers independent', a
 })
 
 it('once returns the callback result and closes the connected client', async () => {
-  const connections = createConnections(new EventsExtension(), vi.fn())
+  const connections = testConnections()
   const closed = vi.spyOn(Client.prototype, 'close')
-  const era = await connections.once(auth, async ({ client }) => {
+  const era = await connections.once(async ({ client }) => {
     expect(closed).not.toHaveBeenCalled()
     return client.getProtocolEra()
   })
@@ -48,14 +57,14 @@ it('once returns the callback result and closes the connected client', async () 
 it.each(['connect', 'callback'])(
   'once closes on %s failure and preserves the error',
   async (stage) => {
-    const connections = createConnections(new EventsExtension(), vi.fn())
+    const connections = testConnections()
     const closed = vi.spyOn(Client.prototype, 'close')
     const failure = new Error(stage)
     if (stage === 'connect') vi.spyOn(Client.prototype, 'connect').mockRejectedValueOnce(failure)
     const run = vi.fn(async () => {
       throw failure
     })
-    await expect(connections.once(auth, run)).rejects.toBe(failure)
+    await expect(connections.once(run)).rejects.toBe(failure)
     expect(run).toHaveBeenCalledTimes(stage === 'connect' ? 0 : 1)
     expect(closed).toHaveBeenCalledOnce()
   },

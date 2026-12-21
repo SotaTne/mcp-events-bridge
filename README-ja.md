@@ -6,7 +6,7 @@
 
 [構成図と処理の流れ](docs/architecture.md)
 
-SDK 2.6.x では、[createEventsTools](packages/tools/README.md) で単発の poll と push の代理購読を提供します。代理購読には常駐プロセスが必要です。以下は取得専用の例です。
+SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から利用できます。以下の例では保存済みイベントの取得ツールを登録します。
 
 ## 設計思想
 

@@ -1,95 +1,120 @@
 # Architecture
 
-The app chooses a delivery path per recipient. For example, it can keep sending the existing webhook to one agent and send a reference to another. Removing the latter path requires removing its publish call and tool registration. Other recipients keep their existing subscriptions.
+Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Bridge** and send a short reference through an existing notification channel.
 
 ## Package boundaries
 
-The core package owns storage and references. The tools package adds either a fetch-only tool or poll and subscription tools using the official SDK 2.6.x. The legacy webhook-client and webhook-server packages target SDK 2.5.x and are independent of this path.
+```mermaid
+flowchart TB
+  Server["MCP Events server"] -->|native delivery| Native["Events-capable agent"]
+  Server -->|poll result, push or webhook| Pipe["Pipe · standalone client and receiver"]
+  Pipe -->|result, iterator or verified delivery| App["Application"]
+  Other["Other event source"] --> App
+  App -->|consume directly| Consumer["Application logic"]
+  App -->|optional publish| Core["Core Bridge"]
+  Core -->|put and get| Store[(EventStore)]
+  App -->|notify with EventRef| Agent["Tool-only agent"]
+  Agent -->|tools/call with ID| Tools["Fetch tool"]
+  Tools -->|fetch by ID| Core
+```
+
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge. The older webhook-client and webhook-server packages target SDK 2.5.x and are separate from Pipe's SDK 2.6.x path.
+
+| Owner | Responsibility |
+| --- | --- |
+| Application | Verify credentials, bind the transport, authorize reads, choose recipients and notify them |
+| Pipe | Create SDK clients, execute Events operations and verify inbound webhook requests |
+| MCP server | Resolve the principal, enforce event access and manage delivery and replay |
+| Core and Tools | Save payloads, issue references and expose lookup by ID |
+| Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
 
 ## How a tool call reaches Events
 
-This is the target architecture for SDK 2.6.x. The public server accepts ordinary tools from older agents. The application creates one EventsExtension and one bridge per process, then registers tools on each public server instance. The internal server exposes only Events. The private pipe package is bundled into tools. Removing the tool registration and closing the bridge leaves native consumers and event definitions intact.
+**Available today.** `registerTools(server, bridge)` exposes the configured retrieval tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
 
 ```mermaid
-flowchart LR
-  Agent -->|tools/call| Tools[tools]
-  Tools -->|list, poll, subscribe| Pipe[pipe · private]
-  Pipe --> Client[SDK Client]
-  Client -->|local fetch| Handler[Private MCP handler]
-  Handler --> Events[Shared EventsExtension]
-  App -->|emit| Events
-  Native[Native agent] <-->|MCP Events| Events
-  Tools -->|publish and fetch| Core[core]
-  Core --> Store[(EventStore)]
+sequenceDiagram
+  participant App as Application
+  participant B as Core Bridge
+  participant S as EventStore
+  participant A as Agent
+  participant T as Fetch tool
+  App->>B: publish(event)
+  B->>S: put(id, storedEvent)
+  S-->>B: Stored
+  B-->>App: EventRef with tool name and ID
+  App-->>A: Notify through chosen channel
+  A->>T: tools/call with ID
+  T->>B: fetch(id)
+  B->>S: get(id)
+  S-->>B: Stored event or null
+  B-->>T: Lookup result
+  T-->>A: Payload or tool error
 ```
+
+Register the tool on each server instance. Share the appropriate store across publishing and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
+
+**Proposed Events tools.** To let an agent request a new poll or subscription, an adapter would translate tool arguments into Pipe calls. The [proposed tool names](../packages/tools/README.md#events-tools-sdk-26x) are not exports of the current Tools package. An app can already call Pipe directly at the same boundary.
+
+```mermaid
+flowchart TB
+  Agent["Agent"] -.->|proposed tools/call| Adapter["Events tools adapter"]
+  Adapter -.->|validated arguments| App["Application with verified identity"]
+  App -->|list, poll, push or webhook| Pipe["Caller-scoped Pipe"]
+  Pipe -->|SDK Request| F["Application fetch callback"]
+  F -->|in process| Local["Shared MCP handler"]
+  F -->|over HTTP| Remote["Trusted MCP endpoint"]
+```
+
+The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `handler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/pipe/local/app/client.ts) and [Hono on Node](../tests/pipe/hono/tests/http.test.ts) examples.
 
 ### Single poll
 
 ```mermaid
 sequenceDiagram
-  participant A as Agent
-  participant T as Tools
+  participant A as Caller
   participant P as Pipe
-  participant E as EventsExtension
-  A->>T: events_poll(name, arguments, cursor)
-  T->>P: poll(params, verified authInfo)
-  P->>E: events/list via local handler
+  participant E as MCP server via injected fetch
+  A->>P: poll(params)
+  P->>E: events/list on a fresh SDK client
   E-->>P: Current descriptors
-  P->>E: events/poll with mirrored parameter headers
-  E-->>P: events, cursor and replay status
-  P-->>T: SDK result, temporary client closed
-  T-->>A: structuredContent and JSON text
+  P->>P: Build parameter headers
+  P->>E: events/poll
+  E-->>P: Events, cursor and replay status
+  P->>P: Close client
+  P-->>A: Poll result
 ```
 
-Poll works without a notification channel. Pass the cursor back on the next call. A missing or null cursor starts from now. The SDK owns leases and replay limits. Check truncated and hasMore. Poll cannot discover stored references or guarantee recovery after downtime.
+Pass the cursor back on the next call. A missing or null cursor starts from now. Check `truncated` and `hasMore`. Pipe caches neither descriptors nor cursors. If listing fails, it closes the client without polling. No store or notification channel is required.
 
 ### Continuing subscription
 
 ```mermaid
 sequenceDiagram
-  participant A as Agent
-  participant T as Tools
+  participant A as Application
   participant P as Pipe
-  participant E as EventsExtension
-  participant S as Store
-  participant N as App notifier
-  A->>T: events_subscribe
-  T->>P: subscribe with verified identity
-  P->>E: events/stream
-  E-->>P: active
-  T-->>A: subscription ID
-  Note over A,T: Agent can disconnect
-  E-->>P: matched and transformed event
-  P-->>T: async iterator
-  T->>S: save in principal scope
-  S-->>T: saved
-  T->>N: onPublish(ref, principal)
-  N-->>A: reference only
-  A->>T: events_fetch(id) with fresh authentication
-  T->>S: read in caller scope
-  S-->>T: payload or missing
-  T-->>A: tool result
-  A->>T: events_unsubscribe(name, arguments)
-  T->>P: cancel and close
+  participant E as MCP server via injected fetch
+  A->>P: push(params)
+  P->>E: SDK push subscription
+  E-->>P: Active stream
+  P-->>A: Async iterator and cancel handle
+  loop While subscribed
+    E-->>P: Matched event
+    P-->>A: Next iterator value
+    A->>A: Consume or publish through Bridge
+  end
+  A->>P: Cancel subscription
+  P->>P: Close dedicated client
 ```
+
+The iterator is available before the first event. Each push call opens its own client. The application consumes the iterator, handles gaps and cancels on shutdown, expiry or revocation. A caller can also break out of iteration. For signed POST delivery, see the [webhook sequence](../packages/pipe/README.md#webhook-without-a-listener).
 
 ## Lifetime and failures
 
-An older client calls a normal MCP tool. Each distinct subscription gets a dedicated SDK client with EventsClientExtension. StreamableHTTPClientTransport routes fetch directly to a private createMcpHandler in the same process. Only the EventsExtension instance is shared with the public server. No listener, outbound request or webhook receiver is needed. The SDK handles push, filtering, transformation and stream recovery. The bridge consumes the async iterator, stores each payload under a principal-prefixed key and passes a reference to the application.
+In the [Durable Object example](../tests/pipe/workers/README.md), the consumer and Pipe run in one object. A short RPC starts consumption. No second HTTP stream to the RPC caller is needed. The live client cannot survive eviction. Restore authorized subscriptions explicitly and use a saved cursor where replay is available.
 
-The process retains the original authInfo for the subscription lifetime. Expiry stops delivery when expiresAt is supplied. Earlier revocation requires application enforcement. Cancel subscriptions when access changes. No automatic restoration, cross-replica coordination or durable inbox is provided. Use a single long-lived owner for each subscription. Budget one stream and one client per active subscription. An agent disconnect leaves these running. Shutdown cancels streams but does not drain application callbacks already in flight.
-
-Report errors through a non-throwing onError callback. A storage failure ends consumption. A failed notification leaves the event stored and consumption continues. The app owns retries. A gap report means events may have been skipped.
-
-## One event, two requests
-
-1. The app verifies an incoming event and selects a trusted name. For internal events the app can call the bridge directly.
-2. The bridge assigns a retrieval ID, awaits the store write and returns an EventRef. A failed write produces no reference.
-3. The app decides how to notify the recipient. A failed notification does not roll back the write. The app owns retries.
-4. A later MCP tool call resolves the ID in the caller's authorized scope. If the MCP server is created per request, register the tool on each instance and share the underlying store across requests.
-
-A reference carries the retrieval tool because an out-of-band message loses MCP connection context. Formatting is separate so structured channels need no text field. The tool name locates a reader and cannot authenticate the sender.
+Pipe reports SDK client errors through the supplied non-throwing `onError`. Handle operation failures in the caller. Pipe provides no background retry scheduler. A webhook receiver returns 204 after the application accepts the delivery. Handle duplicate deliveries if the sender retries.
 
 ## Limits
 
-Two store operations support lookup by known ID. They do not provide unread discovery, atomic deduplication or guaranteed delivery. An agent without a notification channel needs an external inbox. The core bridge does not select clients or manage subscriptions.
+The store supports lookup by known ID. It provides no unread discovery, atomic deduplication or guaranteed delivery. Agents without a notification channel need another discovery mechanism. Core does not manage subscriptions.

@@ -1,0 +1,13 @@
+{
+  "name": "pipe-workers-tests",
+  "main": "app/worker.ts",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["enable_request_signal", "nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "BRIDGES", "class_name": "Bridge" },
+      { "name": "STREAMS", "class_name": "Stream" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Bridge", "Stream"] }],
+}

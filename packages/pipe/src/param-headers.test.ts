@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest'
-import { buildMcpParamHeaders, scanXMcpHeaderDeclarations } from './param-headers'
+import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import { describe, expect, it, vi } from 'vitest'
+import { buildMcpParamHeaders, eventHeaders, scanXMcpHeaderDeclarations } from './param-headers'
 
 const field = { 'x-mcp-header': 'Key', type: 'string' }
 const declarations = scanXMcpHeaderDeclarations({
@@ -17,6 +18,8 @@ it.each([
   ['plain\ttext', 'plain\ttext'],
   [false, 'false'],
   [0, '0'],
+  [1.25, '1.25'],
+  [Number.MAX_SAFE_INTEGER, '9007199254740991'],
   ['', '=?base64??='],
   ['仕事', '=?base64?5LuV5LqL?='],
   [' a ', '=?base64?IGEg?='],
@@ -28,4 +31,46 @@ it.each([
 it('omits non-primitives and numbers that cannot round-trip', () => {
   for (const value of [undefined, null, {}, [], Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])
     expect(build(value)).toEqual({})
+})
+
+describe('eventHeaders', () => {
+  function event(name: string, header: string) {
+    return {
+      name,
+      delivery: ['poll' as const],
+      payloadSchema: { type: 'object' },
+      inputSchema: {
+        type: 'object' as const,
+        properties: { key: { type: 'string', 'x-mcp-header': header } },
+      },
+    }
+  }
+
+  const params = { name: 'issues', arguments: { key: 'repo', private: 'secret' } }
+
+  it('対象イベントが宣言した引数だけをヘッダーに含める', async () => {
+    const list = vi.fn<EventsClientExtension['list']>().mockResolvedValue({
+      events: [event('issues.closed', 'Other'), event('issues', 'Repository')],
+    })
+    expect(await eventHeaders({ list }, params)).toEqual({ 'Mcp-Param-Repository': 'repo' })
+    expect(list).toHaveBeenCalledOnce()
+  })
+
+  it('次の呼び出しで対象イベントが一覧から消えていれば以前の宣言を使わない', async () => {
+    const list = vi
+      .fn<EventsClientExtension['list']>()
+      .mockResolvedValueOnce({ events: [event('issues', 'Repository')] })
+      .mockResolvedValueOnce({ events: [] })
+    const receiver = { list }
+    expect(await eventHeaders(receiver, params)).toEqual({ 'Mcp-Param-Repository': 'repo' })
+    expect(await eventHeaders(receiver, params)).toEqual({})
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('一覧取得に失敗したら再試行せず元のエラーを返す', async () => {
+    const error = new Error('list failed')
+    const list = vi.fn<EventsClientExtension['list']>().mockRejectedValue(error)
+    await expect(eventHeaders({ list }, params)).rejects.toBe(error)
+    expect(list).toHaveBeenCalledOnce()
+  })
 })
