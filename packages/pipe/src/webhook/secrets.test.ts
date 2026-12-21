@@ -1,9 +1,6 @@
 import { expect, it, vi, afterEach } from 'vitest'
-import {
-  createMemoryWebhookSecrets,
-  createWebhookSecrets,
-  type TransactionalStorage,
-} from './secrets'
+import { createMemoryWebhookSecrets, createWebhookSecrets } from './secrets'
+import type { TransactionalStorage } from './storage'
 afterEach(() => {
   vi.useRealTimers()
 })

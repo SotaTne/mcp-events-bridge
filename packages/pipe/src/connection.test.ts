@@ -2,7 +2,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
-import { FetchConnection } from './connection'
+import { FetchConnection, withConnection } from './connection'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnection() {
@@ -46,7 +46,7 @@ it('keeps concurrent connections and their authenticated callers independent', a
 it('run returns the callback result and closes the connected client', async () => {
   const connection = testConnection()
   const closed = vi.spyOn(Client.prototype, 'close')
-  const era = await connection.run(async ({ client }) => {
+  const era = await withConnection(connection, async ({ client }) => {
     expect(closed).not.toHaveBeenCalled()
     return client.getProtocolEra()
   })
@@ -64,7 +64,7 @@ it.each(['connect', 'callback'])(
     const run = vi.fn(async () => {
       throw failure
     })
-    await expect(connection.run(run)).rejects.toBe(failure)
+    await expect(withConnection(connection, run)).rejects.toBe(failure)
     expect(run).toHaveBeenCalledTimes(stage === 'connect' ? 0 : 1)
     expect(closed).toHaveBeenCalledOnce()
   },

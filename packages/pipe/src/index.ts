@@ -4,13 +4,13 @@ export { WebhookBindError } from './webhook/subscription'
 export type {
   WebhookOperations,
   WebhookOptions,
+  PendingSecrets,
   WebhookTarget,
   WebhookParams,
 } from './webhook/subscription'
+export type { SecretTransaction, TransactionalStorage } from './webhook/storage'
 export {
   createWebhookSecrets,
-  type SecretTransaction,
-  type TransactionalStorage,
   createMemoryWebhookSecrets,
   type WebhookSecretStore,
   type WebhookSecretsOptions,

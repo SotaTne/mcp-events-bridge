@@ -16,9 +16,12 @@ export type WebhookTarget = Pick<SubscribeEventsRequestParams, 'name' | 'argumen
 export type WebhookParams = WebhookTarget &
   Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
 
+/** The part of the secret store that subscribing writes to. */
+export type PendingSecrets = Pick<WebhookSecretStore, 'prepare' | 'bind' | 'discard'>
+
 export interface WebhookOptions {
   url: string
-  secrets: WebhookSecretStore
+  secrets: PendingSecrets
 }
 
 export class WebhookBindError extends Error {
@@ -42,11 +45,8 @@ export async function subscribeWebhook(
   { url, secrets }: WebhookOptions,
 ): Promise<SubscribeEventsResult> {
   const headers = await eventHeaders(receiver, params)
-  const secret = generateWebhookSecret()
-  await secrets.prepare(secret)
-  let grant: SubscribeEventsResult | undefined
-  try {
-    grant = await client.request(
+  return withPendingSecret(secrets, (secret) =>
+    client.request(
       {
         method: EVENTS_SUBSCRIBE_METHOD,
         params: {
@@ -57,7 +57,21 @@ export async function subscribeWebhook(
       },
       SubscribeEventsResultSchema,
       { headers },
-    )
+    ),
+  )
+}
+
+// Owns the key's lifecycle: pending before the request, bound to the granted ID
+// after it, and discarded when either step fails.
+async function withPendingSecret<T extends { id: string }>(
+  secrets: PendingSecrets,
+  request: (secret: string) => Promise<T>,
+): Promise<T> {
+  const secret = generateWebhookSecret()
+  await secrets.prepare(secret)
+  let grant: T | undefined
+  try {
+    grant = await request(secret)
     await secrets.bind(grant.id, secret)
     return grant
   } catch (error) {

@@ -7,7 +7,7 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import { FetchConnection, type Session } from './connection'
+import { FetchConnection, withConnection, type Connection, type Session } from './connection'
 import { poll } from './poll'
 import { push, type PushParams, type PushSubscription } from './push'
 import {
@@ -37,17 +37,17 @@ export interface EventPipe extends WebhookOperations {
   push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription>
 }
 
-export function createEventPipe(options: PipeOptions): EventPipe {
-  return new Pipe(options)
+export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
+  return new Pipe(() => new FetchConnection(fetch, onError), onError)
 }
 
-// Every call opens its own connection through the caller's fetch.
+// Every call opens its own connection. Pipe depends only on the Connection interface.
 class Pipe implements EventPipe {
-  readonly #fetch: PipeOptions['fetch']
+  readonly #open: () => Connection
   readonly #onError: PipeOptions['onError']
 
-  constructor({ fetch, onError }: PipeOptions) {
-    this.#fetch = fetch
+  constructor(open: () => Connection, onError: PipeOptions['onError']) {
+    this.#open = open
     this.#onError = onError
   }
 
@@ -80,11 +80,7 @@ class Pipe implements EventPipe {
     return this.#run((session) => unsubscribeWebhook(session, target, url))
   }
 
-  #open(): FetchConnection {
-    return new FetchConnection(this.#fetch, this.#onError)
-  }
-
   #run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
-    return this.#open().run(operation)
+    return withConnection(this.#open(), operation)
   }
 }

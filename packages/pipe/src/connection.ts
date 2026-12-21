@@ -43,14 +43,17 @@ export class FetchConnection implements Connection {
   close(): Promise<void> {
     return this.client.close()
   }
+}
 
-  /** Connects, runs the operation and closes, whether or not it succeeds. */
-  async run<T>(operation: (session: Session) => Promise<T>): Promise<T> {
-    try {
-      await this.connect()
-      return await operation(this)
-    } finally {
-      await this.close()
-    }
+/** Connects, runs the operation and closes, whether or not it succeeds. */
+export async function withConnection<T>(
+  connection: Connection,
+  operation: (session: Session) => Promise<T>,
+): Promise<T> {
+  try {
+    await connection.connect()
+    return await operation(connection)
+  } finally {
+    await connection.close()
   }
 }
