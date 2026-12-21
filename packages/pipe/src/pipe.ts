@@ -17,7 +17,7 @@ export interface PipeOptions {
 
 export interface ConnectionCheck {
   protocolEra: ProtocolEra | undefined
-  /** Number of events on the first page. */
+  /** Number of visible event descriptors across all pages. */
   eventCount: number
 }
 
@@ -26,23 +26,20 @@ export interface EventPipe extends WebhookOperations {
   list(params: ListEventsRequestParams): Promise<ListEventsResult>
   poll(params: PollEventsRequestParams): Promise<PollEventsResult>
   push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription>
-  subscribe: EventPipe['push']
 }
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
   const connections = createConnections(fetch, onError)
-  const push = createPush(connections.open, onError)
   return {
     check: () =>
       connections.once(async ({ client, receiver }) => {
-        const page = await receiver.list()
-        return { protocolEra: client.getProtocolEra(), eventCount: page.events.length }
+        const { events } = await receiver.list()
+        return { protocolEra: client.getProtocolEra(), eventCount: events.length }
       }),
     list: (params: ListEventsRequestParams) =>
       connections.once(({ receiver }) => receiver.list(params)),
     poll: createPoll(connections.once),
-    push,
-    subscribe: push,
+    push: createPush(connections.open, onError),
     ...createWebhookOperations(connections.once),
   }
 }

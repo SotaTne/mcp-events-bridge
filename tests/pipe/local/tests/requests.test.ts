@@ -95,18 +95,18 @@ it.each(['list', 'check'] as const)('poll: 直前の %s の結果を再利用し
   expect(methods()).toEqual(['server/discover', 'events/list', ...pollRequests])
 })
 
-it('subscribe: 中断済みなら接続を作らない', async () => {
+it('push: 中断済みなら接続を作らない', async () => {
   const { pipe, methods, close } = observe()
-  await expect(pipe.subscribe(params, AbortSignal.abort())).rejects.toMatchObject({
+  await expect(pipe.push(params, AbortSignal.abort())).rejects.toMatchObject({
     name: 'AbortError',
   })
   expect(methods()).toEqual([])
   expect(close).not.toHaveBeenCalled()
 })
 
-it('subscribe: push ストリームだけを開く', async () => {
+it('push: push ストリームだけを開く', async () => {
   const { pipe, methods } = observe()
-  const stream = await pipe.subscribe(params)
+  const stream = await pipe.push(params)
   try {
     expect(methods()).toEqual(['server/discover', 'events/list', 'events/stream'])
   } finally {
@@ -116,7 +116,7 @@ it('subscribe: push ストリームだけを開く', async () => {
 
 it('cancel: 購読中のクライアントを解除時に一度だけ閉じる', async () => {
   const { pipe, close } = observe()
-  const stream = await pipe.subscribe(params)
+  const stream = await pipe.push(params)
   expect(close).not.toHaveBeenCalled()
   await stream.cancel()
   expect(close).toHaveBeenCalledOnce()

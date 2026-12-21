@@ -3,16 +3,16 @@ import { todos, params, ownedTodos, pollOnly } from '../app/events'
 
 it('push: poll 専用イベントの購読を拒否する', async () => {
   const { pipe, input } = pollOnly()
-  await expect(pipe.subscribe(input)).rejects.toMatchObject({
+  await expect(pipe.push(input)).rejects.toMatchObject({
     name: 'NoCompatibleDeliveryModeError',
     offered: ['poll'],
   })
 })
 
-it('subscribe: ループを抜けると購読が終了する', async () => {
+it('push: ループを抜けると購読が終了する', async () => {
   const ended = vi.fn()
   const { pipe, todo } = todos(ended)
-  const sub = await pipe.subscribe(params)
+  const sub = await pipe.push(params)
   await todo.emit({ data: { seq: 3 } })
   for await (const event of sub) {
     expect(event.data).toEqual({ seq: 3 })
@@ -24,7 +24,7 @@ it('subscribe: ループを抜けると購読が終了する', async () => {
 it('cancel: 読み取り開始前でも購読を解除できる', async () => {
   const ended = vi.fn()
   const { pipe } = todos(ended)
-  const sub = await pipe.subscribe(params)
+  const sub = await pipe.push(params)
   await sub.cancel()
   await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
 })
