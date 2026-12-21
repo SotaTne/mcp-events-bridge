@@ -17,7 +17,13 @@ export function createWebhookHandler(
 ): WebhookHandler {
   return async (request: Request): Promise<Response> => {
     const result = await verifyWebhookRequest(request, secrets)
-    if (result.kind === 'rejected' || result.kind === 'verification') return result.response
+    // The SDK builds both answers, so the application never sees them.
+    // A challenge that verified: 200 with the challenge echoed back.
+    if (result.kind === 'verification') return result.response
+    // Refused: 400, 401, 405, 413, or 503 for an ID the store does not know yet.
+    if (result.kind === 'rejected') return result.response
+    // Acknowledge only once the application has taken the delivery. If accept throws,
+    // the error propagates and the server retries the POST.
     await accept(result)
     return new Response(null, { status: 204 })
   }
