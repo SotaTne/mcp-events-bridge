@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. [check.ts](src/check.ts) and [poll.ts](src/poll.ts) run on that connection. Poll looks up the current descriptor each time, and [param-headers.ts](src/param-headers.ts) encodes values for each request.
 - [push.ts](src/push.ts) keeps its client open while the iterator is active and handles abort, cancellation and cleanup.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions. [pending-secret.ts](src/webhook/pending-secret.ts) prepares, binds and discards the signing secret around the request. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests and [sender.ts](src/webhook/sender.ts) routes outbound ones.
+- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests and [sender.ts](src/webhook/sender.ts) routes outbound ones.
 
 ## Standalone delivery
 
