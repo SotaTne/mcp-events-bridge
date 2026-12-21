@@ -18,7 +18,7 @@ function createPipe(authInfo: AuthInfo): EventPipe {
 }
 ```
 
-Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
+Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/tests/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
 
 - list(params) and poll(params) close their clients on return.
 - push(params, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
@@ -161,7 +161,7 @@ const receive = createWebhookHandler(secrets, accept)
 await pipe.webhook(target, { url, secrets })
 ```
 
-The [DO Storage example](../../tests/pipe/workers/tests/secrets.test.ts) implements `TransactionalStorage`. The adapter must serialize conflicting transactions, roll back failed callbacks and make commits immediately visible to other readers. A callback wrapper over eventually consistent KV does not meet this contract. Within a transaction, `list(prefix)` returns **all key/value pairs** for the prefix, including all pages.
+The [DO Storage example](../../tests/pipe/workers/app/storage.ts) implements `TransactionalStorage`. The adapter must serialize conflicting transactions, roll back failed callbacks and make commits immediately visible to other readers. A callback wrapper over eventually consistent KV does not meet this contract. Within a transaction, `list(prefix)` returns **all key/value pairs** for the prefix, including all pages.
 
 Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the raw secret out of key names. Values still contain secrets and require protected storage. Pending entries expire after five minutes by default. Choose a TTL longer than the subscription handshake. Expired entries are removed on the next pending scan. Binding writes `subscription:<id>` and deletes the pending key in one transaction. Rotation retains the preceding key for a separate five-minute grace period.
 
