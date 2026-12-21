@@ -16,6 +16,7 @@ Start in `tests/`. Each case exercises one observable outcome. A cursor, subscri
 
 | Operation | Where to look |
 | --- | --- |
+| Shared webhook verification budget | [verification](local/tests/verification.test.ts) |
 | Local discovery, polling and replay | [poll](local/tests/poll.test.ts) |
 | Live subscriptions and cancellation | [push](local/tests/push.test.ts) |
 | SDK calls, network use and cleanup | [requests](local/tests/requests.test.ts) |

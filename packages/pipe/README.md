@@ -21,7 +21,7 @@ function createPipe(authInfo: AuthInfo): EventPipe {
 Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/tests/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
 
 - list(params) and poll(params) close their clients on return.
-- push(params, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
+- push(params, signal?) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
 
 The caller manages identity expiry and decides what to store or deliver. This package has no core or tools dependency.
 
@@ -35,7 +35,7 @@ This costs a full listing on each poll, including for events without parameter h
 
 ## Check a connection
 
-Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. An empty registry is a successful check. Connection and listing errors reject the promise.
+Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. `eventCount` includes all descriptors returned across pages by the SDK for this caller. An empty registry is a successful check. Connection and listing errors reject the promise.
 
 ```ts
 const pipe = createPipe(authInfo)
@@ -78,7 +78,7 @@ const stream = await pipe.push({ name: 'todo.created' })
 for await (const event of stream) await consume(event)
 ```
 
-Each call owns an independent client. The original `pipe.subscribe` is an alias of `pipe.push`. The caller owns cancellation, credential expiry and any restart policy. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
+Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.push(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
 
 ### Webhook without a listener
 
@@ -145,6 +145,18 @@ await secrets.delete(grant.id)
 
 The sender dispatches the configured URL directly to a Fetch handler. Other URLs fail closed unless you pass a third argument, a secure fallback WebhookSender. Reserve the callback URL for this receiver. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The handler authenticates delivery, not access to an application's saved data.
 
+### Verification limits in SDK 2.6.0
+
+A single EventsExtension allows **10 verification challenges per hostname in a rolling 60-second window**. The in-process sender is subject to the same limit. All principals using `https://pipe.invalid/hooks` share this budget. Changing the path does not split it. This limits verification attempts, not active subscriptions. Renewals can reuse verification while the extension retains the same principal and exact URL.
+
+Stagger new grants. If the server rejects a request with `data.limit === 'verification'`, wait at least `data.retryAfterMs` milliseconds before retrying. Pipe propagates this error without retrying. Keep the sender restricted to the exact trusted callback URL. For a burst of new consumers, consider push where supported.
+
+### Grant succeeded but key storage failed
+
+If `secrets.bind` fails after the server issues a grant, `pipe.webhook` rejects with `WebhookBindError`. Its `subscriptionId` identifies the server grant and `cause` is the storage error. The server may still deliver until expiry. Without a bound key the receiver cannot verify those events. Pipe attempts to discard the pending secret. It does not cancel the grant automatically, since a renewal can share an existing ID.
+
+After storage recovers, subscribe again with the same identity, target and URL, or explicitly call `pipe.unsubscribeWebhook(target, url)` if you no longer need the subscription. Check for missed events and use replay if supported.
+
 ### Separate workers
 
 For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The same handler works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
@@ -165,6 +177,6 @@ The [DO Storage example](../../tests/pipe/workers/app/storage.ts) implements `Tr
 
 Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the raw secret out of key names. Values still contain secrets and require protected storage. Pending entries expire after five minutes by default. Choose a TTL longer than the subscription handshake. Expired entries are removed on the next pending scan. Binding writes `subscription:<id>` and deletes the pending key in one transaction. Rotation retains the preceding key for a separate five-minute grace period.
 
-Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. If binding fails after the server grants a subscription, reconcile by subscribing again. Keep keys through in-flight deliveries and termination, then delete them. The memory implementation is for a single process.
+Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. Keep keys through in-flight deliveries and termination, then delete them. The memory implementation is for a single process.
 
 The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. The handler returns 204 after success and propagates application errors. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.
