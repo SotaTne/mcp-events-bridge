@@ -1,7 +1,7 @@
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
-import { localFactory } from './local'
+import { localFactory } from './fixture'
 
 it('同じ条件の並列購読も独立し、一つだけ解除できる', async () => {
   const events = new EventsExtension({

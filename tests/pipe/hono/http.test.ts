@@ -1,4 +1,3 @@
-/// <reference types="node" />
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -6,7 +5,7 @@ import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { Hono } from 'hono'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
-import { createEventPipe } from '../src/index'
+import { createEventPipe } from '@mcp-events-bridge/pipe'
 
 it('Node 上の Hono に HTTP で接続し、認証・一覧・poll・push・解除を検証する', async () => {
   const events = new EventsExtension({

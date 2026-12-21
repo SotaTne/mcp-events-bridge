@@ -5,5 +5,5 @@
     "lib": ["ES2023"],
     "declaration": false
   },
-  "include": ["*.ts"]
+  "include": ["**/*.ts"]
 }

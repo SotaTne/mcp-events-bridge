@@ -23,7 +23,7 @@ flowchart LR
   Core --> Store[(EventStore)]
 ```
 
-Create one Pipe per verified identity with `createEventPipe({ fetch, onError })`. The application binds credentials in the fetch callback. It can call a shared local handler or forward requests to a trusted MCP endpoint. The [Node test](../packages/pipe/tests/hono.test.ts) uses HTTP. In the [Durable Object example](../tests/pipe-workers/README.md), the consumer runs alongside Pipe and receives events directly through the async iterator. The RPC caller does not hold a second stream open.
+Create one Pipe per verified identity with `createEventPipe({ fetch, onError })`. The application binds credentials in the fetch callback. It can call a shared local handler or forward requests to a trusted MCP endpoint. The [Node test](../tests/pipe/hono/http.test.ts) uses HTTP. In the [Durable Object example](../tests/pipe/workers/README.md), the consumer runs alongside Pipe and receives events directly through the async iterator. The RPC caller does not hold a second stream open.
 
 ### Single poll
 

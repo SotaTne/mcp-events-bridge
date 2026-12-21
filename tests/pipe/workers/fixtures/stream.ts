@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { createFixture } from './fixture'
+import { createFixture } from './mcp'
 
 export class Stream extends DurableObject {
   closed = 0

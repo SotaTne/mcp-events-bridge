@@ -1,6 +1,6 @@
 {
   "name": "pipe-workers-tests",
-  "main": "worker.ts",
+  "main": "fixtures/worker.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["enable_request_signal", "nodejs_compat"],
   "durable_objects": {

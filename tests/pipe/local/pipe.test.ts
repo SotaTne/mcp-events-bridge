@@ -1,7 +1,7 @@
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
-import { localFactory } from './local'
+import { localFactory } from './fixture'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 const params = { name: 'todo.created', arguments: { project: '仕事' } }

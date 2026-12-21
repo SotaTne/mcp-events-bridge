@@ -1,4 +1,4 @@
-import { localFactory } from './local'
+import { localFactory } from './fixture'
 import {
   EventsExtension,
   EventsError,
@@ -11,7 +11,7 @@ import {
   createWebhookSender,
   createMemoryWebhookSecrets,
   type VerifiedDelivery,
-} from '../src/index'
+} from '@mcp-events-bridge/pipe'
 
 const url = 'https://pipe.invalid/hooks'
 const target = { name: 'todo.created', arguments: { project: '仕事' } }

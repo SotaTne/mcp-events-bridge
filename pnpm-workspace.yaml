@@ -2,6 +2,7 @@ packages:
   - packages/*
   - examples/*
   - tests/*
+  - tests/pipe/*
 minimumReleaseAgeExclude:
   - '@modelcontextprotocol/client@2.6.0'
   - '@modelcontextprotocol/core@2.6.0'

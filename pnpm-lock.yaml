@@ -271,27 +271,15 @@ importers:
         specifier: ~2.6.0
         version: 2.6.0
     devDependencies:
-      '@hono/node-server':
-        specifier: 2.1.13
-        version: 2.1.13(hono@4.13.27)
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
-      '@types/node':
-        specifier: ^24.19.5
-        version: 24.19.5
-      hono:
-        specifier: 4.13.27
-        version: 4.13.27
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   packages/sdk-core-preview:
     dependencies:
@@ -428,7 +416,61 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
 
-  tests/pipe-workers:
+  tests/pipe/hono:
+    devDependencies:
+      '@hono/node-server':
+        specifier: 2.1.13
+        version: 2.1.13(hono@4.13.27)
+      '@mcp-events-bridge/pipe':
+        specifier: workspace:*
+        version: link:../../../packages/pipe
+      '@mcp-events-bridge/typescript-config':
+        specifier: workspace:*
+        version: link:../../../packages/typescript-config
+      '@modelcontextprotocol/server':
+        specifier: ~2.6.0
+        version: 2.6.0
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      hono:
+        specifier: 4.13.27
+        version: 4.13.27
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  tests/pipe/local:
+    devDependencies:
+      '@mcp-events-bridge/pipe':
+        specifier: workspace:*
+        version: link:../../../packages/pipe
+      '@mcp-events-bridge/typescript-config':
+        specifier: workspace:*
+        version: link:../../../packages/typescript-config
+      '@modelcontextprotocol/client':
+        specifier: ~2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/server':
+        specifier: ~2.6.0
+        version: 2.6.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  tests/pipe/workers:
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.13.0
@@ -438,10 +480,10 @@ importers:
         version: 5.20261217.1
       '@mcp-events-bridge/pipe':
         specifier: workspace:*
-        version: link:../../packages/pipe
+        version: link:../../../packages/pipe
       '@mcp-events-bridge/typescript-config':
         specifier: workspace:*
-        version: link:../../packages/typescript-config
+        version: link:../../../packages/typescript-config
       '@modelcontextprotocol/server':
         specifier: ~2.6.0
         version: 2.6.0

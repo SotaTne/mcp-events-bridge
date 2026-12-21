@@ -1,6 +1,6 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
 import type { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventPipe } from '../src/index'
+import { createEventPipe } from '@mcp-events-bridge/pipe'
 
 export function localFactory(events: EventsExtension) {
   const handler = createMcpHandler(

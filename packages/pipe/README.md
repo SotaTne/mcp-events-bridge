@@ -18,7 +18,7 @@ function createPipe(authInfo: AuthInfo) {
 }
 ```
 
-Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](tests/hono.test.ts) and [Durable Objects](../../tests/pipe-workers/README.md).
+Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
 
 - list(params) and poll(params) close their clients on return.
 - push(params, signal?) (also available as subscribe) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.

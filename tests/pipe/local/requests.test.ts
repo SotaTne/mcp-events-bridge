@@ -3,7 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod/v4'
-import { localFactory } from './local'
+import { localFactory } from './fixture'
 
 const auth = { clientId: 'caller', token: 'test', scopes: [] }
 const params = { name: 'tagged', arguments: { key: '仕事' } }
