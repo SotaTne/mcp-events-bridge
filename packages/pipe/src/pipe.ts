@@ -6,12 +6,11 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import { check } from './check'
 import { withConnection, type Connect, type Session } from './connection'
 import { connectThrough } from './fetch-connection'
 import { poll } from './poll'
 import { push } from './push'
-import { subscribeWebhook, unsubscribeWebhook } from './webhook/subscription'
+import { unsubscribeWebhook, webhook } from './webhook/subscription'
 import type {
   ConnectionCheck,
   EventPipe,
@@ -27,7 +26,8 @@ export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
   return new Pipe(connectThrough(fetch, onError), onError)
 }
 
-// Routes each call to its operation on a connection of its own.
+// Decides how long each call's connection lives. One-shot calls connect, run and close.
+// Push hands its connection to the stream, which closes it when the stream ends.
 class Pipe implements EventPipe {
   readonly #connect: Connect
   readonly #onError: PipeOptions['onError']
@@ -38,7 +38,10 @@ class Pipe implements EventPipe {
   }
 
   check(): Promise<ConnectionCheck> {
-    return this.#run(check)
+    return this.#run(async ({ client, events }) => {
+      const { events: descriptors } = await events.list()
+      return { protocolEra: client.getProtocolEra(), eventCount: descriptors.length }
+    })
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {
@@ -55,7 +58,7 @@ class Pipe implements EventPipe {
   }
 
   webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult> {
-    return this.#run((session) => subscribeWebhook(session, params, options))
+    return this.#run((session) => webhook(session, params, options))
   }
 
   unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult> {

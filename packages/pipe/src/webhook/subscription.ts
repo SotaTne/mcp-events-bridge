@@ -23,7 +23,7 @@ export class WebhookBindError extends Error {
   }
 }
 
-export async function subscribeWebhook(
+export async function webhook(
   { client, events }: Session,
   params: WebhookParams,
   { url, secrets }: WebhookOptions,
