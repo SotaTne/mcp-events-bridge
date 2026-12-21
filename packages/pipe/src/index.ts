@@ -1,5 +1,11 @@
 export { createEventPipe } from './pipe'
-export { createMemoryWebhookSecrets, type WebhookSecretStore } from './webhook/secrets'
+export {
+  createWebhookSecrets,
+  type SecretTransaction,
+  type TransactionalStorage,
+  createMemoryWebhookSecrets,
+  type WebhookSecretStore,
+} from './webhook/secrets'
 export {
   createWebhookHandler,
   createWebhookSender,

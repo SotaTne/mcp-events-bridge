@@ -1,5 +1,9 @@
 import { expect, it, vi, afterEach } from 'vitest'
-import { createMemoryWebhookSecrets } from './secrets'
+import {
+  createMemoryWebhookSecrets,
+  createWebhookSecrets,
+  type TransactionalStorage,
+} from './secrets'
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -34,4 +38,55 @@ it('鍵の更新から5分経過する直前まで旧鍵も返す', async () => 
 
   vi.advanceTimersByTime(1)
   expect(await store.forSubscription('id')).toEqual(['new'])
+})
+
+function fixture() {
+  const records = new Map<string, string>()
+  const list = vi.fn(async (prefix: string) =>
+    Array.from(records).filter(([key]) => key.startsWith(prefix)),
+  )
+  // Sequential clock tests only. Real transaction semantics are tested in workerd.
+  const storage: TransactionalStorage = {
+    transaction: (run) =>
+      run({
+        get: async (key) => records.get(key),
+        put: async (key, value) => {
+          records.set(key, value)
+        },
+        delete: async (key) => records.delete(key),
+        list,
+      }),
+  }
+  return { storage, records, list }
+}
+
+it('期限に達した仮登録だけを検証候補と保存先から削除する', async () => {
+  vi.useFakeTimers()
+  const { storage, records } = fixture()
+  const secrets = createWebhookSecrets({ storage, pendingTtlMs: 1000 })
+  await secrets.prepare('first')
+  vi.advanceTimersByTime(999)
+  expect(Array.from(await secrets.pending())).toEqual(['first'])
+  await secrets.prepare('second')
+  vi.advanceTimersByTime(1)
+  expect(Array.from(await secrets.pending())).toEqual(['second'])
+  expect(records.size).toBe(1)
+})
+
+it('通常配信では仮登録を走査せず、同じ鍵の再登録でも旧鍵の期限を延ばさない', async () => {
+  vi.useFakeTimers()
+  const { storage, list, records } = fixture()
+  const secrets = createWebhookSecrets({ storage })
+  for (const key of ['old', 'new']) {
+    await secrets.prepare(key)
+    await secrets.bind('id', key)
+  }
+  vi.advanceTimersByTime(299_999)
+  await secrets.prepare('new')
+  await secrets.bind('id', 'new')
+  expect(await secrets.forSubscription('id')).toEqual(['new', 'old'])
+  vi.advanceTimersByTime(1)
+  expect(await secrets.forSubscription('id')).toEqual(['new'])
+  expect(records.get('subscription:id')).not.toContain('"old"')
+  expect(list).not.toHaveBeenCalled()
 })
