@@ -1,6 +1,6 @@
 {
   "extends": "@mcp-events-bridge/typescript-config/base.json",
-  "include": ["*.ts"],
+  "include": ["app/**/*.ts", "tests/**/*.ts"],
   "compilerOptions": {
     "types": ["node"]
   }
