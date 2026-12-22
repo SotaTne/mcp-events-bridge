@@ -29,7 +29,7 @@ const annotations: ToolAnnotations = {
 }
 
 /** The tools that let an agent use the bridge, as plain data. */
-export function createEventToolDefinitions(bridge: EventsBridge): EventToolDefinition[] {
+export function createEventToolDefinitions(bridge: EventsBridge<'poll'>): EventToolDefinition[] {
   return [
     {
       name: 'events_list',
@@ -78,7 +78,7 @@ export function createEventToolDefinitions(bridge: EventsBridge): EventToolDefin
 }
 
 /** Registers `events_list` and `events_poll`. Call it once per server instance. */
-export function registerEventsTools(server: McpServer, bridge: EventsBridge): void {
+export function registerEventsTools(server: McpServer, bridge: EventsBridge<'poll'>): void {
   for (const { name, inputSchema, execute, ...info } of createEventToolDefinitions(bridge)) {
     server.registerTool(
       name,

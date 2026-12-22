@@ -11,7 +11,7 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 /** A way for the agent to get events. The modes of a bridge decide which operations it has. */
 export type BridgeMode = 'poll'
 
-export interface EventsBridgeOptions<M extends BridgeMode = BridgeMode> {
+export interface EventsBridgeOptions<M extends BridgeMode> {
   /** What the bridge offers, at least one. */
   modes: readonly [M, ...M[]]
   /**
@@ -43,5 +43,5 @@ export interface PollOperations {
  * caller's verified `authInfo`, never one taken from tool arguments. It is `undefined` on a
  * server without auth.
  */
-export type EventsBridge<M extends BridgeMode = BridgeMode> = ListOperations &
+export type EventsBridge<M extends BridgeMode> = ListOperations &
   ('poll' extends M ? PollOperations : unknown)

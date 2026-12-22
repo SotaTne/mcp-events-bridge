@@ -19,7 +19,7 @@ export function createEventsBridge({
   modes,
   fetch,
   onError = console.error,
-}: EventsBridgeOptions): EventsBridge {
+}: EventsBridgeOptions<'poll'>): EventsBridge<'poll'> {
   const pipeFor = (authInfo: AuthInfo | undefined) =>
     createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
 
