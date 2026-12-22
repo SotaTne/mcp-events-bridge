@@ -7,7 +7,7 @@ import type {
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
 import { withConnection, type Connect, type Session } from './connection'
-import { connectThrough } from './fetch-connection'
+import { createFetchConnect } from './fetch-connection'
 import { poll } from './poll'
 import { push } from './push'
 import { unsubscribeWebhook, webhook } from './webhook/subscription'
@@ -23,7 +23,7 @@ import type {
 } from './event-pipe'
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
-  return new Pipe(connectThrough(fetch, onError), onError)
+  return new Pipe(createFetchConnect(fetch, onError), onError)
 }
 
 // Decides how long each call's connection lives. One-shot calls connect, run and close.
