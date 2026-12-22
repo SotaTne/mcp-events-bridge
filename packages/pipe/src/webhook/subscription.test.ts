@@ -15,7 +15,10 @@ function setup(server: (request: unknown) => Promise<unknown> = async () => gran
   const log: string[] = []
   const secrets = {
     prepare: vi.fn((secret: string) => void log.push(`prepare ${secret}`)),
-    bind: vi.fn((id: string, secret: string) => void log.push(`bind ${id} ${secret}`)),
+    bind: vi.fn(
+      (id: string, secret: string, refreshBefore: string | null) =>
+        void log.push(`bind ${id} ${secret} until ${refreshBefore}`),
+    ),
     discard: vi.fn((secret: string) => void log.push(`discard ${secret}`)),
   } satisfies PendingSecrets
   const request = vi.fn(
@@ -44,13 +47,17 @@ function setup(server: (request: unknown) => Promise<unknown> = async () => gran
   return { session, secrets, request, log, secret }
 }
 
-it('prepares a fresh key, subscribes with it and binds it to the granted id', async () => {
+it('prepares a fresh key, subscribes with it and binds it to the grant', async () => {
   const { session, secrets, request, log, secret } = setup()
 
   await expect(webhook(session, target, { url, secrets })).resolves.toEqual(grant)
 
   expect(secret()).toMatch(/^whsec_/)
-  expect(log).toEqual([`prepare ${secret()}`, 'request', `bind sub-1 ${secret()}`])
+  expect(log).toEqual([
+    `prepare ${secret()}`,
+    'request',
+    `bind sub-1 ${secret()} until ${grant.refreshBefore}`,
+  ])
   expect(request).toHaveBeenCalledWith(
     {
       method: 'events/subscribe',

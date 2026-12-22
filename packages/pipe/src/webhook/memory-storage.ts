@@ -1,8 +1,11 @@
 import type { SecretTransaction, TransactionalStorage } from './storage'
 
+type Entry = { value: string; expiresAt?: number }
+
 // Runs transactions one at a time and applies their writes only on success.
+// Each write also deletes the expired entries, so they cannot pile up.
 export class MemoryStorage implements TransactionalStorage {
-  readonly #records = new Map<string, string>()
+  readonly #records = new Map<string, Entry>()
   #queue: Promise<unknown> = Promise.resolve()
 
   transaction<T>(run: (tx: SecretTransaction) => Promise<T>): Promise<T> {
@@ -14,12 +17,12 @@ export class MemoryStorage implements TransactionalStorage {
   async #apply<T>(run: (tx: SecretTransaction) => Promise<T>): Promise<T> {
     const records = this.#records
     // undefined marks a deletion.
-    const writes = new Map<string, string | undefined>()
-    const read = (key: string) => (writes.has(key) ? writes.get(key) : records.get(key))
+    const writes = new Map<string, Entry | undefined>()
+    const read = (key: string) => (writes.has(key) ? writes.get(key) : records.get(key))?.value
     const value = await run({
       get: async (key) => read(key),
-      put: async (key, value) => {
-        writes.set(key, value)
+      put: async (key, value, expiresAt) => {
+        writes.set(key, { value, expiresAt })
       },
       delete: async (key) => writes.set(key, undefined),
       list: async (prefix) =>
@@ -28,9 +31,15 @@ export class MemoryStorage implements TransactionalStorage {
           return value === undefined ? [] : [[key, value] as const]
         }),
     })
-    for (const [key, value] of writes) {
-      if (value === undefined) records.delete(key)
-      else records.set(key, value)
+    for (const [key, entry] of writes) {
+      if (entry === undefined) records.delete(key)
+      else records.set(key, entry)
+    }
+    if (writes.size > 0) {
+      const now = Date.now()
+      for (const [key, { expiresAt }] of records) {
+        if (expiresAt !== undefined && expiresAt <= now) records.delete(key)
+      }
     }
     return value
   }

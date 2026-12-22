@@ -48,7 +48,7 @@ export async function webhook(
 
 // Owns the key's lifecycle: pending before the request, bound to the granted ID
 // after it, and discarded when either step fails.
-async function withPendingSecret<T extends { id: string }>(
+async function withPendingSecret<T extends { id: string; refreshBefore: string | null }>(
   secrets: PendingSecrets,
   request: (secret: string) => Promise<T>,
 ): Promise<T> {
@@ -57,7 +57,7 @@ async function withPendingSecret<T extends { id: string }>(
   let grant: T | undefined
   try {
     grant = await request(secret)
-    await secrets.bind(grant.id, secret)
+    await secrets.bind(grant.id, secret, grant.refreshBefore)
     return grant
   } catch (error) {
     const failure = grant ? new WebhookBindError(grant.id, error) : error
