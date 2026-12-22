@@ -16,6 +16,7 @@ export function createEventsBridge<const M extends BridgeMode>(
   options: EventsBridgeOptions<M>,
 ): EventsBridge<M>
 export function createEventsBridge({
+  modes,
   fetch,
   onError = console.error,
 }: EventsBridgeOptions<'poll'>): EventsBridge<'poll'> {
@@ -27,8 +28,11 @@ export function createEventsBridge({
       const { events } = await pipeFor(authInfo).list({})
       return {
         events: events
-          .filter(({ delivery }) => delivery.includes('poll'))
-          .map((event) => ({ ...event, delivery: ['poll'] })),
+          .map((event) => ({
+            ...event,
+            delivery: event.delivery.filter((mode) => modes.some((offered) => offered === mode)),
+          }))
+          .filter(({ delivery }) => delivery.length > 0),
       }
     },
     // Params may come straight from an agent, so only the known fields go on.
