@@ -1,7 +1,7 @@
 {
   "name": "@mcp-events-bridge/tools",
   "version": "0.0.1",
-  "description": "MCP tool registration for fetching stored events in mcp-events-bridge",
+  "description": "MCP tools for fetching stored events and for listing and polling MCP Events",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -30,9 +30,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mcp-events-bridge/core": "workspace:*"
+    "@mcp-events-bridge/core": "workspace:*",
+    "@modelcontextprotocol/core": "~2.6.0"
   },
   "devDependencies": {
+    "@mcp-events-bridge/pipe": "workspace:*",
     "@mcp-events-bridge/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "~2.6.0",
     "@modelcontextprotocol/server": "~2.6.0",

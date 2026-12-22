@@ -7,7 +7,7 @@ Choose a path per recipient. An agent with native MCP Events support can connect
 ```mermaid
 flowchart TB
   Server["MCP Events server"] -->|native delivery| Native["Events-capable agent"]
-  Server -->|poll result, push or webhook| Pipe["Pipe · standalone client and receiver"]
+  Server -->|poll result, push or webhook| Pipe["Pipe · standalone client"]
   Pipe -->|result, iterator or verified delivery| App["Application"]
   Other["Other event source"] --> App
   App -->|consume directly| Consumer["Application logic"]
@@ -18,14 +18,15 @@ flowchart TB
   Tools -->|fetch by ID| Core
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge.
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge.
 
 | Owner | Responsibility |
 | --- | --- |
 | Application | Verify credentials, bind the transport, authorize reads, choose recipients and notify them |
-| Pipe | Create SDK clients, execute Events operations and verify inbound webhook requests |
+| Pipe | Create SDK clients and execute Events operations |
+| Tools | Offer Events operations as MCP tools, receive webhooks and verify them |
 | MCP server | Resolve the principal, enforce event access and manage delivery and replay |
-| Core and Tools | Save payloads, issue references and expose lookup by ID |
+| Core, with its fetch tool | Save payloads, issue references and expose lookup by ID |
 | Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
 
 ## How a tool call reaches Events
@@ -54,13 +55,13 @@ sequenceDiagram
 
 Register the tool on each server instance. Share the appropriate store across publishing and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
 
-**Proposed Events tools.** To let an agent request a new poll or subscription, an adapter would translate tool arguments into Pipe calls. The [proposed tool names](../packages/tools/README.md#events-tools-sdk-26x) are not exports of the current Tools package. An app can already call Pipe directly at the same boundary.
+**Events tools.** `registerEventsTools(server, bridge)` lets an agent list and poll events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. Subscribing through tools is not available yet. An application can call Pipe directly at the same boundary.
 
 ```mermaid
 flowchart TB
-  Agent["Agent"] -.->|proposed tools/call| Adapter["Events tools adapter"]
-  Adapter -.->|validated arguments| App["Application with verified identity"]
-  App -->|list, poll, push or webhook| Pipe["Caller-scoped Pipe"]
+  Agent["Agent"] -->|tools/call| Tools["events_list and events_poll"]
+  Tools -->|arguments and verified identity| Bridge["Events bridge"]
+  Bridge -->|list or poll| Pipe["Caller-scoped Pipe"]
   Pipe -->|SDK Request| F["Application fetch callback"]
   F -->|in process| Local["Shared MCP handler"]
   F -->|over HTTP| Remote["Trusted MCP endpoint"]
