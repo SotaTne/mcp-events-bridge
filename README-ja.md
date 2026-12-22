@@ -17,7 +17,7 @@ SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から�
 公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-bridge/core` だけを追加します。
 
 ```sh
-pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools
+pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/client@~2.6.0
 ```
 
 ## 使い方

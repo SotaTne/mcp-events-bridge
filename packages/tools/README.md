@@ -44,7 +44,20 @@ inbox.attach(':id.pipe.invalid', async (request, { params }) => {
   // https://abc.pipe.invalid/hooks → params.id === 'abc'. A `*` capture is params[0].
   return receive(request)
 })
-``` The handler gets the original URL and verifies the signature and challenge itself, for example one made by `createWebhookHandler` in Pipe.
+```
+
+The handler gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
+
+```ts
+inbox.attach(':owner.pipe.invalid', (request, { params }) =>
+  withVerifiedWebhook(request, secrets, async verified => {
+    if (verified.kind === 'event') await save(params.owner, verified.event)
+    // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
+  }),
+)
+```
+
+It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. `secrets` is the store the subscription was made with, such as `createWebhookSecrets` in Pipe. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
 
 A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
 

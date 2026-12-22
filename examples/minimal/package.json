@@ -8,6 +8,7 @@
   "dependencies": {
     "@mcp-events-bridge/core": "workspace:*",
     "@mcp-events-bridge/tools": "workspace:*",
+    "@modelcontextprotocol/client": "~2.6.0",
     "@modelcontextprotocol/server": "~2.6.0"
   },
   "devDependencies": {

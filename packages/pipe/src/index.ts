@@ -18,4 +18,3 @@ export {
   createMemoryWebhookSecrets,
   type WebhookSecretsOptions,
 } from './webhook/secrets'
-export { createWebhookHandler, type VerifiedDelivery, type WebhookHandler } from './webhook/handler'
