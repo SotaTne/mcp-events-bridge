@@ -8,11 +8,8 @@ export type {
   PollParams,
 } from './bridge/types'
 export { EVENTS_FETCH_DESCRIPTION } from './events-fetch'
-export {
-  createEventToolDefinitions,
-  registerEventsTools,
-  type EventToolDefinition,
-} from './events-tools'
+export type { EventToolDefinition } from './events-tools/definition'
+export { createEventToolDefinitions, registerEventsTools } from './events-tools/register'
 export { registerTools } from './register-tools'
 export {
   createWebhookInbox,
