@@ -50,14 +50,21 @@ The handler gets the original URL and must verify the request itself. `withVerif
 
 ```ts
 inbox.attach(':owner.pipe.invalid', (request, { params }) =>
-  withVerifiedWebhook(request, secrets, async verified => {
+  withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
     if (verified.kind === 'event') await save(params.owner, verified.event)
     // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
   }),
 )
 ```
 
-It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. `secrets` is the store the subscription was made with, such as `createWebhookSecrets` in Pipe. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
+It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
+
+`secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets) for the reasons and the rules.
+
+```ts
+const secrets = createWebhookSecrets(masterSecret)
+const secret = await secrets.forUrl(url) // goes into events/subscribe
+```
 
 A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
 

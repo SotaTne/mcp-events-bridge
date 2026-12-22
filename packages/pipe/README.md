@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it with the key rotation in [rotation.ts](src/webhook/rotation.ts). [records.ts](src/webhook/records.ts) reads and writes typed records on [storage.ts](src/webhook/storage.ts), which holds only strings. Pipe only sends requests. Receiving webhooks, and the sender that delivers them in process, are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
+- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
 
 ## Standalone delivery
 
@@ -87,38 +87,35 @@ The client creates a subscription through the same injected fetch used for poll 
 ```mermaid
 sequenceDiagram
   participant P as Pipe client
-  participant K as App secret store
   participant E as MCP server
   participant R as Receiver
   participant A as Application
-  P->>K: Prepare pending key
-  P->>E: Subscribe with URL and key
+  Note over P: Compute the secret from the URL
+  P->>E: Subscribe with URL and secret
   E->>R: Signed verification challenge
-  R->>K: Read pending keys
+  Note over R: Compute the same secret from the URL
   R-->>E: Challenge response
   E-->>P: Grant with subscription ID
-  P->>K: Bind key to ID
   P->>P: Close temporary client
   E->>R: Signed delivery
-  R->>K: Look up keys by ID
   R->>A: Accept verified delivery
   A-->>R: Completed
   R-->>E: HTTP 204
 ```
 
-Verification challenges and rejected requests return SDK responses without calling the application. The store must be accessible to both sides of the receiver setup.
+Verification challenges and rejected requests return SDK responses without calling the application. No secret is stored: both sides compute it from the URL and a master secret. [Webhook signing secrets](#webhook-signing-secrets) explains how and why.
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventPipe, createMemoryWebhookSecrets } from '@mcp-events-bridge/pipe'
+import { createEventPipe } from '@mcp-events-bridge/pipe'
 import {
-  createWebhookInbox, createWebhookSender, withVerifiedWebhook,
+  createWebhookInbox, createWebhookSecrets, createWebhookSender, withVerifiedWebhook,
 } from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
-const secrets = createMemoryWebhookSecrets()
+const secrets = createWebhookSecrets(masterSecret)
 const receive = (request: Request) =>
-  withVerifiedWebhook(request, secrets, async verified => {
+  withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
     // An event, gap or termination. Persist or forward it: 204 is sent once this resolves.
     await acceptOnce(verified.subscriptionId, verified.webhookId, verified)
   })
@@ -138,15 +135,14 @@ const pipe = createEventPipe({
   onError: reportError,
 })
 const target = { name: 'todo.created', arguments: {} }
-const grant = await pipe.webhook(target, { url, secrets })
+const grant = await pipe.webhook(target, { url, secret: await secrets.forUrl(url) })
 // Before grant.refreshBefore, call webhook again with the same identity,
 // target and URL, supplying the latest processed cursor for replay.
 // To remove this subscription:
 await pipe.unsubscribeWebhook(target, url)
-// Its key expires on its own. To drop it now: await secrets.delete(grant.id)
 ```
 
-The sender hands POSTs for a host attached to the inbox to its receiver, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this receiver. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The receiver authenticates delivery, not access to an application's saved data.
+The sender hands POSTs for a host attached to the inbox to its receiver, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this receiver. Do not let untrusted callers select the URL or access the master secret. Apply normal event authorization and associate each returned ID with its authorized recipient. The receiver authenticates delivery, not access to an application's saved data.
 
 ### Verification limits in SDK 2.6.0
 
@@ -154,36 +150,75 @@ A single EventsExtension allows **10 verification challenges per hostname in a r
 
 Stagger new grants. If the server rejects a request with `data.limit === 'verification'`, wait at least `data.retryAfterMs` milliseconds before retrying. Pipe propagates this error without retrying. Attach only the trusted callback host. For a burst of new consumers, consider push where supported.
 
-### Grant succeeded but key storage failed
-
-If `secrets.bind` fails after the server issues a grant, `pipe.webhook` rejects with `WebhookBindError`. Its `subscriptionId` identifies the server grant and `cause` is the storage error. The server may still deliver until expiry. Without a bound key the receiver cannot verify those events. Pipe attempts to discard the pending secret. If cleanup also fails, the rejection is an `AggregateError` containing the original failure first and the cleanup error second. It does not cancel the grant automatically, since a renewal can share an existing ID.
-
-After storage recovers, subscribe again with the same identity, target and URL, or explicitly call `pipe.unsubscribeWebhook(target, url)` if you no longer need the subscription. Check for missed events and use replay if supported.
-
 ### Separate workers
 
-For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The same receiver works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
+For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The receiving worker needs the same master secret as the subscriber. The same receiver works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
 
-### External secret storage
-
-Use the same protected storage namespace for the subscribing client and the receiver. Each can construct its own helper.
-
-```ts
-import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
-
-const secrets = createWebhookSecrets({ storage, pendingTtlMs: 300_000 })
-// The receiver passes the same store: withVerifiedWebhook(request, secrets, handle)
-await pipe.webhook(target, { url, secrets })
-```
-
-The [DO Storage example](../../tests/pipe/workers/app/storage.ts) implements `TransactionalStorage`. The adapter must serialize conflicting transactions, roll back failed callbacks and make commits immediately visible to other readers. A callback wrapper over eventually consistent KV does not meet this contract. Within a transaction, `list(prefix)` returns **all key/value pairs** for the prefix, including all pages.
-
-Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the raw secret out of key names. Values still contain secrets and require protected storage. Pending entries expire after five minutes by default. Choose a TTL longer than the subscription handshake. Binding writes `subscription:<id>` and deletes the pending key in one transaction. Rotation retains the preceding key for a separate five-minute grace period.
-
-A subscription's keys are valid until its `refreshBefore` plus ten minutes, for deliveries the server retries late. Each renewal moves that time, and unsubscribing or abandoning a subscription lets it pass. Expired keys never verify a delivery, even while still stored. Keys of a subscription granted without expiry (`refreshBefore: null`) stay until `secrets.delete(id)`. EventsExtension always sets an expiry.
-
-`put(key, value, expiresAt)` tells the storage when an entry stops being used, and **deleting it is the storage's job**, or old secrets pile up. Pass the time to a database that expires entries itself, or delete expired rows on write. The DO Storage example does the latter, since Durable Objects have no expiry. `createMemoryWebhookSecrets` does it for you.
-
-Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. Keep keys through in-flight deliveries and termination, then delete them: `bind` receives `refreshBefore` for this. `createMemoryWebhookSecrets({ pendingTtlMs })` runs the same logic on an in-process map, for a single process.
+### Lifetime
 
 The SDK unsubscribes by name, arguments and URL. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. `withVerifiedWebhook` returns 204 after success and propagates application errors. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.
+
+## Webhook signing secrets
+
+An MCP server signs every webhook with a secret that the subscriber chose, so the receiver can tell it from a forgery. This project **stores no such secret**. It computes one from a master secret and the callback URL each time it needs it.
+
+```
+secret = "whsec_" + base64(HMAC-SHA256(master secret, callback URL))
+```
+
+```mermaid
+sequenceDiagram
+  participant P as Subscriber (Pipe)
+  participant S as EventsExtension
+  participant R as Receiver
+  Note over P: compute the secret from the URL
+  P->>S: events/subscribe (URL, secret)
+  S->>R: signed challenge to the URL
+  Note over R: compute the same secret from the URL
+  R-->>S: challenge response
+  S-->>P: grant
+  S->>R: signed event to the URL
+  Note over R: compute it again and verify
+```
+
+[`createWebhookSecrets`](../tools/src/webhook/secrets.ts) does this on both sides.
+
+```ts
+const secrets = createWebhookSecrets(masterSecret)
+
+await pipe.webhook(params, { url, secret: await secrets.forUrl(url) })
+// Where the webhook arrives:
+withVerifiedWebhook(request, secrets.forRequest(request), handle)
+```
+
+Only the way the secret is made differs from the SDK's `generateWebhookSecret`. The `whsec_` format, the signatures, the challenge and the SDK's verification are unchanged.
+
+### Why not generate and store them
+
+The usual way is a random secret per subscription, stored where the receiver can read it. We did that first and dropped it, because the store caused the problems:
+
+| With a store | Computed |
+| --- | --- |
+| The server sends its challenge **before the subscribe returns**, so the receiver must see the secret at once. On an eventually consistent store such as Workers KV it may not, and the subscribe fails with `401`. | Nothing to wait for |
+| A secret is first pending, then moved to its subscription ID, which needs transactions. | One value throughout |
+| If the response to a renewal is lost, the server has the new secret and the receiver does not. Deliveries fail once the grace period ends. | A renewal keeps the secret |
+| Secrets of ended subscriptions pile up unless something deletes them. | Nothing to delete |
+
+A store pays off when the subscriber and the receiver belong to different parties. Here they are the same application, usually the same process, so they can share one master secret instead.
+
+### What this costs
+
+- **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver. A public callback URL takes requests from anywhere. An inbox host such as `*.pipe.invalid` takes them only from your own server, but an authenticated caller may name that host in their own `events/subscribe`. The secret is what stops them from sending their events to someone else's URL, so verify in-process webhooks too.
+- **It departs from a recommendation.** The Events specification recommends that client SDKs generate secrets from a random source. It requires `whsec_` and 24 to 64 bytes, which these secrets meet.
+- **Secrets do not rotate on renewal.** To replace them, change the master secret. Active subscriptions then fail verification until they are renewed.
+- **An ended subscription's secret stays valid for its URL.** The server stops sending and no store holds the secret, but a delivery it signed would still verify.
+
+### Rules
+
+1. Generate the master secret randomly, for example with `openssl rand -base64 32`. Keep it in a secret manager such as `wrangler secret`, never in the repository. `createWebhookSecrets` refuses fewer than 32 characters, but cannot tell whether they are random.
+2. Use one URL per subscription, for example a hash of the owner in the host and of the event name and arguments in the path. Subscriptions sharing a URL share a secret.
+3. Receive on the exact URL you subscribed with. Behind a proxy that rewrites the host or path, `request.url` differs and verification fails.
+
+The server's own `webhookStore` still holds each subscription's secret, since it signs with it. Protect that store like credentials. The SDK deletes the record when the subscription ends.
+
+To receive webhooks in an application that must not know the master secret, generate and store a secret per subscription instead. The [SDK guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/clients/events.md) shows how, and `pipe.webhook` and `withVerifiedWebhook` accept those too.

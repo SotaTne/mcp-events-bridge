@@ -7,5 +7,6 @@ export {
   type WebhookMatch,
   type WebhookRoute,
 } from './webhook/inbox'
+export { createWebhookSecrets, type DerivedWebhookSecrets } from './webhook/secrets'
 export { createWebhookSender, type WebhookSenderOptions } from './webhook/sender'
 export { withVerifiedWebhook, type VerifiedWebhook } from './webhook/with-verified-webhook'

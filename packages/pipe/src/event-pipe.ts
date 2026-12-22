@@ -9,7 +9,6 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import type { PendingSecrets } from './webhook/secret-store'
 
 export interface PipeOptions {
   fetch: (request: Request) => Promise<Response>
@@ -34,7 +33,8 @@ export type WebhookParams = WebhookTarget &
 
 export interface WebhookOptions {
   url: string
-  secrets: PendingSecrets
+  /** Signs the deliveries. A Standard Webhooks secret: whsec_ and 24 to 64 bytes in base64. */
+  secret: string
 }
 
 export interface WebhookOperations {

@@ -10,7 +10,7 @@ import { withConnection, type Connect, type Session } from './connection'
 import { createFetchConnect } from './fetch-connection'
 import { poll } from './poll'
 import { push } from './push'
-import { unsubscribeWebhook, webhook } from './webhook/subscription'
+import { unsubscribeWebhook, webhook } from './webhook'
 import type {
   ConnectionCheck,
   EventPipe,

@@ -5,23 +5,24 @@ import {
   InMemoryWebhookSubscriptionStore,
 } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
-import { createMemoryWebhookSecrets } from '@mcp-events-bridge/pipe'
 import {
   createWebhookInbox,
+  createWebhookSecrets,
   createWebhookSender,
   withVerifiedWebhook,
   type VerifiedWebhook,
 } from '@mcp-events-bridge/tools'
 
 export const url = 'https://pipe.invalid/hooks'
+const secrets = createWebhookSecrets('a-master-secret-of-32-characters')
+export const options = { url, secret: await secrets.forUrl(url) }
 export const target = { name: 'todo.created', arguments: { project: '仕事' } }
 export const auth = (id: string) => ({ clientId: 'muse', token: 'test', scopes: [], extra: { id } })
 
 export function createWebhookApp() {
-  const secrets = createMemoryWebhookSecrets()
   const accepted: VerifiedWebhook[] = []
   const receive = (request: Request) =>
-    withVerifiedWebhook(request, secrets, (verified) => {
+    withVerifiedWebhook(request, secrets.forRequest(request), (verified) => {
       accepted.push(verified)
     })
   const inbox = createWebhookInbox()
@@ -53,5 +54,5 @@ export function createWebhookApp() {
     })
     return { events, todo, pipe: localFactory(events) }
   }
-  return { worker, secrets, accepted, requests, store, receive }
+  return { worker, accepted, requests, store, receive }
 }
