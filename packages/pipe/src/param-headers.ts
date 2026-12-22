@@ -1,3 +1,7 @@
+// Does what the SDK does for its own requests, in code it does not export. Compare the
+// two when upgrading the SDK, and use the SDK's if it becomes public:
+// https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/core-internal/src/shared/mcpParamHeaders.ts
+
 type Declaration = { path: string[]; headerName: string }
 type ParamHeaders = Record<string, string>
 
