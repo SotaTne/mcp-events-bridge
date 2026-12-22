@@ -58,7 +58,7 @@ function fixture() {
   return { storage, records, list }
 }
 
-it('期限に達した仮登録だけを検証候補と保存先から削除する', async () => {
+it('期限に達した仮登録は、保存先に残っていても検証候補から外す', async () => {
   vi.useFakeTimers()
   const { storage, records } = fixture()
   const secrets = createWebhookSecrets({ storage, pendingTtlMs: 1000 })
@@ -68,7 +68,7 @@ it('期限に達した仮登録だけを検証候補と保存先から削除す�
   await secrets.prepare('second')
   vi.advanceTimersByTime(1)
   expect(Array.from(await secrets.pending())).toEqual(['second'])
-  expect(records.size).toBe(1)
+  expect(records.size).toBe(2)
 })
 
 it('通常配信では仮登録を走査せず、同じ鍵の再登録でも旧鍵の期限を延ばさない', async () => {
