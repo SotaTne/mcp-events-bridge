@@ -1,9 +1,13 @@
 import { env } from 'cloudflare:workers'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
 import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { adapt } from '../app/storage'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 async function preparePair(name: string) {
   const stub = env.BRIDGES.getByName(name)
@@ -41,7 +45,7 @@ it('bind と discard: 別の仮登録を並列処理しても残らない', asyn
     const storage = adapt(ctx.storage)
     const a = createWebhookSecrets({ storage })
     const b = createWebhookSecrets({ storage })
-    await Promise.all([a.bind('one', 'alpha'), b.discard('beta')])
+    await Promise.all([a.bind('one', 'alpha', null), b.discard('beta')])
     expect(Array.from(await a.pending())).toEqual([])
   })
 })
@@ -51,7 +55,7 @@ async function bindKey(name: string) {
   await runInDurableObject(stub, async (_, ctx) => {
     const secrets = createWebhookSecrets({ storage: adapt(ctx.storage) })
     await secrets.prepare('alpha')
-    await secrets.bind('one', 'alpha')
+    await secrets.bind('one', 'alpha', null)
   })
   return stub
 }
@@ -70,7 +74,7 @@ it('bind: 更新後も旧鍵で検証できる', async () => {
   await runInDurableObject(stub, async (_, ctx) => {
     const secrets = createWebhookSecrets({ storage: adapt(ctx.storage) })
     await secrets.prepare('next')
-    await secrets.bind('one', 'next')
+    await secrets.bind('one', 'next', null)
     expect(await secrets.forSubscription('one')).toEqual(['next', 'alpha'])
   })
 })
@@ -104,8 +108,33 @@ it('紐付け途中の例外で購読鍵の書き込みもロールバックす�
           ),
       },
     })
-    await expect(failing.bind('one', 'pending')).rejects.toThrow('interrupted')
+    await expect(failing.bind('one', 'pending', null)).rejects.toThrow('interrupted')
     expect(await secrets.forSubscription('one')).toBeUndefined()
     expect(Array.from(await secrets.pending())).toEqual(['pending'])
+  })
+})
+
+it('期限切れの鍵だけを、次の購読のときに保存先から消す', async () => {
+  const stub = env.BRIDGES.getByName('expiry')
+  await runInDurableObject(stub, async (_, ctx) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = Date.now()
+    const until = (minutes: number) => new Date(start + minutes * 60_000).toISOString()
+    const secrets = createWebhookSecrets({ storage: adapt(ctx.storage) })
+    await secrets.bind('ended', 'a', until(10))
+    await secrets.bind('renewed', 'b', until(10))
+    await secrets.bind('renewed', 'c', until(60))
+    await secrets.bind('forever', 'd', null)
+
+    vi.setSystemTime(start + 21 * 60_000)
+    await secrets.bind('new', 'e', until(60))
+
+    const keys = Array.from((await ctx.storage.list()).keys())
+    expect(keys.filter((key) => key.startsWith('subscription:'))).toEqual([
+      'subscription:forever',
+      'subscription:new',
+      'subscription:renewed',
+    ])
+    expect(keys.filter((key) => key.startsWith('expires:'))).toHaveLength(2)
   })
 })

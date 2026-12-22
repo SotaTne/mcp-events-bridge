@@ -1,7 +1,7 @@
 import { MemoryStorage } from './memory-storage'
-import { activeKeys, rotate, type KeyRecord } from './rotation'
+import { activeKeys, isExpired, rotate, type KeyRecord } from './rotation'
 import type { WebhookSecretStore } from './secret-store'
-import type { TransactionalStorage } from './storage'
+import type { SecretTransaction, TransactionalStorage } from './storage'
 
 export interface WebhookSecretsOptions {
   storage: TransactionalStorage
@@ -33,6 +33,18 @@ function subscriptionKey(id: string): string {
   return `subscription:${id}`
 }
 
+// The storage may not have deleted an expired record yet.
+async function getKeys(tx: SecretTransaction, key: string): Promise<KeyRecord | undefined> {
+  const raw = await tx.get(key)
+  if (raw == null) return undefined
+  const record: KeyRecord = JSON.parse(raw)
+  return isExpired(record) ? undefined : record
+}
+
+function putKeys(tx: SecretTransaction, key: string, record: KeyRecord): Promise<void> {
+  return tx.put(key, JSON.stringify(record), record.keepUntil)
+}
+
 // Lays the store out on transactional storage: pending keys and subscription keys.
 class StorageWebhookSecrets implements WebhookSecretStore {
   readonly #storage: TransactionalStorage
@@ -49,7 +61,7 @@ class StorageWebhookSecrets implements WebhookSecretStore {
   async prepare(secret: string): Promise<void> {
     const key = await pendingKey(secret)
     const record: PendingRecord = { secret, expiresAt: Date.now() + this.#pendingTtlMs }
-    await this.#storage.transaction((tx) => tx.put(key, JSON.stringify(record)))
+    await this.#storage.transaction((tx) => tx.put(key, JSON.stringify(record), record.expiresAt))
   }
 
   /** Unexpired pending secrets. Expired entries are removed on the way. */
@@ -71,28 +83,25 @@ class StorageWebhookSecrets implements WebhookSecretStore {
     await this.#storage.transaction((tx) => tx.delete(key))
   }
 
-  async bind(id: string, secret: string): Promise<void> {
+  async bind(id: string, secret: string, refreshBefore: string | null): Promise<void> {
     const pending = await pendingKey(secret)
     const key = subscriptionKey(id)
     await this.#storage.transaction(async (tx) => {
-      const raw = await tx.get(key)
-      const old: KeyRecord | undefined = raw == null ? undefined : JSON.parse(raw)
-      if (old?.current !== secret) await tx.put(key, JSON.stringify(rotate(old, secret)))
+      await putKeys(tx, key, rotate(await getKeys(tx, key), secret, refreshBefore))
       await tx.delete(pending)
     })
   }
 
-  /** The current key, and the previous one during its grace period. */
+  /** The current key, and the previous one during its grace period. None once the subscription ended. */
   forSubscription(id: string): Promise<string[] | undefined> {
     const key = subscriptionKey(id)
     return this.#storage.transaction(async (tx) => {
-      const raw = await tx.get(key)
-      if (raw == null) return undefined
-      const record: KeyRecord = JSON.parse(raw)
+      const record = await getKeys(tx, key)
+      if (!record) return undefined
       const keys = activeKeys(record)
       if (record.previous && keys.length === 1) {
         delete record.previous
-        await tx.put(key, JSON.stringify(record))
+        await putKeys(tx, key, record)
       }
       return keys
     })
