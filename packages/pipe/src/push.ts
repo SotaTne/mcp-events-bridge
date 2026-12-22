@@ -7,12 +7,14 @@ export async function push(
   params: PushParams,
   { signal, onError }: { signal?: AbortSignal; onError: (error: Error) => void },
 ): Promise<PushSubscription> {
+  // The stream's outcome wins: a close failure goes to onError, once however often this runs.
+  let closing: Promise<void> | undefined
   function close(): Promise<void> {
     signal?.removeEventListener('abort', abort)
-    return connection.close()
+    return (closing ??= connection.close().catch(onError))
   }
   function abort(): void {
-    void close().catch(onError)
+    void close()
   }
 
   try {
