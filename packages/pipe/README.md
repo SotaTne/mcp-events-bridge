@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). [handler.ts](src/webhook/handler.ts) verifies inbound requests. The server-side sender that reaches it in process is in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox), because Pipe is a client.
+- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). Pipe only sends requests, so it does not receive webhooks: verify them with the SDK's `verifyWebhookRequest`. The sender that delivers them in process is in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
 
 ## Standalone delivery
 
@@ -82,14 +82,14 @@ Each call owns an independent client. Migrate earlier `pipe.subscribe(params, si
 
 ### Webhook without a listener
 
-The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookInbox` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the handler in process. A deployed HTTP route can invoke the same handler.
+The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookInbox` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
 
 ```mermaid
 sequenceDiagram
   participant P as Pipe client
   participant K as App secret store
   participant E as MCP server
-  participant R as Pipe receiver
+  participant R as Receiver
   participant A as Application
   P->>K: Prepare pending key
   P->>E: Subscribe with URL and key
@@ -110,17 +110,20 @@ Verification challenges and rejected requests return SDK responses without calli
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import {
-  createEventPipe, createMemoryWebhookSecrets, createWebhookHandler,
-} from '@mcp-events-bridge/pipe'
+import { verifyWebhookRequest } from '@modelcontextprotocol/client/ext/events'
+import { createEventPipe, createMemoryWebhookSecrets } from '@mcp-events-bridge/pipe'
 import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
 const secrets = createMemoryWebhookSecrets()
-const receive = createWebhookHandler(secrets, async delivery => {
+async function receive(request: Request): Promise<Response> {
+  const verifyResult = await verifyWebhookRequest(request, secrets)
+  // The SDK has already answered a challenge or refused the request.
+  if ('response' in verifyResult) return verifyResult.response
   // Handle event, gap and terminated. Persist or forward before acknowledging.
-  await acceptOnce(delivery.subscriptionId, delivery.webhookId, delivery)
-})
+  await acceptOnce(verifyResult.subscriptionId, verifyResult.webhookId, verifyResult)
+  return new Response(null, { status: 204 })
+}
 const inbox = createWebhookInbox()
 inbox.attach('pipe.invalid', receive)
 const events = new EventsExtension({
@@ -145,7 +148,7 @@ await pipe.unsubscribeWebhook(target, url)
 await secrets.delete(grant.id)
 ```
 
-The sender hands POSTs for a host attached to the inbox to its handler, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this handler. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The handler authenticates delivery, not access to an application's saved data.
+The sender hands POSTs for a host attached to the inbox to its receiver, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this receiver. Do not let untrusted callers select the URL or access signing secrets. Apply normal event authorization and associate each returned ID with its authorized recipient. The receiver authenticates delivery, not access to an application's saved data.
 
 ### Verification limits in SDK 2.6.0
 
@@ -161,7 +164,7 @@ After storage recovers, subscribe again with the same identity, target and URL, 
 
 ### Separate workers
 
-For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The same handler works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
+For a public callback, use the public HTTPS URL and a real server-side webhook sender. Mount `app.post('/hooks', c => receive(c.req.raw))` on the receiving worker. No Pipe instance or live client is required there. The same receiver works with a local sender in each emitting worker. Follow the [SDK serverless guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/servers/events.md#run-on-serverless-hosts) for durable server-side webhookStore, replay policy and waitUntil(events.settled(...)).
 
 ### External secret storage
 
@@ -171,7 +174,7 @@ Use the same protected storage namespace for the subscribing client and the rece
 import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
 
 const secrets = createWebhookSecrets({ storage, pendingTtlMs: 300_000 })
-const receive = createWebhookHandler(secrets, consume)
+// The receiver passes the same store: verifyWebhookRequest(request, secrets)
 await pipe.webhook(target, { url, secrets })
 ```
 
@@ -181,4 +184,4 @@ Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the ra
 
 Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. Keep keys through in-flight deliveries and termination, then delete them. `createMemoryWebhookSecrets({ pendingTtlMs })` runs the same logic on an in-process map, for a single process.
 
-The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. The handler returns 204 after success and propagates application errors. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.
+The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. Return 204 only after success and let application errors propagate. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.

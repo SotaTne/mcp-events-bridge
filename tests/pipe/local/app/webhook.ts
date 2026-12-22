@@ -6,10 +6,10 @@ import {
 } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 import {
-  createWebhookHandler,
-  createMemoryWebhookSecrets,
-  type VerifiedDelivery,
-} from '@mcp-events-bridge/pipe'
+  verifyWebhookRequest,
+  type VerifiedWebhookRequest,
+} from '@modelcontextprotocol/client/ext/events'
+import { createMemoryWebhookSecrets } from '@mcp-events-bridge/pipe'
 import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
 
 export const url = 'https://pipe.invalid/hooks'
@@ -18,10 +18,13 @@ export const auth = (id: string) => ({ clientId: 'muse', token: 'test', scopes: 
 
 export function createWebhookApp() {
   const secrets = createMemoryWebhookSecrets()
-  const accepted: VerifiedDelivery[] = []
-  const receive = createWebhookHandler(secrets, (delivery) => {
-    accepted.push(delivery)
-  })
+  const accepted: VerifiedWebhookRequest[] = []
+  async function receive(request: Request) {
+    const verifyResult = await verifyWebhookRequest(request, secrets)
+    if ('response' in verifyResult) return verifyResult.response
+    accepted.push(verifyResult)
+    return new Response(null, { status: 204 })
+  }
   const inbox = createWebhookInbox()
   inbox.attach(new URL(url).hostname, receive)
   const send = createWebhookSender({ inbox })
