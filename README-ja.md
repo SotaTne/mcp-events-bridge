@@ -72,7 +72,7 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 
 ## 開発への参加
 
-[CONTRIBUTING.md](CONTRIBUTING.md)、[アーキテクチャ](docs/architecture.md)、[セキュリティガイド](docs/security.md)、[webhookの署名鍵の仕組みと理由](docs/webhook-secrets.md)をご覧ください。脆弱性の報告は[SECURITY.md](SECURITY.md)を参照してください。READMEを変更するときは日英両方を更新してください。
+[CONTRIBUTING.md](CONTRIBUTING.md)、[アーキテクチャ](docs/architecture.md)、[セキュリティガイド](docs/security.md)、[webhookの署名鍵の仕組みと理由](packages/pipe/README.md#webhook-signing-secrets)をご覧ください。脆弱性の報告は[SECURITY.md](SECURITY.md)を参照してください。READMEを変更するときは日英両方を更新してください。
 
 ## ライセンス
 

@@ -72,7 +72,7 @@ Specify a unique `toolName` for each bridge. The fetch tool is a regular MCP too
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [security guidance](docs/security.md) and [webhook signing secrets](docs/webhook-secrets.md). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [security guidance](docs/security.md) and [webhook signing secrets](packages/pipe/README.md#webhook-signing-secrets). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
 
 ## License
 

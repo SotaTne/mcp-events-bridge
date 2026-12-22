@@ -59,7 +59,7 @@ inbox.attach(':owner.pipe.invalid', (request, { params }) =>
 
 It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
 
-`secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../../docs/webhook-secrets.md) for the reasons and the rules.
+`secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets) for the reasons and the rules.
 
 ```ts
 const secrets = createWebhookSecrets(masterSecret)
