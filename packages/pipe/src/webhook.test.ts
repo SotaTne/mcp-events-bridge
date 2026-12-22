@@ -1,8 +1,8 @@
 import type { Client } from '@modelcontextprotocol/client'
 import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
-import type { Session } from '../connection'
-import { unsubscribeWebhook, webhook } from './subscription'
+import type { Session } from './connection'
+import { unsubscribeWebhook, webhook } from './webhook'
 
 const url = 'https://receiver.example/hooks'
 const secret = 'whsec_test'

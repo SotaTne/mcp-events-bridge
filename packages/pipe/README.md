@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
+- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
 
 ## Standalone delivery
 

@@ -6,10 +6,10 @@ import {
   type SubscribeEventsResult,
   type UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import type { Session } from '../connection'
-import { findEvent } from '../find-event'
-import { paramHeaders } from '../param-headers'
-import type { WebhookOptions, WebhookParams, WebhookTarget } from '../event-pipe'
+import type { Session } from './connection'
+import { findEvent } from './find-event'
+import { paramHeaders } from './param-headers'
+import type { WebhookOptions, WebhookParams, WebhookTarget } from './event-pipe'
 
 export async function webhook(
   { client, events }: Session,
