@@ -1,4 +1,18 @@
+export { createEventsBridge } from './bridge/events-bridge'
+export type {
+  BridgeMode,
+  EventsBridge,
+  EventsBridgeOptions,
+  ListOperations,
+  PollOperations,
+  PollParams,
+} from './bridge/types'
 export { EVENTS_FETCH_DESCRIPTION } from './events-fetch'
+export {
+  createEventToolDefinitions,
+  registerEventsTools,
+  type EventToolDefinition,
+} from './events-tools'
 export { registerTools } from './register-tools'
 export {
   createWebhookInbox,
