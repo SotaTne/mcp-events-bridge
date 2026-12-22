@@ -87,3 +87,34 @@ it.each([
   await expect(ended).rejects.toBe(failure)
   expect(close).toHaveBeenCalledOnce()
 })
+
+it.each(['setup fails', 'setup is aborted', 'the loop fails'] as const)(
+  'keeps the original error and reports a close failure once when %s',
+  async (stage) => {
+    const failure = new Error(stage)
+    const closeFailure = new Error('close failed')
+    const { abort, close, onError, subscribe, start } = setup({
+      [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(failure) }),
+    })
+    close.mockRejectedValue(closeFailure)
+    if (stage !== 'the loop fails') {
+      subscribe.mockImplementationOnce(async () => {
+        if (stage === 'setup is aborted') abort.abort()
+        throw failure
+      })
+    }
+    const run = async () => {
+      for await (const _ of await start());
+    }
+    await expect(run()).rejects.toBe(failure)
+    expect(onError.mock.calls).toEqual([[closeFailure]])
+  },
+)
+
+it('cancelling succeeds and reports a close failure', async () => {
+  const closeFailure = new Error('close failed')
+  const { close, onError, start } = setup()
+  close.mockRejectedValue(closeFailure)
+  await (await start()).cancel()
+  expect(onError.mock.calls).toEqual([[closeFailure]])
+})
