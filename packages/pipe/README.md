@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream.
-- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). Pipe only sends requests, so it does not receive webhooks: verify them with the SDK's `verifyWebhookRequest`. The sender that delivers them in process is in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
+- [webhook/subscription.ts](src/webhook/subscription.ts) starts and stops webhook subscriptions, preparing the signing secret before the request and binding or discarding it after. [secret-store.ts](src/webhook/secret-store.ts) defines the secret store, and [secrets.ts](src/webhook/secrets.ts) implements it on [storage.ts](src/webhook/storage.ts) with the key rotation in [rotation.ts](src/webhook/rotation.ts). Pipe only sends requests. Receiving webhooks, and the sender that delivers them in process, are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
 
 ## Standalone delivery
 
@@ -110,20 +110,18 @@ Verification challenges and rejected requests return SDK responses without calli
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { verifyWebhookRequest } from '@modelcontextprotocol/client/ext/events'
 import { createEventPipe, createMemoryWebhookSecrets } from '@mcp-events-bridge/pipe'
-import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
+import {
+  createWebhookInbox, createWebhookSender, withVerifiedWebhook,
+} from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
 const secrets = createMemoryWebhookSecrets()
-async function receive(request: Request): Promise<Response> {
-  const verifyResult = await verifyWebhookRequest(request, secrets)
-  // The SDK has already answered a challenge or refused the request.
-  if ('response' in verifyResult) return verifyResult.response
-  // Handle event, gap and terminated. Persist or forward before acknowledging.
-  await acceptOnce(verifyResult.subscriptionId, verifyResult.webhookId, verifyResult)
-  return new Response(null, { status: 204 })
-}
+const receive = (request: Request) =>
+  withVerifiedWebhook(request, secrets, async verified => {
+    // An event, gap or termination. Persist or forward it: 204 is sent once this resolves.
+    await acceptOnce(verified.subscriptionId, verified.webhookId, verified)
+  })
 const inbox = createWebhookInbox()
 inbox.attach('pipe.invalid', receive)
 const events = new EventsExtension({
@@ -174,7 +172,7 @@ Use the same protected storage namespace for the subscribing client and the rece
 import { createWebhookSecrets } from '@mcp-events-bridge/pipe'
 
 const secrets = createWebhookSecrets({ storage, pendingTtlMs: 300_000 })
-// The receiver passes the same store: verifyWebhookRequest(request, secrets)
+// The receiver passes the same store: withVerifiedWebhook(request, secrets, handle)
 await pipe.webhook(target, { url, secrets })
 ```
 
@@ -184,4 +182,4 @@ Each pending key uses `pending:<SHA-256 hex of secret>`. The digest keeps the ra
 
 Alternatively, implement WebhookSecretStore directly. Keep it scoped to one trusted issuer and callback. The SDK reads pending keys for challenges and bound keys for signed messages. Prepare must be visible before the subscribe request. Bind must atomically replace the pending entry with the current key, retaining the previous key during rotation. Serialize updates for the same principal, URL, event and arguments. Expire abandoned pending entries. Keep keys through in-flight deliveries and termination, then delete them. `createMemoryWebhookSecrets({ pendingTtlMs })` runs the same logic on an in-process map, for a single process.
 
-The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. Return 204 only after success and let application errors propagate. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.
+The SDK unsubscribes by name, arguments and URL. Only the app knows the stored ID to clean up. Handle expiry and termination too. Pipe does not schedule renewals, retry notifications or deduplicate deliveries. `withVerifiedWebhook` returns 204 after success and propagates application errors. The server SDK can retry failed POSTs, so deduplicate by subscriptionId and webhookId. Remove the integration by cancelling streams, unsubscribing webhooks and restoring the original sender.

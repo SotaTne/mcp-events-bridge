@@ -8,9 +8,22 @@ import {
 export type VerifiedWebhook = Exclude<VerifiedWebhookRequest, { response: Response }>
 
 /**
- * Verifies a webhook request and hands what it carried to handle, then answers 204.
- * If handle throws, the error propagates and the server retries the POST, so skip a
- * webhookId already processed.
+ * Verifies a webhook request, hands what it carried to `handle`, then answers 204.
+ *
+ * `handle` gets the verified content, not the request, and returns no response. It is
+ * not called for a challenge or a refused request, which the SDK answers. If it throws,
+ * the error propagates and the server retries the POST, so skip a `webhookId` already
+ * processed.
+ *
+ * @example
+ * ```ts
+ * inbox.attach(':owner.pipe.invalid', (request, { params }) =>
+ *   withVerifiedWebhook(request, secrets, async (verified) => {
+ *     if (verified.kind === 'event') await save(params.owner, verified.event)
+ *     // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
+ *   }),
+ * )
+ * ```
  */
 export async function withVerifiedWebhook(
   request: Request,

@@ -17,7 +17,7 @@ Ideally, this library should not need to exist. Prefer native MCP Events deliver
 Planned commands after release, for apps already using the TypeScript MCP server SDK. Install only `@mcp-events-bridge/core` where you publish events without an MCP server.
 
 ```sh
-pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools
+pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/client@~2.6.0
 ```
 
 ## Quick start

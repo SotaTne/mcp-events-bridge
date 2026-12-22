@@ -203,6 +203,9 @@ importers:
       '@mcp-events-bridge/tools':
         specifier: workspace:*
         version: link:../../packages/tools
+      '@modelcontextprotocol/client':
+        specifier: ~2.6.0
+        version: 2.6.0
       '@modelcontextprotocol/hono':
         specifier: ^2.0.2
         version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
@@ -228,6 +231,9 @@ importers:
       '@mcp-events-bridge/tools':
         specifier: workspace:*
         version: link:../../packages/tools
+      '@modelcontextprotocol/client':
+        specifier: ~2.6.0
+        version: 2.6.0
       '@modelcontextprotocol/server':
         specifier: ~2.6.0
         version: 2.6.0

@@ -8,3 +8,4 @@ export {
   type WebhookRoute,
 } from './webhook/inbox'
 export { createWebhookSender, type WebhookSenderOptions } from './webhook/sender'
+export { withVerifiedWebhook, type VerifiedWebhook } from './webhook/with-verified-webhook'
