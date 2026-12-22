@@ -208,7 +208,7 @@ A store pays off when the subscriber and the receiver belong to different partie
 
 ### What this costs
 
-- **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver: an inbox host such as `*.pipe.invalid` is reachable only from inside the process, a public callback URL from anywhere.
+- **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver. A public callback URL takes requests from anywhere. An inbox host such as `*.pipe.invalid` takes them only from your own server, but an authenticated caller may name that host in their own `events/subscribe`. The secret is what stops them from sending their events to someone else's URL, so verify in-process webhooks too.
 - **It departs from a recommendation.** The Events specification recommends that client SDKs generate secrets from a random source. It requires `whsec_` and 24 to 64 bytes, which these secrets meet.
 - **Secrets do not rotate on renewal.** To replace them, change the master secret. Active subscriptions then fail verification until they are renewed.
 - **An ended subscription's secret stays valid for its URL.** The server stops sending and no store holds the secret, but a delivery it signed would still verify.
