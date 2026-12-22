@@ -68,45 +68,48 @@ const secret = await secrets.forUrl(url) // goes into events/subscribe
 
 A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
 
-## Events tools (SDK 2.6.x)
+## Events bridge
 
-> **Design proposal.** The following example describes a possible future adapter. This package currently exports `registerTools` for retrieval only. Use [Pipe directly](../pipe/README.md) for Events operations today.
-
-Use the official MCP server SDK 2.6.x in a long-running process. Create the extension and bridge once, then register tools on every server instance. This example assumes the app supplies an authenticated identity resolver, store, notifier and error reporter.
+Let an agent that does not support MCP Events list and poll them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
 
 ```ts
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { formatEventRef } from '@mcp-events-bridge/core'
-import { createEventsTools } from '@mcp-events-bridge/tools'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-bridge/tools'
 
 const events = new EventsExtension({ getPrincipal })
-// Register event definitions on events, including per-recipient access checks.
-const bridge = createEventsTools({
-  events,
-  getPrincipal,
-  store,
-  onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
-  onError: reportError,
-})
+// Register event types on events, including who may see each event.
 
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
-  bridge.registerTools(server)
+  registerEventsTools(server, bridge)
   return server
+})
+const bridge = createEventsBridge({
+  fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
 })
 ```
 
-Pass verified `authInfo` to `handler.fetch(request, { authInfo })`. Use the same resolver on both sides. Derive the principal solely from verified authInfo, including tenant, user and any authorization boundary. OAuth client IDs can be shared by many users. Enforce event access in the event definition. Keep notifications free of payload fields.
-
 | Tool | Input | Result |
 | --- | --- | --- |
-| events_list | Optional cursor | Events available in the selected modes on this page. Follow nextCursor even for an empty page. |
-| events_poll | Official events/poll params including nullable cursor, maxAgeMs and maxEvents | PollEventsResult from one SDK request |
-| events_subscribe | name, optional arguments, cursor and maxAgeMs | id, name and active status |
-| events_unsubscribe | Same name and arguments | inactive status |
-| events_fetch | id from the notification | Stored event scoped to the caller |
+| events_list | None | Every event type the caller can poll, with its schemas |
+| events_poll | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
 
-Repeated subscriptions with the same principal, name and arguments reuse the original subscription and credentials. Cancel first to change the cursor or renew credentials. Call `await bridge.close()` at shutdown. Use a dedicated store whose keys are opaque strings. The default store is in memory. See [operational limits](../../docs/architecture.md).
+The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
 
-The default modes are subscribe and poll. Set `modes: ['poll']` for list and poll alone, omitting store and onPublish. Set `modes: ['subscribe']` for list, subscribe, unsubscribe and fetch. Subscriptions require push support. Polling never creates a bridge subscription.
+The same operations are available without an `McpServer`:
+
+```ts
+// Plain tool definitions for another framework: name, description, JSON Schema and execute.
+for (const tool of createEventToolDefinitions(bridge)) register(tool)
+// Or direct calls.
+await bridge.poll({ name: 'todo.created', cursor }, authInfo)
+```
+
+The bridge stores nothing and decides nothing about access. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
+
+- Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your handler was given.
+- Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
+- Enforce who may see an event in its definition, with `match` or `check`.
+
+Subscribing, so that the agent is told about an event instead of polling for it, is not available yet.

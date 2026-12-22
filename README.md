@@ -56,7 +56,7 @@ Specify a unique `toolName` for each bridge. The fetch tool is a regular MCP too
 ## Packages
 
 - [core](packages/core/README.md) — store events and format references
-- [tools](packages/tools/README.md) — register the fetch tool on an existing server
+- [tools](packages/tools/README.md) — register the fetch tool, or list and poll tools for MCP Events, on an existing server
 - [pipe](packages/pipe/README.md) — call Events through SDK 2.6.x (list, poll, push and webhooks)
 
 ## Roadmap
