@@ -56,7 +56,7 @@ Bridgeごとに一意な `toolName` を指定してください。取得用ツ�
 ## パッケージ
 
 - [core](packages/core/README.md) — イベントの保存と参照情報の整形
-- [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（保存したイベントの取得、MCP Eventsの一覧とPoll）
+- [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（保存したイベントの取得、MCP Eventsの一覧・Poll・購読）
 - [pipe](packages/pipe/README.md) — SDK 2.6.x で Events を呼び出す（一覧・Poll・Push・Webhook）
 
 ## ロードマップ

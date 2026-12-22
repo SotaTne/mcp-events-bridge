@@ -70,7 +70,7 @@ A host with no handler goes to `passthrough`, or fails as `connection_refused` w
 
 ## Events bridge
 
-Let an agent that does not support MCP Events list and poll them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
+Let an agent that does not support MCP Events use them through ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
 
 ```ts
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -86,16 +86,61 @@ const handler = createMcpHandler(() => {
   return server
 })
 const bridge = createEventsBridge({
+  modes: ['poll'],
   fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
 })
 ```
 
+### Modes
+
+Choose at least one, in any combination. The modes decide which options you must give, which operations the bridge has and which tools the agent sees. The types check all three.
+
+| Mode | Suits | Options | Tools besides `events_list` |
+| --- | --- | --- | --- |
+| `poll` | Any server | None | `events_poll` |
+| `push` | One long-running process | `principalOf`, `store`, `onPublish` | `events_subscribe`, `events_unsubscribe`, `events_fetch` |
+| `webhook` | Any server, including serverless and several replicas | The same, and `webhook` | The same |
+
+`push` and `webhook` look the same to the agent: it subscribes, you notify it with a reference, and it reads the event with `events_fetch`. Changing from one to the other changes only the setup.
+
+```ts
+import { createMemoryStore, formatEventRef } from '@mcp-events-bridge/core'
+
+const subscribing = {
+  principalOf: (authInfo) => userIdOf(authInfo), // yours, the same user as getPrincipal
+  store: createMemoryStore(), // use a shared one with several processes
+  onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
+}
+
+createEventsBridge({ modes: ['push'], fetch, ...subscribing })
+
+// Webhooks also need the inbox that your EventsExtension sends to.
+const inbox = createWebhookInbox()
+const events = new EventsExtension({
+  getPrincipal,
+  webhookTtlMs: 7 * 24 * 60 * 60 * 1000, // how long a subscription lasts without renewal
+  webhookSender: createWebhookSender({ inbox }),
+  webhookStore, // use a shared one with several processes
+})
+createEventsBridge({
+  modes: ['webhook'],
+  fetch,
+  ...subscribing,
+  webhook: { inbox, masterSecret },
+})
+```
+
+With both `push` and `webhook`, a subscription uses the one written first that the event type offers. `events_subscribe` then also takes `delivery` to ask for the other. The argument follows the SDK client's `subscribe()`, not the wire format of `events/subscribe`: the callback URL and secret are never the agent's to choose.
+
+### Tools
+
 | Tool | Input | Result |
 | --- | --- | --- |
-| events_list | None | Every event type the caller can poll, with its schemas |
+| events_list | None | The event types the caller can use in these modes, with their schemas |
 | events_poll | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
-
-The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
+| events_subscribe | name, and optionally arguments, cursor, maxAgeMs and delivery | name, delivery and refreshBefore |
+| events_unsubscribe | The same name and arguments | name and inactive status |
+| events_fetch | The ID from the notification | The stored event |
 
 The same operations are available without an `McpServer`:
 
@@ -106,10 +151,23 @@ for (const tool of createEventToolDefinitions(bridge)) register(tool)
 await bridge.poll({ name: 'todo.created', cursor }, authInfo)
 ```
 
-The bridge stores nothing and decides nothing about access. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
+The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
+
+### How a subscription lives
+
+- **One per user, event type and arguments.** Subscribing again renews it, or replaces it when the delivery differs. The agent is not told twice.
+- **It ends at `refreshBefore`** unless renewed. The bridge does not renew by itself, since that needs the user's credentials. A webhook lasts for your `webhookTtlMs`, so choose it to match how often your users come back. A push stream lasts until `authInfo.expiresAt`, or until the process stops.
+- **Webhooks survive a restart**, and any process with the same `masterSecret` and stores can receive them. A push stream belongs to its process. After a restart, subscribe again. With `push`, unsubscribing reaches only the process that holds the stream.
+- **If `onPublish` throws**, the server sends a webhook again, so the same event may be stored and announced twice. Compare `eventId` to tell. A push event is reported to `onError` and not repeated.
+- **`onError` also hears** when the server ends a subscription and when events may have been missed.
+- **At shutdown, call `await bridge.close()`.** It ends push streams and stops receiving webhooks here. Webhook subscriptions stay on the server.
+
+### Security
+
+The server checks access as it would for a native Events client. The bridge forwards the caller's `authInfo` and keeps each user's events apart in the store, so another user's ID reads nothing.
 
 - Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your handler was given.
-- Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
+- Derive the principal per user, the same way in `getPrincipal` and `principalOf`. OAuth client IDs can be shared by many users, who would then see each other's events.
 - Enforce who may see an event in its definition, with `match` or `check`.
-
-Subscribing, so that the agent is told about an event instead of polling for it, is not available yet.
+- The webhook callback URL contains the principal, protected by the signature. It goes no further than your `EventsExtension`, its `webhookStore` and its error messages. Use an opaque user ID if those are logged.
+- Keep `masterSecret` like a password. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).

@@ -29,6 +29,7 @@ export function createApp() {
     return server
   })
   const bridge = createEventsBridge({
+    modes: ['poll'],
     fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
   })
 

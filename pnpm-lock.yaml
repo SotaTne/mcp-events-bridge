@@ -323,6 +323,9 @@ importers:
 
   tests/bridge:
     devDependencies:
+      '@mcp-events-bridge/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@mcp-events-bridge/tools':
         specifier: workspace:*
         version: link:../../packages/tools

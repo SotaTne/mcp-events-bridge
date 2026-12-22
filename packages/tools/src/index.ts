@@ -1,13 +1,23 @@
-export {
-  createEventsBridge,
-  type EventsBridge,
-  type EventsBridgeOptions,
-  type PollParams,
-} from './bridge/events-bridge'
+export { createEventsBridge } from './bridge/events-bridge'
+export type {
+  EventsBridge,
+  EventsBridgeOptions,
+  ListOperations,
+  OnPublish,
+  PollOperations,
+  PollParams,
+  SubscribeOperations,
+  SubscribeParams,
+  SubscribeResult,
+  SubscriptionDelivery,
+  SubscriptionTarget,
+  WebhookReceiving,
+} from './bridge/types'
 export { EVENTS_FETCH_DESCRIPTION } from './events-fetch'
 export {
   createEventToolDefinitions,
   registerEventsTools,
+  type AnyEventsBridge,
   type EventToolDefinition,
 } from './events-tools'
 export { registerTools } from './register-tools'

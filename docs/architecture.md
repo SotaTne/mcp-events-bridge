@@ -24,7 +24,7 @@ Arrows show data flow and calls. The application connects the packages. [Pipe](.
 | --- | --- |
 | Application | Verify credentials, bind the transport, authorize reads, choose recipients and notify them |
 | Pipe | Create SDK clients and execute Events operations |
-| Tools | Offer Events operations as MCP tools, receive webhooks and verify them |
+| Tools | Offer Events operations as MCP tools, manage each user's subscriptions, receive webhooks and verify them |
 | MCP server | Resolve the principal, enforce event access and manage delivery and replay |
 | Core, with its fetch tool | Save payloads, issue references and expose lookup by ID |
 | Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
@@ -55,16 +55,35 @@ sequenceDiagram
 
 Register the tool on each server instance. Share the appropriate store across publishing and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
 
-**Events tools.** `registerEventsTools(server, bridge)` lets an agent list and poll events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. Subscribing through tools is not available yet. An application can call Pipe directly at the same boundary.
+**Events tools.** `registerEventsTools(server, bridge)` lets an agent list, poll and subscribe to events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call, and keeps what subscriptions deliver in Core. An application can call Pipe directly at the same boundary.
 
 ```mermaid
 flowchart TB
-  Agent["Agent"] -->|tools/call| Tools["events_list and events_poll"]
+  Agent["Agent"] -->|tools/call| Tools["Events tools"]
   Tools -->|arguments and verified identity| Bridge["Events bridge"]
-  Bridge -->|list or poll| Pipe["Caller-scoped Pipe"]
+  Bridge -->|list, poll, push or webhook| Pipe["Caller-scoped Pipe"]
   Pipe -->|SDK Request| F["Application fetch callback"]
   F -->|in process| Local["Shared MCP handler"]
   F -->|over HTTP| Remote["Trusted MCP endpoint"]
+  Bridge -->|delivered events, per user| Core["Core Bridge"]
+```
+
+A subscription ends with the same steps whichever way the event arrives.
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant B as Events bridge
+  participant E as MCP server
+  A->>B: events_subscribe
+  B->>E: events/stream or events/subscribe
+  E-->>B: Active
+  B-->>A: delivery and refreshBefore
+  E->>B: Event on the push stream, or as a signed webhook
+  B->>B: Store it for this user
+  B-->>A: Notify with an ID, through the application's onPublish
+  A->>B: events_fetch with the ID
+  B-->>A: Stored event
 ```
 
 The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `handler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/pipe/local/app/client.ts) and [Hono on Node](../tests/pipe/hono/tests/http.test.ts) examples.

@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@mcp-events-bridge/core": "workspace:*",
     "@mcp-events-bridge/tools": "workspace:*",
     "@mcp-events-bridge/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "~2.6.0",
