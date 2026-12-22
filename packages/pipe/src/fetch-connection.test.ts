@@ -2,12 +2,12 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
-import { connectThrough } from './fetch-connection'
+import { createFetchConnect } from './fetch-connection'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnect(onError = vi.fn()) {
   const handler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
-  return connectThrough((request) => handler.fetch(request), onError)
+  return createFetchConnect((request) => handler.fetch(request), onError)
 }
 afterEach(() => {
   vi.restoreAllMocks()
@@ -29,7 +29,7 @@ it('keeps concurrent connections and their authenticated callers independent', a
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const connect = (authInfo: typeof auth) =>
-    connectThrough((request) => handler.fetch(request, { authInfo }), vi.fn())()
+    createFetchConnect((request) => handler.fetch(request, { authInfo }), vi.fn())()
   const [a, b] = await Promise.all([connect(auth), connect({ ...auth, clientId: 'b' })])
   try {
     await b.events.list()

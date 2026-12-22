@@ -6,14 +6,15 @@ const info = { name: 'mcp-events-bridge', version: '0.0.1' }
 // Requests never leave the process by this URL: the fetch callback routes them.
 const endpoint = new URL('https://bridge.invalid/mcp')
 
-/** Connects one SDK client whose requests go through the given fetch. */
-export function connectThrough(
+/** Creates a Connect whose SDK client sends its requests through the given fetch. */
+export function createFetchConnect(
   fetchRequest: (request: Request) => Promise<Response>,
   onError: (error: Error) => void,
 ): Connect {
   return async (signal) => {
     signal?.throwIfAborted()
     const events = new EventsClientExtension()
+    // Binds events to this client. The client does not expose it, so it is returned too.
     const client = new Client(info, { versionNegotiation: { mode: 'auto' }, extensions: [events] })
     client.onerror = onError
     const transport = new StreamableHTTPClientTransport(endpoint, {

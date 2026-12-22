@@ -46,7 +46,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 ## Source map
 
-[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `connectThrough` in [fetch-connection.ts](src/fetch-connection.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
+[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnect` in [fetch-connection.ts](src/fetch-connection.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream.
