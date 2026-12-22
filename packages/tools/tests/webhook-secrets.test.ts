@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { createWebhookSecrets } from '../src/index'
 
-// Subscribing and receiving with these secrets is covered in tests/pipe/local.
+// Subscribing and receiving with these secrets is covered in tests/webhook.
 
 const master = 'a-master-secret-of-32-characters'
 const url = 'https://a.pipe.invalid/hooks'

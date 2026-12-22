@@ -1,0 +1,4 @@
+{
+  "extends": "@mcp-events-bridge/typescript-config/base.json",
+  "include": ["app/**/*.ts", "tests/**/*.ts"]
+}
