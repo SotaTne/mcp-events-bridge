@@ -12,8 +12,8 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 export type BridgeMode = 'poll'
 
 export interface EventsBridgeOptions<M extends BridgeMode> {
-  /** What the bridge offers, at least one. */
-  modes: readonly [M, ...M[]]
+  /** What the bridge offers. */
+  modes: readonly [M]
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
    * In process: `(request, authInfo) => handler.fetch(request, { authInfo })`.

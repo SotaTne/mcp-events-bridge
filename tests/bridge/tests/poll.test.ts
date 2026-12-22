@@ -96,10 +96,12 @@ it.each([
 })
 
 // 型チェックで確かめる。エラーにならなくなれば typecheck が失敗する。
-it('modes は 1 つ以上必要で、まだない届け方は選べない', () => {
+it('modes は poll だけを書ける', () => {
   const fetch = async () => new Response()
   // @ts-expect-error 空にはできない
   createEventsBridge({ modes: [], fetch })
+  // @ts-expect-error 同じものを 2 回は書けない
+  createEventsBridge({ modes: ['poll', 'poll'], fetch })
   // @ts-expect-error push はまだない
   createEventsBridge({ modes: ['push'], fetch })
 })
