@@ -12,7 +12,7 @@ Unit tests live beside the [Pipe source](../../packages/pipe/src/). Run them wit
 
 ## Reading a suite
 
-Start in `tests/`. Each case exercises one observable outcome. A cursor, subscription or restart can require several setup steps. Keep the assertion about the operation under test in the case itself. Put servers, routes, credentials and storage adapters in `app/`. Test-only instrumentation and cleanup stay in `tests/`.
+Start in `tests/`. Each case exercises one observable outcome. A cursor, subscription or restart can require several setup steps. Keep the assertion about the operation under test in the case itself. Put servers, routes and credentials in `app/`. Test-only instrumentation and cleanup stay in `tests/`.
 
 | Operation | Where to look |
 | --- | --- |
@@ -24,4 +24,3 @@ Start in `tests/`. Each case exercises one observable outcome. A cursor, subscri
 | HTTP auth, listing, polling and streaming | [Hono](hono/tests/http.test.ts) |
 | RPC and restart behavior | [lifecycle](workers/tests/lifecycle.test.ts) |
 | HTTP stream and disconnect | [stream](workers/tests/stream.test.ts) |
-| Secret persistence and rollback | [storage](workers/tests/secrets.test.ts) |

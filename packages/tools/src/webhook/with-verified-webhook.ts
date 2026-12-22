@@ -18,7 +18,7 @@ export type VerifiedWebhook = Exclude<VerifiedWebhookRequest, { response: Respon
  * @example
  * ```ts
  * inbox.attach(':owner.pipe.invalid', (request, { params }) =>
- *   withVerifiedWebhook(request, secrets, async (verified) => {
+ *   withVerifiedWebhook(request, secrets.forRequest(request), async (verified) => {
  *     if (verified.kind === 'event') await save(params.owner, verified.event)
  *     // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
  *   }),
