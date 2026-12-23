@@ -21,6 +21,7 @@ it('利用者、イベント、引数の値・型・配列の順番が違えば�
     key({ a: '1' }),
     key({ a: [1, 2] }),
     key({ a: [2, 1] }),
+    key({ a: { 0: 1, 1: 2 } }),
   ]
   expect(new Set(keys).size).toBe(keys.length)
 })
