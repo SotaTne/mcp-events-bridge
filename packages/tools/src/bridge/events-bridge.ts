@@ -46,9 +46,9 @@ export function createEventsBridge({
 }: AnyOptions): AnyEventsBridge {
   const connection = { fetch, onError }
   return {
-    ...listOperations(connection, modes),
-    ...(modes.includes('poll') && pollOperations(connection)),
-    ...(modes.includes('push') && pushOperations(connection, subscription)),
+    ...createListOperations(connection, modes),
+    ...(modes.includes('poll') && createPollOperations(connection)),
+    ...(modes.includes('push') && createPushOperations(connection, subscription)),
   }
 }
 
@@ -56,7 +56,7 @@ function pipeFor({ fetch, onError }: ConnectionOptions, authInfo: AuthInfo | und
   return createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
 }
 
-function listOperations(
+function createListOperations(
   connection: ConnectionOptions,
   modes: readonly BridgeMode[],
 ): ListOperations {
@@ -77,7 +77,7 @@ function listOperations(
 
 // Params may come straight from an agent, so the operations pass on only the fields they know.
 
-function pollOperations(connection: ConnectionOptions): PollOperations {
+function createPollOperations(connection: ConnectionOptions): PollOperations {
   return {
     async poll({ name, arguments: args, cursor, maxAgeMs, maxEvents }, authInfo) {
       const params = { name, arguments: args, cursor, maxAgeMs, maxEvents }
@@ -86,7 +86,7 @@ function pollOperations(connection: ConnectionOptions): PollOperations {
   }
 }
 
-function pushOperations(
+function createPushOperations(
   { fetch, onError }: ConnectionOptions,
   { principalOf, store = createMemoryStore(), onPublish }: Partial<SubscriptionOptions>,
 ): SubscribeOperations & FetchOperations {
