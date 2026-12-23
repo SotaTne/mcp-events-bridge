@@ -1,3 +1,4 @@
+import type { StoredEvent } from '@mcp-events-bridge/core'
 import type {
   ListEventsResult,
   PollEventsRequestParams,
@@ -36,6 +37,11 @@ export interface ListOperations {
 export interface PollOperations {
   /** What happened since the cursor. Without one, polling starts from now. */
   poll(params: PollParams, authInfo: AuthInfo | undefined): Promise<PollEventsResult>
+}
+
+export interface FetchOperations {
+  /** An event stored for the caller. `null` when there is none, or it is someone else's. */
+  fetch(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
 }
 
 /**
