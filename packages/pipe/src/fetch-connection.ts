@@ -19,6 +19,9 @@ export function createFetchConnect(
     client.onerror = onError
     const transport = new StreamableHTTPClientTransport(endpoint, {
       fetch: (input, init) => fetchRequest(new Request(input, init)),
+      // Credentials are the fetch callback's job. With a provider the SDK takes a 401 as final,
+      // where it would otherwise reopen a push stream with the same credentials forever.
+      authProvider: { token: async () => undefined },
     })
 
     let closing: Promise<void> | undefined
