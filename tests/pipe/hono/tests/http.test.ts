@@ -9,7 +9,7 @@ async function connect(token = 'test', onUnsubscribe = () => {}) {
 
 it('list: 無効なトークンでは一覧を取得できない', async () => {
   const { pipe } = await connect('invalid')
-  await expect(pipe.list({})).rejects.toMatchObject({ code: 'CLIENT_HTTP_AUTHENTICATION' })
+  await expect(pipe.list({})).rejects.toMatchObject({ name: 'UnauthorizedError' })
 })
 
 it('list: 認証済みの呼び出しには登録済みイベントを返す', async () => {

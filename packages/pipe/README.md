@@ -78,7 +78,7 @@ const stream = await pipe.push({ name: 'todo.created' })
 for await (const event of stream) await consume(event)
 ```
 
-Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.push(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
+Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.push(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A dropped stream is reopened through the same fetch callback. If the server answers that with `401`, the loop throws `UnauthorizedError` and the stream ends, so refresh credentials inside the callback to keep it open. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
 
 ### Webhook without a listener
 

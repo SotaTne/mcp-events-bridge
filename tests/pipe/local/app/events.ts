@@ -1,5 +1,7 @@
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { createEventPipe } from '@mcp-events-bridge/pipe'
 import { localFactory } from './client'
 
 export const auth = { clientId: 'a', token: 'test', scopes: [] }
@@ -26,6 +28,34 @@ export function todos(ended: (principal: string | null) => void = () => {}) {
       todo.update({
         inputSchema: z.object({ project: z.string().meta({ 'x-mcp-header': 'Workspace' }) }),
       })
+    },
+  }
+}
+
+/** A push stream that can be cut, after which every request gets the given status. */
+export async function cutPush() {
+  const events = byClientId()
+  events.registerEvent('plain', { emitOnly: true, payloadSchema: z.object({}) })
+  const handler = createMcpHandler(
+    () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
+  )
+  const connection = new AbortController()
+  let refusal: number | undefined
+  const pipe = createEventPipe({
+    async fetch(request) {
+      if (refusal !== undefined) return new Response(null, { status: refusal })
+      const response = await handler.fetch(request, { authInfo: auth })
+      const body = response.body?.pipeThrough(new TransformStream(), { signal: connection.signal })
+      return new Response(body, response)
+    },
+    onError() {},
+  })
+  const stream = await pipe.push({ name: 'plain' })
+  return {
+    stream,
+    cutThenRefuse(status: number) {
+      refusal = status
+      connection.abort()
     },
   }
 }
