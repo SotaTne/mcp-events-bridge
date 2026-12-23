@@ -74,10 +74,10 @@ describe('同じ内容で購読し直す', () => {
       bridge.subscribe({ name: 'todo.created', arguments: args }, alice)
     await subscribe({ project: '仕事', label: '急ぎ' })
     await subscribe({ label: '急ぎ', project: '仕事' })
+    await vi.waitFor(() => expect(open.size).toBe(1))
     await emit('alice', '1 回')
     await settle()
     expect(await titlesOf(alice)).toEqual(['1 回'])
-    expect(open.size).toBe(1)
     expect(ends).toEqual([])
   })
 
