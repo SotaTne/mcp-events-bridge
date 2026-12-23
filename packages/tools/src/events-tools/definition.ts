@@ -21,3 +21,15 @@ export const readOnly: ToolAnnotations = {
   idempotentHint: true,
   openWorldHint: false,
 }
+
+/** Safe to repeat, but not read-only. */
+export const changesSubscription: ToolAnnotations = { ...readOnly, readOnlyHint: false }
+
+/** The arguments that say which events are meant. */
+export const eventTarget = {
+  name: { type: 'string', description: 'An event type from events_list.' },
+  arguments: {
+    type: 'object',
+    description: "Arguments that match the event type's inputSchema.",
+  },
+}

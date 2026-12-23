@@ -1,7 +1,7 @@
 {
   "name": "@mcp-events-bridge/tools",
   "version": "0.0.1",
-  "description": "MCP tools for fetching stored events and for listing and polling MCP Events",
+  "description": "MCP tools for fetching stored events and for listing, polling and subscribing to MCP Events",
   "license": "MIT",
   "repository": {
     "type": "git",

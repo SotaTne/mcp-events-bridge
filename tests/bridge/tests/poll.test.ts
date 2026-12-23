@@ -96,10 +96,10 @@ it.each([
 })
 
 // 型チェックで確かめる。エラーにならなくなれば typecheck が失敗する。
-it('modes は 1 つ以上必要で、まだない届け方は選べない', () => {
+it('modes は 1 つ以上必要で、必要な設定は modes で決まる', () => {
   const fetch = async () => new Response()
   // @ts-expect-error 空にはできない
   createEventsBridge({ modes: [], fetch })
-  // @ts-expect-error push はまだない
-  createEventsBridge({ modes: ['push'], fetch })
+  // @ts-expect-error push には principalOf と onPublish が要る
+  expect(() => createEventsBridge({ modes: ['push'], fetch })).toThrow('principalOf')
 })

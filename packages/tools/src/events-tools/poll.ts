@@ -1,5 +1,5 @@
 import type { PollOperations, PollParams } from '../bridge/types'
-import { readOnly, type EventToolDefinition } from './definition'
+import { eventTarget, readOnly, type EventToolDefinition } from './definition'
 
 export function pollTool(bridge: PollOperations): EventToolDefinition {
   return {
@@ -10,11 +10,7 @@ export function pollTool(bridge: PollOperations): EventToolDefinition {
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'An event type from events_list.' },
-        arguments: {
-          type: 'object',
-          description: "Arguments that match the event type's inputSchema.",
-        },
+        ...eventTarget,
         cursor: {
           type: ['string', 'null'],
           description: 'The cursor the last poll returned. Leave it out to start from now.',

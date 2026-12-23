@@ -70,7 +70,7 @@ A host with no handler goes to `passthrough`, or fails as `connection_refused` w
 
 ## Events bridge
 
-Let an agent that does not support MCP Events list and poll them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
+Let an agent that does not support MCP Events list, poll and subscribe to them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
 
 ```ts
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -91,12 +91,15 @@ const bridge = createEventsBridge({
 })
 ```
 
-`modes` says what the bridge offers. `poll` is the only one so far.
+`modes` says what the bridge offers: `poll`, `push` or both. It decides the tools and the options.
 
-| Tool | Input | Result |
-| --- | --- | --- |
-| events_list | None | Every event type the caller can poll, with its schemas |
-| events_poll | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
+| Tool | Mode | Input | Result |
+| --- | --- | --- | --- |
+| events_list | Any | None | Every event type the caller can use, with its schemas |
+| events_poll | poll | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
+| events_subscribe | push | name, and optionally arguments, cursor and maxAgeMs | `refreshBefore`, when the subscription ends |
+| events_unsubscribe | push | name, and the arguments subscribed with | Confirmation |
+| events_fetch | push | id | The stored event |
 
 The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
 
@@ -109,10 +112,52 @@ for (const tool of createEventToolDefinitions(bridge)) register(tool)
 await bridge.poll({ name: 'todo.created', cursor }, authInfo)
 ```
 
-The bridge stores nothing and decides nothing about access. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
+The bridge decides nothing about who may see an event on the server. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
 
 - Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your handler was given.
 - Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
 - Enforce who may see an event in its definition, with `match` or `check`.
 
-Subscribing, so that the agent is told about an event instead of polling for it, is not available yet.
+### Subscribe by push
+
+With `push`, the bridge holds the stream for the agent. It stores each event and hands you a reference to pass on. The agent reads the event with `events_fetch`.
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['push'],
+  fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
+  store, // an EventStore; default: this process's memory
+  onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
+  onPublishFail: (error, { principal, ref }) => retryLater(principal, ref),
+  onSubscriptionEnd: ({ principal, name, reason }) => {
+    if (reason === 'terminated') return notify(principal, `No more ${name} events`)
+  },
+})
+```
+
+`onPublishFail` and `onSubscriptionEnd` answer different questions:
+
+| | `onPublishFail` | `onSubscriptionEnd` |
+| --- | --- | --- |
+| What happened | **One notification** failed | **The subscription** is over |
+| Do more events come? | Yes, it goes on with the next one | No, until the agent subscribes again |
+| What you get | `error`, `principal`, and the `ref` of the stored event | `principal`, `name`, `arguments` and `reason` |
+| What to do | Send that `ref` again | Tell the principal, if the reason calls for it |
+| Left out | The error goes to `onError` | Nothing is reported |
+
+`onError` gets what is left: a connection that is being retried, events that may have been missed, or an event that could not be stored and so has no `ref`.
+
+The `reason` is one of:
+
+| Reason | When |
+| --- | --- |
+| `unsubscribed` | The agent called `events_unsubscribe` |
+| `expired` | The `expiresAt` of the caller's `authInfo` passed. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
+| `terminated` | The server ended the subscription or refused to go on. `error` says why |
+
+Reconnecting after a dropped connection is not an end. Neither is subscribing again with the same name and arguments, which replaces the subscription, goes on from where it was and takes the new credentials. That is how an agent keeps one beyond `refreshBefore`, which is `null` when the credentials have no `expiresAt`.
+
+**Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
+
+Subscriptions live in the process that made them. They end without a report when it stops, and `events_unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may serve `events_fetch`.

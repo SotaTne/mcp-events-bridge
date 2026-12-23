@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@mcp-events-bridge/core'
+import type { EventRef, EventStore, StoredEvent } from '@mcp-events-bridge/core'
 import type {
   ListEventsResult,
   PollEventsRequestParams,
@@ -10,19 +10,67 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 // published package could not resolve it.
 
 /** A way for the agent to get events. The modes of a bridge decide which operations it has. */
-export type BridgeMode = 'poll'
+export type BridgeMode = 'poll' | 'push'
 
-export interface EventsBridgeOptions<M extends BridgeMode> {
-  /** What the bridge offers, at least one. */
+export interface BaseOptions<M extends BridgeMode> {
+  /** What the bridge offers, at least one. It decides the other options, the operations and the tools. */
   modes: readonly [M, ...M[]]
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
    * In process: `(request, authInfo) => handler.fetch(request, { authInfo })`.
    */
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
-  /** Told when a connection fails to close after its call finished. Default: `console.error`. */
+  /**
+   * Told of failures that nobody waits for and no other callback covers: a connection that
+   * is retried or fails to close, an event that could not be stored. Not every error comes
+   * here, since a failed call rejects instead. Default: `console.error`.
+   */
   onError?: (error: Error) => void
 }
+
+export interface SubscriptionOptions {
+  /** Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID. */
+  principalOf: (authInfo: AuthInfo | undefined) => string | null | undefined
+  /**
+   * Holds delivered events until the agent fetches them. The bridge keeps users apart in it.
+   * Default: this process's memory, up to 1,000 events.
+   */
+  store?: EventStore
+  /** Tells the principal about a stored event. The reference carries an ID, never the data. */
+  onPublish: (ref: EventRef, to: { principal: string }) => void | Promise<void>
+  /**
+   * One event was stored, but `onPublish` failed, so the principal does not know of it. Send
+   * `ref` again from here. **The subscription goes on** with the next event: for its end, see
+   * `onSubscriptionEnd`. Default: the error goes to `onError`.
+   */
+  onPublishFail?: (
+    error: unknown,
+    failed: { principal: string; ref: EventRef },
+  ) => void | Promise<void>
+  /**
+   * A subscription made through this bridge ended, so **no more events come**. Tell the
+   * principal from here if `reason` calls for it. A single failed notification does not end
+   * one: for that, see `onPublishFail`. Reconnecting and renewing do not count as an end.
+   *
+   * An event's own `onUnsubscribe` cannot replace this. It also runs for clients that do not
+   * use the bridge, and nothing in it tells the two apart, so it cannot know whom to tell.
+   */
+  onSubscriptionEnd?: (end: SubscriptionEnd) => void | Promise<void>
+}
+
+export interface SubscriptionEnd extends SubscriptionTarget {
+  principal: string
+  /**
+   * - `unsubscribed`: the principal asked for it.
+   * - `expired`: their credentials ended. Noticed at the next event or reconnection.
+   * - `terminated`: the server ended it or refused to go on. `error` says why.
+   */
+  reason: 'unsubscribed' | 'expired' | 'terminated'
+  error?: Error
+}
+
+export type EventsBridgeOptions<M extends BridgeMode> = BaseOptions<M> &
+  ('push' extends M ? SubscriptionOptions : unknown)
 
 export type PollParams = Pick<
   PollEventsRequestParams,
@@ -39,6 +87,30 @@ export interface PollOperations {
   poll(params: PollParams, authInfo: AuthInfo | undefined): Promise<PollEventsResult>
 }
 
+export interface SubscriptionTarget {
+  name: string
+  arguments?: Record<string, unknown> | undefined
+}
+
+export interface SubscribeParams extends SubscriptionTarget {
+  /** Starts from this position. Without it, the subscription starts from now. */
+  cursor?: string | null | undefined
+  maxAgeMs?: number | undefined
+}
+
+export interface SubscribeResult {
+  name: string
+  /** The subscription ends then unless it is made again before. `null` means it does not. */
+  refreshBefore: string | null
+}
+
+export interface SubscribeOperations {
+  /** Subscribes the caller, or renews their subscription to the same event type and arguments. */
+  subscribe(params: SubscribeParams, authInfo: AuthInfo | undefined): Promise<SubscribeResult>
+  /** @throws {Error} when the caller has no such subscription. */
+  unsubscribe(target: SubscriptionTarget, authInfo: AuthInfo | undefined): Promise<void>
+}
+
 export interface FetchOperations {
   /** An event stored for the caller. `null` when there is none, or it is someone else's. */
   fetch(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
@@ -50,4 +122,9 @@ export interface FetchOperations {
  * server without auth.
  */
 export type EventsBridge<M extends BridgeMode> = ListOperations &
-  ('poll' extends M ? PollOperations : unknown)
+  ('poll' extends M ? PollOperations : unknown) &
+  ('push' extends M ? SubscribeOperations & FetchOperations : unknown)
+
+/** A bridge of any modes. The operations it has tell which. */
+export type AnyEventsBridge = ListOperations &
+  Partial<PollOperations & SubscribeOperations & FetchOperations>

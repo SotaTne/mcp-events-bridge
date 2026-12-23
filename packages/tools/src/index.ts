@@ -1,11 +1,19 @@
 export { createEventsBridge } from './bridge/events-bridge'
 export type {
+  AnyEventsBridge,
   BridgeMode,
   EventsBridge,
   EventsBridgeOptions,
+  FetchOperations,
   ListOperations,
   PollOperations,
   PollParams,
+  SubscribeOperations,
+  SubscribeParams,
+  SubscribeResult,
+  SubscriptionEnd,
+  SubscriptionOptions,
+  SubscriptionTarget,
 } from './bridge/types'
 export { EVENTS_FETCH_DESCRIPTION } from './events-fetch'
 export type { EventToolDefinition } from './events-tools/definition'
