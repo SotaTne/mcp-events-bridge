@@ -5,7 +5,6 @@ export type {
   PipeOptions,
   PushParams,
   PushSubscription,
-  WebhookOperations,
   WebhookOptions,
   WebhookParams,
   WebhookTarget,
