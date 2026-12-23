@@ -1,4 +1,4 @@
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotocol/server'
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -38,6 +38,32 @@ it('keeps concurrent connections and their authenticated callers independent', a
     expect(seen).toEqual(['b', 'a'])
   } finally {
     await Promise.all([a.close(), b.close()])
+  }
+})
+
+it('ends a dropped push stream instead of retrying when reopening it gets a 401', async () => {
+  const events = new EventsExtension()
+  events.registerEvent('plain', {
+    emitOnly: true,
+    payloadSchema: fromJsonSchema({ type: 'object' }),
+  })
+  const handler = createMcpHandler(
+    () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
+  )
+  const drop = new AbortController()
+  const connection = await createFetchConnect(async (request) => {
+    if (drop.signal.aborted) return new Response(null, { status: 401 })
+    const response = await handler.fetch(request)
+    const body = response.body?.pipeThrough(new TransformStream(), { signal: drop.signal })
+    return new Response(body, response)
+  }, vi.fn())()
+  try {
+    const stream = await connection.events.subscribe({ name: 'plain', delivery: 'push' })
+    const next = stream[Symbol.asyncIterator]().next()
+    drop.abort()
+    await expect(next).rejects.toMatchObject({ name: 'UnauthorizedError' })
+  } finally {
+    await connection.close()
   }
 })
 

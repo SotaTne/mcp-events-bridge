@@ -1,5 +1,5 @@
 import { expect, it, vi, onTestFinished } from 'vitest'
-import { todos, params, ownedTodos, pollOnly, cutPush } from '../app/events'
+import { todos, params, ownedTodos, pollOnly } from '../app/events'
 
 it('push: poll 専用イベントの購読を拒否する', async () => {
   const { pipe, input } = pollOnly()
@@ -27,13 +27,6 @@ it('cancel: 読み取り開始前でも購読を解除できる', async () => {
   const sub = await pipe.push(params)
   await sub.cancel()
   await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
-})
-
-it('push: つなぎ直しで認証を断られたら、再試行せずに終わる', async () => {
-  const { stream, cutThenRefuse } = await cutPush()
-  const next = stream[Symbol.asyncIterator]().next()
-  cutThenRefuse(401)
-  await expect(next).rejects.toMatchObject({ name: 'UnauthorizedError' })
 })
 
 async function parallel() {
