@@ -1,6 +1,10 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
 import { EventsError, EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventsBridge, type SubscriptionOptions } from '@mcp-events-bridge/tools'
+import {
+  createEventsBridge,
+  type SubscriptionEnd,
+  type SubscriptionOptions,
+} from '@mcp-events-bridge/tools'
 import { z } from 'zod/v4'
 
 const principalOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId
@@ -24,11 +28,14 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
   )
 
   let connection = new AbortController()
+  const requests: Request[] = []
   const published: { id: string; principal: string }[] = []
+  const ends: SubscriptionEnd[] = []
   const errors: Error[] = []
   const bridge = createEventsBridge({
     modes: ['push'],
     async fetch(request, authInfo) {
+      requests.push(request)
       const response = await handler.fetch(request, { authInfo })
       const body = response.body?.pipeThrough(new TransformStream(), { signal: connection.signal })
       return new Response(body, response)
@@ -37,6 +44,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     onPublish(ref, { principal }) {
       published.push({ id: ref.id, principal })
     },
+    onSubscriptionEnd: (end) => void ends.push(end),
     onError: (error) => errors.push(error),
     ...options,
   })
@@ -44,9 +52,12 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
   return {
     bridge,
     published,
+    ends,
     errors,
     /** The subscriptions open on the server. */
     open,
+    /** Every request that reached the server. */
+    requests,
     emit: (owner: string, title: string) => todo.emit({ data: { owner, title } }),
     terminate: () => todo.terminate(new EventsError('forbidden', 'revoked')),
     /** Breaks every open connection. New ones work. */

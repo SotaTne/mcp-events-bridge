@@ -126,15 +126,30 @@ const bridge = createEventsBridge({
   principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
   store, // an EventStore; default: this process's memory
   onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
+  onSubscriptionEnd: ({ principal, name, reason }) => {
+    if (reason === 'terminated') return notify(principal, `No more ${name} events`)
+  },
 })
 
-await bridge.subscribe({ name: 'todo.created' }, authInfo)
+const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
 await bridge.fetch(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
 
-Subscribing again with the same name and arguments replaces the subscription, goes on from where it was and takes the new credentials.
+Subscribing again with the same name and arguments replaces the subscription, goes on from where it was and takes the new credentials. Do so before `refreshBefore` to keep it. That is when the caller's credentials end, or `null` when they have no `expiresAt`.
 
-Subscriptions live in the process that made them. They are gone when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `fetch`.
+`onSubscriptionEnd` runs when no more events will come. The `reason` is one of:
 
-The tools for subscribing are not available yet, and a subscription does not yet end when the caller's credentials expire.
+| Reason | When |
+| --- | --- |
+| `unsubscribed` | The caller unsubscribed |
+| `expired` | The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
+| `terminated` | The server ended the subscription or refused to go on. `error` says why |
+
+Without `onSubscriptionEnd`, that `error` goes to `onError`. Reconnecting after a dropped connection is not an end, and neither is subscribing again.
+
+**Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
+
+Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `fetch`.
+
+The tools for subscribing are not available yet.

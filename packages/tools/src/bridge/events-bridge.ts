@@ -88,7 +88,12 @@ function createPollOperations(connection: ConnectionOptions): PollOperations {
 
 function createPushOperations(
   { fetch, onError }: ConnectionOptions,
-  { principalOf, store = createMemoryStore(), onPublish }: Partial<SubscriptionOptions>,
+  {
+    principalOf,
+    store = createMemoryStore(),
+    onPublish,
+    onSubscriptionEnd,
+  }: Partial<SubscriptionOptions>,
 ): SubscribeOperations & FetchOperations {
   // The types already ask for these. This is for callers without them.
   if (!principalOf || !onPublish) {
@@ -102,6 +107,12 @@ function createPushOperations(
     async deliver(principal, { name, data, eventId, timestamp }) {
       const ref = await box.put(principal, { name, data, eventId, timestamp })
       await onPublish(ref, { principal })
+    },
+    onEnd(end) {
+      if (onSubscriptionEnd) {
+        const notify = async () => onSubscriptionEnd(end)
+        notify().catch(onError)
+      } else if (end.error) onError(end.error)
     },
   })
 
@@ -120,6 +131,11 @@ function createPushOperations(
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )
+      const expiresAt = authInfo?.expiresAt
+      return {
+        name,
+        refreshBefore: expiresAt === undefined ? null : new Date(expiresAt * 1000).toISOString(),
+      }
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
       if (!(await push.unsubscribe(identify(authInfo), { name, arguments: args }))) {

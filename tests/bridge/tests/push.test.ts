@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPushApp } from '../app/push'
 import { authOf } from '../app/server'
 
@@ -6,8 +6,15 @@ const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice = authOf('alice')
 const mallory = authOf('mallory')
 
+const now = Date.parse('2026-01-01T00:00:00Z')
+const inOneHour = { ...alice, expiresAt: now / 1000 + 3600 }
+
 /** Long enough for anything still on its way in this process to arrive. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 it('本人のイベントだけを保存して id を知らせ、解除すると止まる', async () => {
   const { bridge, emit, published, open } = createPushApp()
@@ -47,8 +54,8 @@ it('誰かわからない呼び出しと、参照に書けないイベント名�
 })
 
 describe('同じ内容で購読し直す', () => {
-  it('引数の順番が違っても置き換わり、通知は 1 回だけ', async () => {
-    const { bridge, emit, titlesOf, open } = createPushApp()
+  it('引数の順番が違っても置き換わり、通知は 1 回だけ。終わりとは知らせない', async () => {
+    const { bridge, emit, titlesOf, ends, open } = createPushApp()
     const subscribe = (args: Record<string, unknown>) =>
       bridge.subscribe({ name: 'todo.created', arguments: args }, alice)
     await subscribe({ project: '仕事', label: '急ぎ' })
@@ -57,6 +64,7 @@ describe('同じ内容で購読し直す', () => {
     await emit('alice', '1 回')
     await settle()
     expect(await titlesOf(alice)).toEqual(['1 回'])
+    expect(ends).toEqual([])
   })
 
   it('通知の途中でも、続きから受け取り、落とさず重ねない', async () => {
@@ -85,29 +93,88 @@ const failure = new Error('down')
 it.each([
   ['保存', { store: { put: vi.fn().mockRejectedValueOnce(failure), get: async () => null } }],
   ['通知', { onPublish: vi.fn().mockRejectedValueOnce(failure) }],
-])('%sに失敗したら onError に知らせ、次のイベントへ進む', async (_, options) => {
-  const { bridge, emit, errors } = createPushApp(options)
+])('%sに失敗したら onError に知らせ、次のイベントへ進む。購読は終わらない', async (_, options) => {
+  const { bridge, emit, errors, ends } = createPushApp(options)
   await bridge.subscribe(target, alice)
   await emit('alice', '失敗')
   await emit('alice', '次')
   const tried = 'store' in options ? options.store!.put : options.onPublish
   await vi.waitFor(() => expect(tried).toHaveBeenCalledTimes(2))
   expect(errors).toEqual([failure])
+  expect(ends).toEqual([])
 })
 
-it('サーバーが終わらせたら onError に知らせ、購読はなくなる', async () => {
-  const { bridge, terminate, errors } = createPushApp()
-  await bridge.subscribe(target, alice)
-  await terminate()
-  await vi.waitFor(() => expect(errors).toMatchObject([{ message: 'revoked' }]))
-  await expect(bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
-})
+describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
+  type App = ReturnType<typeof createPushApp>
+  const ended = { principal: 'alice', ...target }
 
-it('接続が切れても、つなぎ直して続きから届く', async () => {
-  const { bridge, emit, disconnect, titlesOf, published } = createPushApp()
-  await bridge.subscribe(target, alice)
-  disconnect()
-  await emit('alice', '切れている間')
-  await vi.waitFor(() => expect(published).toHaveLength(1), 3000)
-  expect(await titlesOf(alice)).toEqual(['切れている間'])
+  it.each<[string, (app: App) => unknown, object]>([
+    [
+      '本人が解除した',
+      ({ bridge }) => bridge.unsubscribe(target, alice),
+      { reason: 'unsubscribed' },
+    ],
+    [
+      'サーバーが終わらせた',
+      ({ terminate }) => terminate(),
+      { reason: 'terminated', error: expect.objectContaining({ message: 'revoked' }) },
+    ],
+  ])('%s', async (_, act, reason) => {
+    const app = createPushApp()
+    await app.bridge.subscribe(target, alice)
+    await act(app)
+    await vi.waitFor(() => expect(app.ends).toEqual([{ ...ended, ...reason }]))
+    await expect(app.bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
+    await vi.waitFor(() => expect(app.open.size).toBe(0))
+  })
+
+  it.each<[string, (app: App) => unknown]>([
+    ['イベントが届いたとき。中身は渡さない', ({ emit }) => emit('alice', '期限後')],
+    ['つなぎ直すとき。サーバーには送らない', ({ disconnect }) => disconnect()],
+  ])('期限切れに気づく: %s', async (_, act) => {
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    const app = createPushApp()
+    expect(await app.bridge.subscribe(target, inOneHour)).toEqual({
+      name: 'todo.created',
+      refreshBefore: '2026-01-01T01:00:00.000Z',
+    })
+    vi.setSystemTime(now + 3600_000)
+    const sent = app.requests.length
+    await act(app)
+    await vi.waitFor(() => expect(app.ends).toEqual([{ ...ended, reason: 'expired' }]), 3000)
+    await settle()
+    expect(app.published).toEqual([])
+    expect(app.requests).toHaveLength(sent)
+  })
+
+  it('購読し直しに失敗すると、前の購読が終わったと知らせる', async () => {
+    const { bridge, ends } = createPushApp()
+    await bridge.subscribe(target, alice)
+    await expect(bridge.subscribe(target, { ...alice, expiresAt: 0 })).rejects.toThrow('expired')
+    expect(ends).toEqual([{ ...ended, reason: 'expired' }])
+  })
+
+  it('省略すると、サーバーが終わらせた理由は onError に届く', async () => {
+    const { bridge, terminate, errors } = createPushApp({ onSubscriptionEnd: undefined })
+    await bridge.subscribe(target, alice)
+    await terminate()
+    await vi.waitFor(() => expect(errors).toMatchObject([{ message: 'revoked' }]))
+  })
+
+  it('始められなかった購読では呼ばない', async () => {
+    const { bridge, ends } = createPushApp()
+    await expect(bridge.subscribe(target, { ...alice, expiresAt: 0 })).rejects.toThrow('expired')
+    await expect(bridge.subscribe({ name: 'missing' }, alice)).rejects.toThrow()
+    expect(ends).toEqual([])
+  })
+
+  it('接続が切れてつなぎ直しただけでは呼ばず、続けて届く', async () => {
+    const { bridge, emit, disconnect, titlesOf, published, ends } = createPushApp()
+    await bridge.subscribe(target, alice)
+    disconnect()
+    await emit('alice', '切れている間')
+    await vi.waitFor(() => expect(published).toHaveLength(1), 3000)
+    expect(await titlesOf(alice)).toEqual(['切れている間'])
+    expect(ends).toEqual([])
+  })
 })
