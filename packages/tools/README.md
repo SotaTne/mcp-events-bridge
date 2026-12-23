@@ -91,7 +91,7 @@ const bridge = createEventsBridge({
 })
 ```
 
-`modes` says what the bridge offers. `poll` is the only one so far.
+`modes` says what the bridge offers: `poll`, `push` or both. The tools cover `poll` so far.
 
 | Tool | Input | Result |
 | --- | --- | --- |
@@ -109,10 +109,32 @@ for (const tool of createEventToolDefinitions(bridge)) register(tool)
 await bridge.poll({ name: 'todo.created', cursor }, authInfo)
 ```
 
-The bridge stores nothing and decides nothing about access. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
+The bridge decides nothing about who may see an event on the server. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
 
 - Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your handler was given.
 - Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
 - Enforce who may see an event in its definition, with `match` or `check`.
 
-Subscribing, so that the agent is told about an event instead of polling for it, is not available yet.
+### Subscribe by push
+
+With `push`, the bridge holds the stream for a caller. It stores each event and hands you a reference to pass on.
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['push'],
+  fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
+  store, // an EventStore; default: this process's memory
+  onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
+})
+
+await bridge.subscribe({ name: 'todo.created' }, authInfo)
+await bridge.fetch(id, authInfo) // only the caller's own events
+await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
+```
+
+Subscribing again with the same name and arguments replaces the subscription, goes on from where it was and takes the new credentials.
+
+Subscriptions live in the process that made them. They are gone when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `fetch`.
+
+The tools for subscribing are not available yet, and a subscription does not yet end when the caller's credentials expire.
