@@ -18,6 +18,11 @@ import type {
 
 type ConnectionOptions = Required<Pick<BaseOptions<BridgeMode>, 'fetch' | 'onError'>>
 
+/** What the overloads have in common. They say which modes need which options. */
+interface AnyOptions extends Omit<BaseOptions<BridgeMode>, 'modes'>, Partial<SubscriptionOptions> {
+  modes: readonly BridgeMode[]
+}
+
 /**
  * @example
  * ```ts
@@ -28,15 +33,17 @@ type ConnectionOptions = Required<Pick<BaseOptions<BridgeMode>, 'fetch' | 'onErr
  * registerEventsTools(server, bridge)
  * ```
  */
-export function createEventsBridge<const M extends BridgeMode>(
-  options: EventsBridgeOptions<M>,
-): EventsBridge<M>
+export function createEventsBridge(options: EventsBridgeOptions<'poll'>): EventsBridge<'poll'>
+export function createEventsBridge(options: EventsBridgeOptions<'push'>): EventsBridge<'push'>
+export function createEventsBridge(
+  options: EventsBridgeOptions<'poll' | 'push'>,
+): EventsBridge<'poll' | 'push'>
 export function createEventsBridge({
   modes,
   fetch,
   onError = console.error,
   ...subscription
-}: BaseOptions<BridgeMode> & Partial<SubscriptionOptions>): AnyEventsBridge {
+}: AnyOptions): AnyEventsBridge {
   const connection = { fetch, onError }
   return {
     ...listOperations(connection, modes),

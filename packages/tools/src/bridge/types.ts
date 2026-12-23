@@ -12,9 +12,16 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 /** A way for the agent to get events. The modes of a bridge decide which operations it has. */
 export type BridgeMode = 'poll' | 'push'
 
+/** Every mode of `M` exactly once, in any order. So the types never promise a mode left out. */
+type EachOf<M extends BridgeMode, Next extends M = M> = [M] extends [never]
+  ? readonly []
+  : Next extends M
+    ? readonly [Next, ...EachOf<Exclude<M, Next>>]
+    : never
+
 export interface BaseOptions<M extends BridgeMode> {
   /** What the bridge offers, at least one. It decides the other options, the operations and the tools. */
-  modes: readonly [M, ...M[]]
+  modes: EachOf<M>
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
    * In process: `(request, authInfo) => handler.fetch(request, { authInfo })`.

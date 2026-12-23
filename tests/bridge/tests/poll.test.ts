@@ -96,10 +96,26 @@ it.each([
 })
 
 // 型チェックで確かめる。エラーにならなくなれば typecheck が失敗する。
-it('modes は 1 つ以上必要で、必要な設定は modes で決まる', () => {
+it('modes は 1 つ以上必要で、必要な設定と使える操作は modes で決まる', () => {
   const fetch = async () => new Response()
+  const push = { principalOf: () => 'alice', onPublish() {} }
   // @ts-expect-error 空にはできない
   createEventsBridge({ modes: [], fetch })
+  // @ts-expect-error 同じものは 2 回書けない
+  createEventsBridge({ modes: ['poll', 'poll'], fetch })
   // @ts-expect-error push には principalOf と onPublish が要る
   expect(() => createEventsBridge({ modes: ['push'], fetch })).toThrow('principalOf')
+  // @ts-expect-error push の設定は、push を選んだときだけ書ける
+  createEventsBridge({ modes: ['poll'], fetch, ...push, onPublish() {} })
+
+  const names = (bridge: object) => Object.keys(bridge)
+  const both = createEventsBridge({ modes: ['push', 'poll'], fetch, ...push })
+  expect(names(both)).toEqual(['list', 'poll', 'subscribe', 'unsubscribe', 'fetch'])
+  void [both.poll, both.subscribe]
+  const pollOnly = createEventsBridge({ modes: ['poll'], fetch })
+  // @ts-expect-error poll だけなら購読はできない
+  expect(pollOnly.subscribe).toBeUndefined()
+  const pushOnly = createEventsBridge({ modes: ['push'], fetch, ...push })
+  // @ts-expect-error push だけなら poll はできない
+  expect(pushOnly.poll).toBeUndefined()
 })
