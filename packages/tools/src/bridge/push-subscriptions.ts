@@ -7,7 +7,7 @@ import type { SubscribeParams, SubscriptionEnd, SubscriptionTarget } from './typ
 interface PushSubscriptionsOptions {
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
   deliver: (principal: string, event: EventOccurrence) => Promise<void>
-  onEnd: (end: SubscriptionEnd) => void
+  reportEnd: (end: SubscriptionEnd) => void
   onError: (error: Error) => void
 }
 
@@ -25,7 +25,7 @@ interface Running {
 export function createPushSubscriptions({
   fetch,
   deliver,
-  onEnd,
+  reportEnd,
   onError,
 }: PushSubscriptionsOptions) {
   // A subscription lasts while the map holds it.
@@ -46,7 +46,7 @@ export function createPushSubscriptions({
       async end(ending) {
         if (!isCurrent()) return
         subscriptions.delete(key)
-        if (started) onEnd({ principal, ...target, ...ending })
+        if (started) reportEnd({ principal, ...target, ...ending })
         await running.stream?.cancel().catch(onError)
       },
     }

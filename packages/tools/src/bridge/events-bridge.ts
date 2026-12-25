@@ -108,7 +108,7 @@ function createPushOperations(
       const ref = await box.put(principal, { name, data, eventId, timestamp })
       await onPublish(ref, { principal })
     },
-    onEnd(end) {
+    reportEnd(end) {
       if (onSubscriptionEnd) {
         const notify = async () => onSubscriptionEnd(end)
         notify().catch(onError)
