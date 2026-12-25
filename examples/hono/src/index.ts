@@ -14,13 +14,13 @@ export function createApp(store: EventStore = createMemoryStore()) {
   const app = createMcpHonoApp()
   const keeper = createEventKeeper({ toolName: 'hono_events_fetch', store })
 
-  const handler = createMcpHandler(() => {
+  const mcpHandler = createMcpHandler(() => {
     const server = new McpServer({ name: 'hono-example', version: '0.0.1' })
     registerFetchTool(server, keeper)
     return server
   })
 
-  app.all('/mcp', (c) => handler.fetch(c.req.raw))
+  app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
 
   return { app, keeper }
 }

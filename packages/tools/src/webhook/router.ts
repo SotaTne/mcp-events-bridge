@@ -1,58 +1,58 @@
 /** What the router matched in the host: named `:labels`, and `*` as "0", lowercased. */
-export interface WebhookRouteContext {
+export interface WebhookHostMatch {
   readonly params: Readonly<Record<string, string>>
 }
 
 /** Takes a webhook POST and answers it, as an HTTP route would. */
-export type WebhookHandler = (request: Request, route: WebhookRouteContext) => Promise<Response>
+export type WebhookReceiver = (request: Request, hostMatch: WebhookHostMatch) => Promise<Response>
 
-/** The handler a URL reaches, with what its pattern captured. */
-export interface WebhookMatch extends WebhookRouteContext {
-  readonly handler: WebhookHandler
+/** The receiver a URL reaches, with what its pattern captured. */
+export interface WebhookReceiverMatch extends WebhookHostMatch {
+  readonly receiver: WebhookReceiver
 }
 
 /**
- * Stands in for the network between the server's webhook sender and in-process handlers.
- * It routes by host only. Verifying signatures and answering challenges stays with the handler.
+ * Stands in for the network between the server's webhook sender and in-process receivers.
+ * It routes by host only. Verifying signatures and answering challenges stays with the receiver.
  */
 export interface WebhookRouter {
   /**
-   * Routes POSTs whose host matches the URLPattern hostname to the handler, and returns a
+   * Routes POSTs whose host matches the URLPattern hostname to the receiver, and returns a
    * function that detaches it. `*.pipe.invalid` matches every subdomain, `:id.pipe.invalid`
    * one label. The first attached match wins.
    *
-   * @throws {Error} when the same hostname pattern already has a handler.
+   * @throws {Error} when the same hostname pattern already has a receiver.
    */
-  attach(hostname: string, handler: WebhookHandler): () => void
-  /** The first attached handler whose hostname pattern matches the URL, if any. */
-  route(url: string): WebhookMatch | undefined
+  attach(hostname: string, receiver: WebhookReceiver): () => void
+  /** The first attached receiver whose hostname pattern matches the URL, if any. */
+  route(url: string): WebhookReceiverMatch | undefined
 }
 
-interface AttachedHandler {
+interface AttachedReceiver {
   readonly pattern: URLPattern
-  readonly handler: WebhookHandler
+  readonly receiver: WebhookReceiver
 }
 
 export function createWebhookRouter(): WebhookRouter {
-  const attachedHandlers: AttachedHandler[] = []
+  const attachedReceivers: AttachedReceiver[] = []
 
   return {
-    attach(hostname, handler) {
+    attach(hostname, receiver) {
       const pattern = new URLPattern({ hostname })
-      if (attachedHandlers.some((attached) => attached.pattern.hostname === pattern.hostname)) {
-        throw new Error(`${hostname} already has a webhook handler`)
+      if (attachedReceivers.some((attached) => attached.pattern.hostname === pattern.hostname)) {
+        throw new Error(`${hostname} already has a webhook receiver`)
       }
-      const attached = { pattern, handler }
-      attachedHandlers.push(attached)
+      const attached = { pattern, receiver }
+      attachedReceivers.push(attached)
       return () => {
-        const index = attachedHandlers.indexOf(attached)
-        if (index !== -1) attachedHandlers.splice(index, 1)
+        const index = attachedReceivers.indexOf(attached)
+        if (index !== -1) attachedReceivers.splice(index, 1)
       }
     },
     route(url) {
-      for (const { pattern, handler } of attachedHandlers) {
+      for (const { pattern, receiver } of attachedReceivers) {
         const match = pattern.exec(url)
-        if (match) return { handler, params: capturedParams(match.hostname.groups) }
+        if (match) return { receiver, params: capturedParams(match.hostname.groups) }
       }
       return undefined
     },

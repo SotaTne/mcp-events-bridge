@@ -14,7 +14,7 @@ it('start: RPC 終了後も別の RPC で発生したイベントを保存する
   const consumer = openConsumer('start')
   await consumer.start()
   await consumer.emit(1)
-  await expect.poll(async () => (await consumer.state()).last).toBe(1)
+  await expect.poll(async () => (await consumer.subscriptionState()).last).toBe(1)
 })
 
 it('stop: 解除後のイベントを保存しない', async () => {
@@ -22,7 +22,7 @@ it('stop: 解除後のイベントを保存しない', async () => {
   await consumer.start()
   await consumer.stop()
   await consumer.emit(2)
-  expect(await consumer.state()).toEqual({ active: false, last: undefined })
+  expect(await consumer.subscriptionState()).toEqual({ active: false, last: undefined })
 })
 
 async function restart(name: string, mode: 'evict' | 'abort') {
@@ -30,7 +30,7 @@ async function restart(name: string, mode: 'evict' | 'abort') {
   const before = await runInDurableObject(consumer, (instance) => instance.instance)
   await consumer.start()
   await consumer.emit(10)
-  await vi.waitUntil(async () => (await consumer.state()).last === 10)
+  await vi.waitUntil(async () => (await consumer.subscriptionState()).last === 10)
   if (mode === 'evict') {
     await consumer.stop()
     await evictDurableObject(consumer)
@@ -48,13 +48,13 @@ async function restart(name: string, mode: 'evict' | 'abort') {
 for (const mode of ['evict', 'abort'] as const) {
   it(`${mode}: 再起動後は保存値だけが残り購読は復元されない`, async () => {
     const consumer = await restart(mode + '-state', mode)
-    expect(await consumer.state()).toEqual({ active: false, last: 10 })
+    expect(await consumer.subscriptionState()).toEqual({ active: false, last: 10 })
   })
   it(`${mode}: 明示的に再購読すると新しいイベントが届く`, async () => {
     const consumer = await restart(mode + '-resume', mode)
     await consumer.start()
     await consumer.emit(11)
-    await expect.poll(async () => (await consumer.state()).last).toBe(11)
+    await expect.poll(async () => (await consumer.subscriptionState()).last).toBe(11)
   })
 }
 
@@ -73,7 +73,7 @@ it('共有 DO: 二人の保存値を利用者ごとに分離する', async () =>
   await consumer.emit(2, 'b')
   await expect
     .poll(async () =>
-      Promise.all(['a', 'b'].map(async (user) => (await consumer.state(user)).last)),
+      Promise.all(['a', 'b'].map(async (user) => (await consumer.subscriptionState(user)).last)),
     )
     .toEqual([1, 2])
 })
@@ -82,5 +82,5 @@ it('共有 DO: 一人の解除後ももう一人の購読を維持する', async
   const consumer = await sharedConsumer('cancel')
   await consumer.stop('a')
   await consumer.emit(3, 'b')
-  await expect.poll(async () => (await consumer.state('b')).last).toBe(3)
+  await expect.poll(async () => (await consumer.subscriptionState('b')).last).toBe(3)
 })

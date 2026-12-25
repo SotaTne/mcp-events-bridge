@@ -36,7 +36,7 @@ describe('integration: core and tools without webhook', () => {
     const keeper = createEventKeeper({ toolName: 'github_events_fetch', store })
     const app = createMcpHonoApp()
 
-    const handler = createMcpHandler(() => {
+    const mcpHandler = createMcpHandler(() => {
       const server = new McpServer({
         name: 'http-keeper-server',
         version: '0.0.1',
@@ -45,7 +45,7 @@ describe('integration: core and tools without webhook', () => {
       return server
     })
 
-    app.all('/mcp', (c) => handler.fetch(c.req.raw))
+    app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
 
     const ref = await keeper.keep({
       name: 'github.push',
@@ -85,13 +85,13 @@ describe('integration: core and tools without webhook', () => {
     const stripeKeeper = createEventKeeper({ toolName: 'stripe_events_fetch' })
     const app = createMcpHonoApp()
 
-    const handler = createMcpHandler(() => {
+    const mcpHandler = createMcpHandler(() => {
       const server = new McpServer({ name: 'multi-keeper', version: '0.0.1' })
       registerFetchTool(server, githubKeeper)
       registerFetchTool(server, stripeKeeper)
       return server
     })
-    app.all('/mcp', (c) => handler.fetch(c.req.raw))
+    app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
 
     const githubRef = await githubKeeper.keep({
       name: 'github.push',
@@ -155,12 +155,12 @@ describe('integration: core and tools without webhook', () => {
       store: ttlStore,
     })
     const app = createMcpHonoApp()
-    const handler = createMcpHandler(() => {
+    const mcpHandler = createMcpHandler(() => {
       const server = new McpServer({ name: 'ttl-server', version: '0.0.1' })
       registerFetchTool(server, keeper)
       return server
     })
-    app.all('/mcp', (c) => handler.fetch(c.req.raw))
+    app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
 
     const ref = await keeper.keep({
       name: 'order.created',
@@ -199,7 +199,7 @@ describe('integration: core and tools without webhook', () => {
     })
 
     const app = createMcpHonoApp()
-    const handler = createMcpHandler(({ authInfo }) => {
+    const mcpHandler = createMcpHandler(({ authInfo }) => {
       const tenantId = authInfo?.clientId ?? 'anonymous'
       const keeper = createEventKeeper({
         toolName: 'tenant_events_fetch',
@@ -212,7 +212,7 @@ describe('integration: core and tools without webhook', () => {
 
     app.all('/mcp', (c) => {
       const tenant = c.req.header('x-tenant-id') ?? 'anonymous'
-      return handler.fetch(c.req.raw, {
+      return mcpHandler.fetch(c.req.raw, {
         authInfo: { token: 'test', clientId: tenant, scopes: [] },
       })
     })

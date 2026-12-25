@@ -119,10 +119,10 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
       ({ terminate }) => terminate(),
       { reason: 'terminated', error: expect.objectContaining({ message: 'revoked' }) },
     ],
-  ])('%s', async (_, act, reason) => {
+  ])('%s', async (_, triggerEnd, reason) => {
     const app = createPushApp()
     await app.bridge.subscribe(target, alice)
-    await act(app)
+    await triggerEnd(app)
     await vi.waitFor(() => expect(app.ends).toEqual([{ ...ended, ...reason }]))
     await expect(app.bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
     await vi.waitFor(() => expect(app.open.size).toBe(0))
@@ -131,7 +131,7 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
   it.each<[string, (app: App) => unknown]>([
     ['イベントが届いたとき。中身は渡さない', ({ emit }) => emit('alice', '期限後')],
     ['つなぎ直すとき。サーバーには送らない', ({ disconnect }) => disconnect()],
-  ])('期限切れに気づく: %s', async (_, act) => {
+  ])('期限切れに気づく: %s', async (_, triggerEnd) => {
     vi.useFakeTimers({ toFake: ['Date'], now })
     const app = createPushApp()
     expect(await app.bridge.subscribe(target, inOneHour)).toEqual({
@@ -140,7 +140,7 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
     })
     vi.setSystemTime(now + 3600_000)
     const sent = app.requests.length
-    await act(app)
+    await triggerEnd(app)
     await vi.waitFor(() => expect(app.ends).toEqual([{ ...ended, reason: 'expired' }]), 3000)
     await settle()
     expect(app.notified).toEqual([])

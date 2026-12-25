@@ -9,7 +9,7 @@ const field = { 'x-mcp-header': 'Key', type: 'string' }
 const declarations = scanXMcpHeaderDeclarations({
   properties: { item: { properties: { key: field } }, ignored: { items: field } },
 })
-const build = (key: unknown) =>
+const headersFor = (key: unknown) =>
   buildMcpParamHeaders(declarations, { item: { key }, other: 'private' })
 
 it('follows property paths only and ignores inherited or absent values', () => {
@@ -31,7 +31,7 @@ it.each([
   ['a decimal', 1.25, '1.25'],
   ['the largest safe integer', Number.MAX_SAFE_INTEGER, '9007199254740991'],
 ])('sends %s as is', (_, input, expected) => {
-  expect(build(input)).toEqual({ 'Mcp-Param-Key': expected })
+  expect(headersFor(input)).toEqual({ 'Mcp-Param-Key': expected })
 })
 
 it.each([
@@ -46,12 +46,12 @@ it.each([
   // Unencoded, the server would decode it to "literal".
   ['text that looks encoded', '=?base64?literal?=', '=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?='],
 ])('encodes %s as Base64', (_, input, expected) => {
-  expect(build(input)).toEqual({ 'Mcp-Param-Key': expected })
+  expect(headersFor(input)).toEqual({ 'Mcp-Param-Key': expected })
 })
 
 it('omits non-primitives and numbers that cannot round-trip', () => {
   for (const value of [undefined, null, {}, [], Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])
-    expect(build(value)).toEqual({})
+    expect(headersFor(value)).toEqual({})
 })
 
 describe('encodeParamHeaders', () => {

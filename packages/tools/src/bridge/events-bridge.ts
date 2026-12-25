@@ -1,7 +1,7 @@
 import { assertValidEventName, createMemoryStore } from '@mcp-events-bridge/core'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createPrincipalEventKeeper } from './principal-event-keeper'
+import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import { createPushSubscriber } from './push-subscriber'
 import type {
   AnyEventsBridge,
@@ -29,7 +29,7 @@ interface AnyEventsBridgeOptions
  * ```ts
  * const bridge = createEventsBridge({
  *   modes: ['poll'],
- *   fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+ *   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
  * })
  * registerEventsTools(server, bridge)
  * ```
@@ -101,7 +101,7 @@ function createPushOperations(
     throw new TypeError('The push mode needs principalOf and notify')
   }
 
-  const keeper = createPrincipalEventKeeper(store)
+  const keeper = createEventKeeperByPrincipal(store)
   const subscriber = createPushSubscriber({
     fetch,
     onError,
@@ -111,8 +111,8 @@ function createPushOperations(
     },
     reportEnd(end) {
       if (onSubscriptionEnd) {
-        const callback = async () => onSubscriptionEnd(end)
-        callback().catch(onError)
+        const tellApplication = async () => onSubscriptionEnd(end)
+        tellApplication().catch(onError)
       } else if (end.error) onError(end.error)
     },
   })

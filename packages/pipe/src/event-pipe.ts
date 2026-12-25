@@ -38,18 +38,18 @@ class Pipe implements EventPipe {
   }
 
   checkConnection(): Promise<ConnectionCheck> {
-    return this.#run(async ({ client, events }) => {
+    return this.#withClient(async ({ client, events }) => {
       const { events: descriptors } = await events.list()
       return { protocolEra: client.getProtocolEra(), eventCount: descriptors.length }
     })
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {
-    return this.#run(({ events }) => events.list(params))
+    return this.#withClient(({ events }) => events.list(params))
   }
 
   poll(params: PollEventsRequestParams): Promise<PollEventsResult> {
-    return this.#run((connectedClient) => poll(connectedClient, params))
+    return this.#withClient((connectedClient) => poll(connectedClient, params))
   }
 
   async subscribePush(params: PushParams, signal?: AbortSignal): Promise<PushStream> {
@@ -61,14 +61,16 @@ class Pipe implements EventPipe {
     params: WebhookParams,
     destination: WebhookDestination,
   ): Promise<SubscribeEventsResult> {
-    return this.#run((connectedClient) => subscribeWebhook(connectedClient, params, destination))
+    return this.#withClient((connectedClient) =>
+      subscribeWebhook(connectedClient, params, destination),
+    )
   }
 
   unsubscribeWebhook(target: SubscriptionTarget, url: string): Promise<UnsubscribeEventsResult> {
-    return this.#run((connectedClient) => unsubscribeWebhook(connectedClient, target, url))
+    return this.#withClient((connectedClient) => unsubscribeWebhook(connectedClient, target, url))
   }
 
-  #run<T>(operation: (connectedClient: ConnectedClient) => Promise<T>): Promise<T> {
-    return withConnection(this.#connect, operation, this.#onError)
+  #withClient<T>(useClient: (connectedClient: ConnectedClient) => Promise<T>): Promise<T> {
+    return withConnection(this.#connect, useClient, this.#onError)
   }
 }

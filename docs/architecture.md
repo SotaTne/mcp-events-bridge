@@ -67,7 +67,7 @@ flowchart TB
   F -->|over HTTP| Remote["Trusted MCP endpoint"]
 ```
 
-The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `handler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/pipe/local/app/client.ts) and [Hono on Node](../tests/pipe/hono/tests/http.test.ts) examples.
+The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `mcpHandler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/pipe/local/app/client.ts) and [Hono on Node](../tests/pipe/hono/tests/http.test.ts) examples.
 
 ### Single poll
 

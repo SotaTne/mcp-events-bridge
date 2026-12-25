@@ -6,8 +6,8 @@ import { createFetchConnector } from './fetch-connector'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnect(onError = vi.fn()) {
-  const handler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
-  return createFetchConnector((request) => handler.fetch(request), onError)
+  const mcpHandler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
+  return createFetchConnector((request) => mcpHandler.fetch(request), onError)
 }
 afterEach(() => {
   vi.restoreAllMocks()
@@ -25,11 +25,11 @@ it('keeps concurrent connections and their authenticated callers independent', a
       return id ?? null
     },
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const connect = (authInfo: typeof auth) =>
-    createFetchConnector((request) => handler.fetch(request, { authInfo }), vi.fn())()
+    createFetchConnector((request) => mcpHandler.fetch(request, { authInfo }), vi.fn())()
   const [a, b] = await Promise.all([connect(auth), connect({ ...auth, clientId: 'b' })])
   try {
     await b.events.list()
@@ -47,13 +47,13 @@ it('ends a dropped push stream instead of retrying when reopening it gets a 401'
     emitOnly: true,
     payloadSchema: fromJsonSchema({ type: 'object' }),
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const drop = new AbortController()
   const connection = await createFetchConnector(async (request) => {
     if (drop.signal.aborted) return new Response(null, { status: 401 })
-    const response = await handler.fetch(request)
+    const response = await mcpHandler.fetch(request)
     const body = response.body?.pipeThrough(new TransformStream(), { signal: drop.signal })
     return new Response(body, response)
   }, vi.fn())()
@@ -82,7 +82,7 @@ it('does not create a client when already aborted', async () => {
 })
 
 it('closes at once when aborted while connecting, and reports a close failure once', async () => {
-  const abort = new AbortController()
+  const abortController = new AbortController()
   const failure = new Error('close')
   const onError = vi.fn()
   const closed = vi.spyOn(Client.prototype, 'close').mockRejectedValueOnce(failure)
@@ -90,13 +90,13 @@ it('closes at once when aborted while connecting, and reports a close failure on
   vi.spyOn(Client.prototype, 'connect').mockImplementationOnce(
     () => new Promise<void>((resolve) => (finishConnecting = resolve)),
   )
-  const connecting = testConnect(onError)(abort.signal)
+  const connecting = testConnect(onError)(abortController.signal)
 
   await vi.waitFor(() => expect(finishConnecting).toBeDefined())
-  abort.abort()
+  abortController.abort()
   expect(closed).toHaveBeenCalledOnce()
   finishConnecting()
-  await expect(connecting).rejects.toBe(abort.signal.reason)
+  await expect(connecting).rejects.toBe(abortController.signal.reason)
   expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
 })
 
@@ -113,10 +113,10 @@ it('closes when connecting fails and keeps the connect error over a close failur
 })
 
 it('leaves the connection to the caller once connected', async () => {
-  const abort = new AbortController()
+  const abortController = new AbortController()
   const closed = vi.spyOn(Client.prototype, 'close')
-  const connection = await testConnect()(abort.signal)
-  abort.abort()
+  const connection = await testConnect()(abortController.signal)
+  abortController.abort()
   expect(closed).not.toHaveBeenCalled()
   await connection.close()
 })

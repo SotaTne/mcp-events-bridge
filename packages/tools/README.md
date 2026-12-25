@@ -20,7 +20,7 @@ This tool does not subscribe to events or implement an Events protocol method.
 
 ## Webhook router
 
-Deliver webhooks to handlers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach handlers later.
+Deliver webhooks to receivers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach receivers later.
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
@@ -35,9 +35,9 @@ const events = new EventsExtension({
 const detach = router.attach('*.pipe.invalid', receive)
 ```
 
-The router stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second handler for the same pattern throws. URLPattern needs Node 24 or later.
+The router stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second receiver for the same pattern throws. URLPattern needs Node 24 or later.
 
-The handler gets what the pattern captured as its second argument, lowercased, as with route parameters in Hono.
+The receiver gets what the pattern captured as its second argument, lowercased, as with route parameters in Hono.
 
 ```ts
 router.attach(':id.pipe.invalid', async (request, { params }) => {
@@ -46,7 +46,7 @@ router.attach(':id.pipe.invalid', async (request, { params }) => {
 })
 ```
 
-The handler gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
+The receiver gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
 
 ```ts
 router.attach(':owner.pipe.invalid', (request, { params }) =>
@@ -66,7 +66,7 @@ const secrets = deriveWebhookSecrets(masterSecret)
 const secret = await secrets.forUrl(url) // goes into events/subscribe
 ```
 
-A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The router stores nothing. A handler that throws also counts as refused.
+A host with no receiver goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a receiver attached after a restart still receives redeliveries. The router stores nothing. A receiver that throws also counts as refused.
 
 ## Events bridge
 
@@ -80,14 +80,14 @@ import { createEventsBridge, registerEventsTools } from '@mcp-events-bridge/tool
 const events = new EventsExtension({ getPrincipal })
 // Register event types on events, including who may see each event.
 
-const handler = createMcpHandler(() => {
+const mcpHandler = createMcpHandler(() => {
   const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
   registerEventsTools(server, bridge)
   return server
 })
 const bridge = createEventsBridge({
   modes: ['poll'],
-  fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+  fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
 })
 ```
 
@@ -111,7 +111,7 @@ await bridge.poll({ name: 'todo.created', cursor }, authInfo)
 
 The bridge decides nothing about who may see an event on the server. It forwards the caller's `authInfo`, and your server checks it as it would for a native Events client. So:
 
-- Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your handler was given.
+- Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your MCP handler was given.
 - Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
 - Enforce who may see an event in its definition, with `match` or `check`.
 
@@ -122,7 +122,7 @@ With `push`, the bridge holds the stream for a caller. It stores each event and 
 ```ts
 const bridge = createEventsBridge({
   modes: ['push'],
-  fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+  fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),

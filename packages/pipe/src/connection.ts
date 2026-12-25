@@ -16,17 +16,17 @@ export interface Connection extends ConnectedClient {
 export type Connector = (signal?: AbortSignal) => Promise<Connection>
 
 /**
- * Connects, runs the operation and closes, whether or not it succeeds.
- * The operation's outcome wins: a close failure goes to onError.
+ * Connects, lets the callback use the client and closes, whether or not it succeeds.
+ * The callback's outcome wins: a close failure goes to onError.
  */
 export async function withConnection<T>(
   connect: Connector,
-  operation: (connectedClient: ConnectedClient) => Promise<T>,
+  useClient: (connectedClient: ConnectedClient) => Promise<T>,
   onError: (error: Error) => void,
 ): Promise<T> {
   const connection = await connect()
   try {
-    return await operation(connection)
+    return await useClient(connection)
   } finally {
     await connection.close().catch(onError)
   }

@@ -59,11 +59,11 @@ it('poll: 一覧取得後に変更されたヘッダー宣言を使う', async (
 })
 
 it('poll: push が拒否された後も取得できる', async () => {
-  const { pipe, input } = createPollOnlyServer()
-  await expect(pipe.subscribePush(input)).rejects.toMatchObject({
+  const { pipe, target } = createPollOnlyServer()
+  await expect(pipe.subscribePush(target)).rejects.toMatchObject({
     name: 'NoCompatibleDeliveryModeError',
   })
-  expect((await pipe.poll(input)).events).toEqual([])
+  expect((await pipe.poll(target)).events).toEqual([])
 })
 
 it('poll: check 型イベントの初回呼び出しは空になる', async () => {

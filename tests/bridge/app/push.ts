@@ -23,7 +23,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     onSubscribe: ({ subscriptionId }) => void open.add(subscriptionId),
     onUnsubscribe: ({ subscriptionId }) => void open.delete(subscriptionId),
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'todo', version: '1' }, { extensions: [events] }),
   )
 
@@ -36,7 +36,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     modes: ['push'],
     async fetch(request, authInfo) {
       requests.push(request)
-      const response = await handler.fetch(request, { authInfo })
+      const response = await mcpHandler.fetch(request, { authInfo })
       const body = response.body?.pipeThrough(new TransformStream(), { signal: connection.signal })
       return new Response(body, response)
     },

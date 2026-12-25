@@ -11,7 +11,7 @@ const target = { name: 'todo.created', arguments: { project: '仕事' } }
 // 使い方は 3 通り。どれでも同じ結果になる。
 type Call = (tool: string, args: Record<string, unknown>) => Promise<unknown>
 type App = ReturnType<typeof createToolsApp>
-const ways: [string, (app: App, user: string) => Promise<Call>][] = [
+const waysToCall: [string, (app: App, user: string) => Promise<Call>][] = [
   [
     'registerEventsTools で登録したツール',
     async ({ connectAgent }, user) => {
@@ -42,7 +42,7 @@ const ways: [string, (app: App, user: string) => Promise<Call>][] = [
   ],
 ]
 
-it.each(ways)('%s: 一覧で見つけ、poll で自分のイベントだけを受け取る', async (_, connect) => {
+it.each(waysToCall)('%s: 一覧で見つけ、poll で自分のイベントだけを受け取る', async (_, connect) => {
   const app = createToolsApp()
   const call = await connect(app, 'alice')
 

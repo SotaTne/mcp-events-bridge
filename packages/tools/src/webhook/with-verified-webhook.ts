@@ -8,9 +8,9 @@ import {
 export type VerifiedWebhook = Exclude<VerifiedWebhookRequest, { response: Response }>
 
 /**
- * Verifies a webhook request, hands what it carried to `handle`, then answers 204.
+ * Verifies a webhook request, passes what it carried to `receive`, then answers 204.
  *
- * `handle` gets the verified content, not the request, and returns no response. It is
+ * `receive` gets the verified content, not the request, and returns no response. It is
  * not called for a challenge or a refused request, which the SDK answers. If it throws,
  * the error propagates and the server retries the POST, so skip a `webhookId` already
  * processed.
@@ -28,11 +28,11 @@ export type VerifiedWebhook = Exclude<VerifiedWebhookRequest, { response: Respon
 export async function withVerifiedWebhook(
   request: Request,
   secrets: WebhookSecrets,
-  handle: (verified: VerifiedWebhook) => void | Promise<void>,
+  receive: (verified: VerifiedWebhook) => void | Promise<void>,
 ): Promise<Response> {
-  const verifyResult = await verifyWebhookRequest(request, secrets)
+  const verification = await verifyWebhookRequest(request, secrets)
   // The SDK has already answered: it echoed a challenge or refused the request.
-  if ('response' in verifyResult) return verifyResult.response
-  await handle(verifyResult)
+  if ('response' in verification) return verification.response
+  await receive(verification)
   return new Response(null, { status: 204 })
 }

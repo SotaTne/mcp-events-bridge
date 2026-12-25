@@ -38,8 +38,8 @@ export function createPollOnlyServer() {
     payloadSchema: z.object({}),
   })
   const pipe = createPipeFactory(events)(auth)
-  const input = { name: 'poll.only' }
-  return { pipe, input }
+  const target = { name: 'poll.only' }
+  return { pipe, target }
 }
 export function createInboxServer(
   check: (user: string | null, limit: number | undefined) => void = () => {},

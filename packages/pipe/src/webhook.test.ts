@@ -11,7 +11,7 @@ const target = { name: 'issue.opened', arguments: { repo: 'acme' } }
 const headers = { 'Mcp-Param-Repo': 'acme' }
 const grant = { id: 'sub-1', cursor: 'c0', refreshBefore: '2026-01-01T00:00:00Z' }
 
-function setup() {
+function createFakeClient() {
   const request = vi.fn(async (_request: { params: unknown }, ..._rest: unknown[]) => grant)
   const list = vi.fn(async () => ({
     events: [
@@ -32,7 +32,7 @@ function setup() {
 }
 
 it('subscribes the url with the given secret and returns the grant', async () => {
-  const { connectedClient, request } = setup()
+  const { connectedClient, request } = createFakeClient()
 
   await expect(subscribeWebhook(connectedClient, target, { url, secret })).resolves.toEqual(grant)
 
@@ -47,13 +47,13 @@ it('subscribes the url with the given secret and returns the grant', async () =>
 })
 
 it('resumes from the given cursor', async () => {
-  const { connectedClient, request } = setup()
+  const { connectedClient, request } = createFakeClient()
   await subscribeWebhook(connectedClient, { ...target, cursor: 'c9' }, { url, secret })
   expect(request.mock.calls[0]![0].params).toMatchObject({ cursor: 'c9' })
 })
 
 it('unsubscribes by event type, arguments and url', async () => {
-  const { connectedClient, request } = setup()
+  const { connectedClient, request } = createFakeClient()
 
   await unsubscribeWebhook(connectedClient, target, url)
 

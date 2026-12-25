@@ -18,14 +18,14 @@ export function createItemServer(onUnsubscribe?: () => void) {
     payloadSchema: z.object({ user: z.string(), seq: z.number().int().min(0).max(255) }),
     match: (ctx, event) => ctx.principal === event.data.user,
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   return {
     createPipe(user: string) {
       const authInfo = { clientId: 'muse', token: 'test', scopes: [], extra: { user } }
       return createEventPipe({
-        fetch: (request) => handler.fetch(request, { authInfo }),
+        fetch: (request) => mcpHandler.fetch(request, { authInfo }),
         onError: console.error,
       })
     },

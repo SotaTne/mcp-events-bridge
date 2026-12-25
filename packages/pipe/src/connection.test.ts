@@ -29,7 +29,7 @@ it('closes only once the operation settles and resolves only once closed', async
   const onError = vi.fn()
   let settled = false
   const started = vi.fn(() => operation.promise)
-  const run = withConnection(connect, started, onError).finally(() => {
+  const outcome = withConnection(connect, started, onError).finally(() => {
     settled = true
   })
 
@@ -39,7 +39,7 @@ it('closes only once the operation settles and resolves only once closed', async
   await vi.waitFor(() => expect(connection.close).toHaveBeenCalledOnce())
   expect(settled).toBe(false)
   closing.resolve()
-  await expect(run).resolves.toBe('result')
+  await expect(outcome).resolves.toBe('result')
   expect(onError).not.toHaveBeenCalled()
 })
 
@@ -50,7 +50,7 @@ it.each(['succeeds', 'fails'])(
     const failure = new Error('close')
     const { connection, connect } = fakeConnect(async () => Promise.reject(failure))
     const onError = vi.fn()
-    const run = withConnection(
+    const outcome = withConnection(
       connect,
       async () => {
         if (result === 'fails') throw cause
@@ -59,8 +59,8 @@ it.each(['succeeds', 'fails'])(
       onError,
     )
 
-    if (result === 'succeeds') await expect(run).resolves.toBe('result')
-    else await expect(run).rejects.toBe(cause)
+    if (result === 'succeeds') await expect(outcome).resolves.toBe('result')
+    else await expect(outcome).rejects.toBe(cause)
     expect(connection.close).toHaveBeenCalledOnce()
     expect(onError).toHaveBeenCalledExactlyOnceWith(failure)
   },

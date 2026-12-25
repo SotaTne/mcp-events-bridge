@@ -6,13 +6,13 @@ Private workspace package for the [internal Events connection](../../docs/archit
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
 import { createEventPipe, type EventPipe } from '@mcp-events-bridge/pipe'
 
-const handler = createMcpHandler(() =>
+const mcpHandler = createMcpHandler(() =>
   new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
 )
 
 function createPipe(authInfo: AuthInfo): EventPipe {
   return createEventPipe({
-    fetch: request => handler.fetch(request, { authInfo }),
+    fetch: request => mcpHandler.fetch(request, { authInfo }),
     onError: reportError,
   })
 }
@@ -61,10 +61,10 @@ flowchart TB
   App["Caller"] -->|method call| Client
   subgraph Pipe["Standalone Pipe"]
     Client["Events client"] --> Transport["Streamable HTTP transport"]
-    Receiver["Webhook handler"]
+    Receiver["Webhook receiver"]
   end
   Transport -->|Request| F["Injected fetch"]
-  F -->|local handler or HTTP| MCP["MCP Events server"]
+  F -->|in-process or HTTP| MCP["MCP Events server"]
   MCP -->|signed POST| Receiver
   Receiver -->|verified delivery| App
   Client -->|poll result or push iterator| App
@@ -127,11 +127,11 @@ const events = new EventsExtension({
   webhookSender: createWebhookSender({ router }),
 })
 // Register the event types on events before creating the shared handler.
-const handler = createMcpHandler(() =>
+const mcpHandler = createMcpHandler(() =>
   new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
 )
 const pipe = createEventPipe({
-  fetch: request => handler.fetch(request, { authInfo }),
+  fetch: request => mcpHandler.fetch(request, { authInfo }),
   onError: reportError,
 })
 const target = { name: 'todo.created', arguments: {} }
@@ -188,7 +188,7 @@ const secrets = deriveWebhookSecrets(masterSecret)
 
 await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
 // Where the webhook arrives:
-withVerifiedWebhook(request, secrets.forRequest(request), handle)
+withVerifiedWebhook(request, secrets.forRequest(request), receive)
 ```
 
 Only the way the secret is made differs from the SDK's `generateWebhookSecret`. The `whsec_` format, the signatures, the challenge and the SDK's verification are unchanged.

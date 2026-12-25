@@ -24,7 +24,7 @@ export interface CommonOptions<M extends BridgeMode> {
   modes: ExactModes<M>
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
-   * In process: `(request, authInfo) => handler.fetch(request, { authInfo })`.
+   * In process: `(request, authInfo) => mcpHandler.fetch(request, { authInfo })`.
    */
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
   /**

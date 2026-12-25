@@ -23,14 +23,14 @@ export function createToolsApp() {
     payloadSchema: z.object({}),
   })
 
-  const handler = createMcpHandler(() => {
+  const mcpHandler = createMcpHandler(() => {
     const server = new McpServer({ name: 'todo', version: '1' }, { extensions: [events] })
     registerEventsTools(server, bridge)
     return server
   })
   const bridge = createEventsBridge({
     modes: ['poll'],
-    fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+    fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   })
 
   /** An agent that knows nothing of Events. It can only list and call tools. */
@@ -38,7 +38,7 @@ export function createToolsApp() {
     const client = new Client({ name: 'agent', version: '1' })
     await client.connect(
       new StreamableHTTPClientTransport(new URL('https://todo.example/mcp'), {
-        fetch: (url, init) => handler.fetch(new Request(url, init), { authInfo: authOf(user) }),
+        fetch: (url, init) => mcpHandler.fetch(new Request(url, init), { authInfo: authOf(user) }),
       }),
     )
     return client

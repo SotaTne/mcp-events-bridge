@@ -7,8 +7,8 @@ import {
 } from '../app/events'
 
 it('push: poll 専用イベントの購読を拒否する', async () => {
-  const { pipe, input } = createPollOnlyServer()
-  await expect(pipe.subscribePush(input)).rejects.toMatchObject({
+  const { pipe, target } = createPollOnlyServer()
+  await expect(pipe.subscribePush(target)).rejects.toMatchObject({
     name: 'NoCompatibleDeliveryModeError',
     offered: ['poll'],
   })

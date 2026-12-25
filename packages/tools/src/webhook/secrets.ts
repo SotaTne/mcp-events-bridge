@@ -22,7 +22,7 @@ export interface DerivedWebhookSecrets {
  * const secrets = deriveWebhookSecrets(masterSecret)
  * await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
  * // Where the webhook arrives:
- * withVerifiedWebhook(request, secrets.forRequest(request), handle)
+ * withVerifiedWebhook(request, secrets.forRequest(request), receive)
  * ```
  *
  * @throws {RangeError} when the master secret is shorter than 32 characters.

@@ -1,4 +1,4 @@
-import { FETCH_TOOL_NAME } from '../bridge/principal-event-keeper'
+import { FETCH_TOOL_NAME } from '../bridge/event-keeper-by-principal'
 import type { FetchOperations } from '../bridge/types'
 import { FETCH_TOOL_DESCRIPTION } from '../register-fetch-tool'
 import { readOnlyAnnotations, type EventsToolDefinition } from './definition'

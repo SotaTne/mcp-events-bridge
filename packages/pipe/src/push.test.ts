@@ -9,7 +9,7 @@ import { subscribePush } from './push'
 // Opening, cancelling and breaking out of a stream on a live server are covered in
 // tests/pipe/local. These cases need control over when the SDK resolves and fails.
 
-function setup(stream: Partial<EventSubscription> = {}) {
+function createFakeSubscription(stream: Partial<EventSubscription> = {}) {
   const events = new EventsClientExtension()
   let markClosed!: () => void
   const closed = new Promise<void>((resolve) => (markClosed = resolve))
@@ -25,11 +25,11 @@ function setup(stream: Partial<EventSubscription> = {}) {
   } as unknown as EventSubscription
   const subscribe = vi.spyOn(events, 'subscribe').mockResolvedValue(subscription)
   const connection = { client: new Client({ name: 'test', version: '1' }), events, close }
-  const abort = new AbortController()
+  const abortController = new AbortController()
   const onError = vi.fn()
-  const start = () =>
-    subscribePush(connection, { name: 'event' }, { signal: abort.signal, onError })
-  return { abort, close, onError, subscribe, start }
+  const openStream = () =>
+    subscribePush(connection, { name: 'event' }, { signal: abortController.signal, onError })
+  return { abortController, close, onError, subscribe, openStream }
 }
 
 it.each([
@@ -37,33 +37,35 @@ it.each([
   ['aborted while the SDK subscribes', 'during', 'failure'],
   ['aborted just as the SDK resolves', 'after', 'reason'],
 ] as const)('setup closes the connection when %s', async (_, when, rejectsWith) => {
-  const { abort, close, subscribe, start } = setup()
+  const { abortController, close, subscribe, openStream } = createFakeSubscription()
   const failure = new Error('subscribe failed')
   subscribe.mockImplementationOnce(async () => {
-    if (when !== 'none') abort.abort()
+    if (when !== 'none') abortController.abort()
     if (when === 'after') return {} as EventSubscription
     throw failure
   })
-  await expect(start()).rejects.toBe(rejectsWith === 'failure' ? failure : abort.signal.reason)
+  await expect(openStream()).rejects.toBe(
+    rejectsWith === 'failure' ? failure : abortController.signal.reason,
+  )
   expect(close).toHaveBeenCalled()
 })
 
 it('aborting after setup closes the connection and ends the loop', async () => {
-  const { abort, close, start } = setup()
-  const subscription = await start()
+  const { abortController, close, openStream } = createFakeSubscription()
+  const subscription = await openStream()
   expect(close).not.toHaveBeenCalled()
-  const loop = (async () => {
+  const reading = (async () => {
     for await (const _ of subscription);
   })()
-  abort.abort()
-  await loop
+  abortController.abort()
+  await reading
   expect(close).toHaveBeenCalled()
 })
 
 it('aborting once closed does nothing', async () => {
-  const { abort, close, onError, start } = setup()
-  await (await start()).cancel()
-  abort.abort()
+  const { abortController, close, onError, openStream } = createFakeSubscription()
+  await (await openStream()).cancel()
+  abortController.abort()
   expect(close).toHaveBeenCalledOnce()
   expect(onError).not.toHaveBeenCalled()
 })
@@ -73,12 +75,12 @@ it.each([
   ['the SDK fails to cancel', 'cancel'],
 ] as const)('closes the connection and passes the error on when %s', async (_, stage) => {
   const failure = new Error(stage)
-  const { close, start } = setup(
+  const { close, openStream } = createFakeSubscription(
     stage === 'iterate'
       ? { [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(failure) }) }
       : { cancel: async () => Promise.reject(failure) },
   )
-  const subscription = await start()
+  const subscription = await openStream()
   const ended =
     stage === 'iterate'
       ? (async () => {
@@ -94,28 +96,28 @@ it.each(['setup fails', 'setup is aborted', 'the loop fails'] as const)(
   async (stage) => {
     const failure = new Error(stage)
     const closeFailure = new Error('close failed')
-    const { abort, close, onError, subscribe, start } = setup({
+    const { abortController, close, onError, subscribe, openStream } = createFakeSubscription({
       [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(failure) }),
     })
     close.mockRejectedValue(closeFailure)
     if (stage !== 'the loop fails') {
       subscribe.mockImplementationOnce(async () => {
-        if (stage === 'setup is aborted') abort.abort()
+        if (stage === 'setup is aborted') abortController.abort()
         throw failure
       })
     }
-    const run = async () => {
-      for await (const _ of await start());
+    const readAll = async () => {
+      for await (const _ of await openStream());
     }
-    await expect(run()).rejects.toBe(failure)
+    await expect(readAll()).rejects.toBe(failure)
     expect(onError.mock.calls).toEqual([[closeFailure]])
   },
 )
 
 it('cancelling succeeds and reports a close failure', async () => {
   const closeFailure = new Error('close failed')
-  const { close, onError, start } = setup()
+  const { close, onError, openStream } = createFakeSubscription()
   close.mockRejectedValue(closeFailure)
-  await (await start()).cancel()
+  await (await openStream()).cancel()
   expect(onError.mock.calls).toEqual([[closeFailure]])
 })

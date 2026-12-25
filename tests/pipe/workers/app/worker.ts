@@ -44,7 +44,7 @@ export class Consumer extends DurableObject {
     await this.itemServer.emit(seq, user)
   }
 
-  async state(user = 'test') {
+  async subscriptionState(user = 'test') {
     return { active: this.stops.has(user), last: await this.ctx.storage.get<number>(user) }
   }
 }
