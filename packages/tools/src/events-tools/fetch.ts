@@ -1,13 +1,13 @@
 import { FETCH_TOOL_NAME } from '../bridge/principal-event-keeper'
 import type { FetchOperations } from '../bridge/types'
-import { EVENTS_FETCH_DESCRIPTION } from '../register-fetch-tool'
-import { readOnlyAnnotations, type EventToolDefinition } from './definition'
+import { FETCH_TOOL_DESCRIPTION } from '../register-fetch-tool'
+import { readOnlyAnnotations, type EventsToolDefinition } from './definition'
 
-export function createFetchTool(bridge: FetchOperations): EventToolDefinition {
+export function createFetchTool(bridge: FetchOperations): EventsToolDefinition {
   return {
     name: FETCH_TOOL_NAME,
     title: 'Fetch Stored Event',
-    description: EVENTS_FETCH_DESCRIPTION,
+    description: FETCH_TOOL_DESCRIPTION,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'The ID from the notification.' } },

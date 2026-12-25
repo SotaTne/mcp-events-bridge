@@ -1,21 +1,24 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
-import type { Connect } from './connection'
+import type { Connector } from './connection'
 
-const info = { name: 'mcp-events-bridge', version: '0.0.1' }
+const clientInfo = { name: 'mcp-events-bridge', version: '0.0.1' }
 // Requests never leave the process by this URL: the fetch callback routes them.
 const endpoint = new URL('https://bridge.invalid/mcp')
 
-/** Creates a Connect whose SDK client sends its requests through the given fetch. */
-export function createFetchConnect(
+/** Creates a connector whose SDK client sends its requests through the given fetch. */
+export function createFetchConnector(
   fetchRequest: (request: Request) => Promise<Response>,
   onError: (error: Error) => void,
-): Connect {
+): Connector {
   return async (signal) => {
     signal?.throwIfAborted()
     const events = new EventsClientExtension()
     // Binds events to this client. The client does not expose it, so it is returned too.
-    const client = new Client(info, { versionNegotiation: { mode: 'auto' }, extensions: [events] })
+    const client = new Client(clientInfo, {
+      versionNegotiation: { mode: 'auto' },
+      extensions: [events],
+    })
     client.onerror = onError
     const transport = new StreamableHTTPClientTransport(endpoint, {
       fetch: (input, init) => fetchRequest(new Request(input, init)),

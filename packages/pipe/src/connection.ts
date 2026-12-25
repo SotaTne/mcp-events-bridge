@@ -13,14 +13,14 @@ export interface Connection extends ConnectedClient {
 }
 
 /** Resolves with a connected client, or rejects having closed it. */
-export type Connect = (signal?: AbortSignal) => Promise<Connection>
+export type Connector = (signal?: AbortSignal) => Promise<Connection>
 
 /**
  * Connects, runs the operation and closes, whether or not it succeeds.
  * The operation's outcome wins: a close failure goes to onError.
  */
 export async function withConnection<T>(
-  connect: Connect,
+  connect: Connector,
   operation: (connectedClient: ConnectedClient) => Promise<T>,
   onError: (error: Error) => void,
 ): Promise<T> {

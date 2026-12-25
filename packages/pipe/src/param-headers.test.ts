@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildMcpParamHeaders, paramHeaders, scanXMcpHeaderDeclarations } from './param-headers'
+import {
+  buildMcpParamHeaders,
+  encodeParamHeaders,
+  scanXMcpHeaderDeclarations,
+} from './param-headers'
 
 const field = { 'x-mcp-header': 'Key', type: 'string' }
 const declarations = scanXMcpHeaderDeclarations({
@@ -50,7 +54,7 @@ it('omits non-primitives and numbers that cannot round-trip', () => {
     expect(build(value)).toEqual({})
 })
 
-describe('paramHeaders', () => {
+describe('encodeParamHeaders', () => {
   const event = {
     inputSchema: {
       type: 'object',
@@ -59,12 +63,12 @@ describe('paramHeaders', () => {
   }
 
   it('対象イベントが宣言した引数だけをヘッダーに含める', () => {
-    expect(paramHeaders(event, { key: 'repo', private: 'secret' })).toEqual({
+    expect(encodeParamHeaders(event, { key: 'repo', private: 'secret' })).toEqual({
       'Mcp-Param-Repository': 'repo',
     })
   })
 
   it('イベントが見つからなければヘッダーを付けない', () => {
-    expect(paramHeaders(undefined, { key: 'repo' })).toEqual({})
+    expect(encodeParamHeaders(undefined, { key: 'repo' })).toEqual({})
   })
 })

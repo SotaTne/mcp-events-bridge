@@ -3,7 +3,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 
-export function createFixture(onUnsubscribe?: () => void) {
+export function createItemServer(onUnsubscribe?: () => void) {
   const events = new EventsExtension({
     getPrincipal(ctx) {
       const user = ctx.http?.authInfo?.extra?.user

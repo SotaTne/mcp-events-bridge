@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/server/ext/events'
 import {
   createWebhookRouter,
-  createWebhookSecrets,
+  deriveWebhookSecrets,
   createWebhookSender,
   withVerifiedWebhook,
 } from '@mcp-events-bridge/tools'
@@ -17,7 +17,7 @@ export const urlOf = (owner: string) => `https://${owner}.pipe.invalid/hooks`
 
 /** One server where every user has a callback URL of their own, all received in process. */
 export function createOwnersApp() {
-  const secrets = createWebhookSecrets('a-master-secret-of-32-characters')
+  const secrets = deriveWebhookSecrets('a-master-secret-of-32-characters')
   /** Which user's URL took which user's event, as "url owner < event owner". */
   const received: string[] = []
   const sent: WebhookSendRequest[] = []

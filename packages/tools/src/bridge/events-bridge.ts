@@ -43,17 +43,17 @@ export function createEventsBridge({
   modes,
   fetch,
   onError = console.error,
-  ...subscription
+  ...subscriptionOptions
 }: AnyEventsBridgeOptions): AnyEventsBridge {
   const pipeOptions = { fetch, onError }
   return {
     ...createListOperations(pipeOptions, modes),
     ...(modes.includes('poll') && createPollOperations(pipeOptions)),
-    ...(modes.includes('push') && createPushOperations(pipeOptions, subscription)),
+    ...(modes.includes('push') && createPushOperations(pipeOptions, subscriptionOptions)),
   }
 }
 
-function pipeFor({ fetch, onError }: BridgePipeOptions, authInfo: AuthInfo | undefined) {
+function createCallerPipe({ fetch, onError }: BridgePipeOptions, authInfo: AuthInfo | undefined) {
   return createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
 }
 
@@ -63,7 +63,7 @@ function createListOperations(
 ): ListOperations {
   return {
     async list(authInfo) {
-      const { events } = await pipeFor(pipeOptions, authInfo).list({})
+      const { events } = await createCallerPipe(pipeOptions, authInfo).list({})
       return {
         events: events
           .map((event) => ({
@@ -82,7 +82,7 @@ function createPollOperations(pipeOptions: BridgePipeOptions): PollOperations {
   return {
     async poll({ name, arguments: args, cursor, maxAgeMs, maxEvents }, authInfo) {
       const params = { name, arguments: args, cursor, maxAgeMs, maxEvents }
-      return pipeFor(pipeOptions, authInfo).poll(params)
+      return createCallerPipe(pipeOptions, authInfo).poll(params)
     },
   }
 }

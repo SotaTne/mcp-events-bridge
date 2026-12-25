@@ -19,7 +19,7 @@ flowchart TB
   Caller -->|emit RPC via fixture| MCP
 ```
 
-[The test server](app/mcp.ts) runs locally to make event injection deterministic. Replace the fetch callback to route requests to the deployment's MCP endpoint. [Stream](app/stream.ts) separately tests optional HTTP forwarding and cancellation. It is not part of the Consumer path.
+[The test server](app/mcp.ts) runs locally to make event injection deterministic. Replace the fetch callback to route requests to the deployment's MCP endpoint. [StreamForwarder](app/stream-forwarder.ts) separately tests optional HTTP forwarding and cancellation. It is not part of the Consumer path.
 
 `waitUntil` does not guarantee an always-on consumer. See [DO lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/). Plan for reauthorization and resubscription or use webhook delivery for offline consumers.
 

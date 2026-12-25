@@ -1,7 +1,7 @@
 import type { PollOperations, PollParams } from '../bridge/types'
-import { readOnlyAnnotations, type EventToolDefinition } from './definition'
+import { readOnlyAnnotations, type EventsToolDefinition } from './definition'
 
-export function createPollTool(bridge: PollOperations): EventToolDefinition {
+export function createPollTool(bridge: PollOperations): EventsToolDefinition {
   return {
     name: 'events_poll',
     title: 'Poll Events',

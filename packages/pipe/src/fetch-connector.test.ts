@@ -2,12 +2,12 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createFetchConnect } from './fetch-connect'
+import { createFetchConnector } from './fetch-connector'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnect(onError = vi.fn()) {
   const handler = createMcpHandler(() => new McpServer({ name: 'test', version: '1' }))
-  return createFetchConnect((request) => handler.fetch(request), onError)
+  return createFetchConnector((request) => handler.fetch(request), onError)
 }
 afterEach(() => {
   vi.restoreAllMocks()
@@ -29,7 +29,7 @@ it('keeps concurrent connections and their authenticated callers independent', a
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const connect = (authInfo: typeof auth) =>
-    createFetchConnect((request) => handler.fetch(request, { authInfo }), vi.fn())()
+    createFetchConnector((request) => handler.fetch(request, { authInfo }), vi.fn())()
   const [a, b] = await Promise.all([connect(auth), connect({ ...auth, clientId: 'b' })])
   try {
     await b.events.list()
@@ -51,7 +51,7 @@ it('ends a dropped push stream instead of retrying when reopening it gets a 401'
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const drop = new AbortController()
-  const connection = await createFetchConnect(async (request) => {
+  const connection = await createFetchConnector(async (request) => {
     if (drop.signal.aborted) return new Response(null, { status: 401 })
     const response = await handler.fetch(request)
     const body = response.body?.pipeThrough(new TransformStream(), { signal: drop.signal })

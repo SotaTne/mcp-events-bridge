@@ -1,27 +1,27 @@
 import { DurableObject } from 'cloudflare:workers'
-import { createFixture } from './mcp'
-import { Stream } from './stream'
-export { Stream }
+import { createItemServer } from './mcp'
+import { StreamForwarder } from './stream-forwarder'
+export { StreamForwarder }
 
 declare global {
   namespace Cloudflare {
     interface Env {
       CONSUMERS: DurableObjectNamespace<Consumer>
-      STREAMS: DurableObjectNamespace<Stream>
+      STREAM_FORWARDERS: DurableObjectNamespace<StreamForwarder>
     }
   }
 }
 
 export class Consumer extends DurableObject {
   readonly instance = crypto.randomUUID()
-  private readonly fixture = createFixture()
+  private readonly itemServer = createItemServer()
   private readonly stops = new Map<string, () => Promise<void>>()
 
   async start(user = 'test') {
     await this.ctx.blockConcurrencyWhile(async () => {
       if (this.stops.has(user)) return
-      const pipe = this.fixture.createPipe(user)
-      const stream = await pipe.subscribePush(this.fixture.target)
+      const pipe = this.itemServer.createPipe(user)
+      const stream = await pipe.subscribePush(this.itemServer.target)
       const consume = async () => {
         for await (const event of stream) {
           await this.ctx.storage.put(user, event.data.seq)
@@ -41,7 +41,7 @@ export class Consumer extends DurableObject {
   }
 
   async emit(seq: number, user = 'test') {
-    await this.fixture.emit(seq, user)
+    await this.itemServer.emit(seq, user)
   }
 
   async state(user = 'test') {

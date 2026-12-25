@@ -2,7 +2,7 @@ import { createEventKeeper, type EventStore, type StoredEvent } from '@mcp-event
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
-import { EVENTS_FETCH_DESCRIPTION, registerFetchTool } from '../src/index'
+import { FETCH_TOOL_DESCRIPTION, registerFetchTool } from '../src/index'
 
 async function connectPair(server: McpServer) {
   const client = new Client({ name: 'test-client', version: '0.0.1' })
@@ -33,7 +33,7 @@ describe('@mcp-events-bridge/tools', () => {
       const listed = await conn.client.listTools()
       const tool = listed.tools.find((t) => t.name === 'github_events_fetch')
       expect(tool).toBeDefined()
-      expect(tool?.description).toBe(EVENTS_FETCH_DESCRIPTION)
+      expect(tool?.description).toBe(FETCH_TOOL_DESCRIPTION)
       expect(tool?.annotations).toEqual({
         readOnlyHint: true,
         destructiveHint: false,

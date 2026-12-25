@@ -7,7 +7,7 @@ import { z } from 'zod/v4'
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: 'test', scopes: [] })
 
 /** A server that offers events and the bridge's tools for them, side by side. */
-export function createApp() {
+export function createToolsApp() {
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
   })
@@ -34,7 +34,7 @@ export function createApp() {
   })
 
   /** An agent that knows nothing of Events. It can only list and call tools. */
-  async function agentOf(user: string) {
+  async function connectAgent(user: string) {
     const client = new Client({ name: 'agent', version: '1' })
     await client.connect(
       new StreamableHTTPClientTransport(new URL('https://todo.example/mcp'), {
@@ -44,5 +44,5 @@ export function createApp() {
     return client
   }
 
-  return { bridge, todo, agentOf }
+  return { bridge, todo, connectAgent }
 }

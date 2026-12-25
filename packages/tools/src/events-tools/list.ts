@@ -1,7 +1,7 @@
 import type { ListOperations } from '../bridge/types'
-import { readOnlyAnnotations, type EventToolDefinition } from './definition'
+import { readOnlyAnnotations, type EventsToolDefinition } from './definition'
 
-export function createListTool(bridge: ListOperations): EventToolDefinition {
+export function createListTool(bridge: ListOperations): EventsToolDefinition {
   return {
     name: 'events_list',
     title: 'List Events',

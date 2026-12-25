@@ -93,20 +93,20 @@ describe('integration: core and tools without webhook', () => {
     })
     app.all('/mcp', (c) => handler.fetch(c.req.raw))
 
-    const ghRef = await githubKeeper.keep({
+    const githubRef = await githubKeeper.keep({
       name: 'github.push',
       data: { branch: 'main' },
     })
-    const stRef = await stripeKeeper.keep({
+    const stripeRef = await stripeKeeper.keep({
       name: 'payment.failed',
       data: { amount: 2500 },
     })
 
-    expect(formatEventRef(ghRef)).toBe(
-      `[mcp-events:github_events_fetch] github.push id=${ghRef.id}`,
+    expect(formatEventRef(githubRef)).toBe(
+      `[mcp-events:github_events_fetch] github.push id=${githubRef.id}`,
     )
-    expect(formatEventRef(stRef)).toBe(
-      `[mcp-events:stripe_events_fetch] payment.failed id=${stRef.id}`,
+    expect(formatEventRef(stripeRef)).toBe(
+      `[mcp-events:stripe_events_fetch] payment.failed id=${stripeRef.id}`,
     )
 
     const { client, transport } = createHonoClient(app)
@@ -118,16 +118,16 @@ describe('integration: core and tools without webhook', () => {
         'stripe_events_fetch',
       ])
 
-      const ghRes = await client.callTool({
+      const githubResult = await client.callTool({
         name: 'github_events_fetch',
-        arguments: { id: ghRef.id },
+        arguments: { id: githubRef.id },
       })
-      const stRes = await client.callTool({
+      const stripeResult = await client.callTool({
         name: 'stripe_events_fetch',
-        arguments: { id: stRef.id },
+        arguments: { id: stripeRef.id },
       })
-      expect(ghRes.structuredContent).toMatchObject({ name: 'github.push' })
-      expect(stRes.structuredContent).toMatchObject({ name: 'payment.failed' })
+      expect(githubResult.structuredContent).toMatchObject({ name: 'github.push' })
+      expect(stripeResult.structuredContent).toMatchObject({ name: 'payment.failed' })
     } finally {
       await client.close()
     }

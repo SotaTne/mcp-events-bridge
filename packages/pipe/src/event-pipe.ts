@@ -6,8 +6,8 @@ import type {
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import { withConnection, type Connect, type ConnectedClient } from './connection'
-import { createFetchConnect } from './fetch-connect'
+import { withConnection, type Connector, type ConnectedClient } from './connection'
+import { createFetchConnector } from './fetch-connector'
 import { poll } from './poll'
 import { subscribePush } from './push'
 import { subscribeWebhook, unsubscribeWebhook } from './webhook'
@@ -17,22 +17,22 @@ import type {
   PipeOptions,
   PushParams,
   PushStream,
-  WebhookOptions,
+  WebhookDestination,
   WebhookParams,
-  WebhookTarget,
+  SubscriptionTarget,
 } from './types'
 
 export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
-  return new Pipe(createFetchConnect(fetch, onError), onError)
+  return new Pipe(createFetchConnector(fetch, onError), onError)
 }
 
 // Decides how long each call's connection lives. One-shot calls connect, run and close.
 // Push hands its connection to the stream, which closes it when the stream ends.
 class Pipe implements EventPipe {
-  readonly #connect: Connect
+  readonly #connect: Connector
   readonly #onError: PipeOptions['onError']
 
-  constructor(connect: Connect, onError: PipeOptions['onError']) {
+  constructor(connect: Connector, onError: PipeOptions['onError']) {
     this.#connect = connect
     this.#onError = onError
   }
@@ -57,11 +57,14 @@ class Pipe implements EventPipe {
     return subscribePush(connection, params, { signal, onError: this.#onError })
   }
 
-  subscribeWebhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult> {
-    return this.#run((connectedClient) => subscribeWebhook(connectedClient, params, options))
+  subscribeWebhook(
+    params: WebhookParams,
+    destination: WebhookDestination,
+  ): Promise<SubscribeEventsResult> {
+    return this.#run((connectedClient) => subscribeWebhook(connectedClient, params, destination))
   }
 
-  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult> {
+  unsubscribeWebhook(target: SubscriptionTarget, url: string): Promise<UnsubscribeEventsResult> {
     return this.#run((connectedClient) => unsubscribeWebhook(connectedClient, target, url))
   }
 

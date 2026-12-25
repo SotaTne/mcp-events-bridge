@@ -24,11 +24,11 @@ export interface ConnectionCheck {
 export type PushParams = Omit<SubscribeOptions, 'delivery'>
 export type PushStream = Pick<EventSubscription, 'cursor' | 'cancel' | typeof Symbol.asyncIterator>
 
-export type WebhookTarget = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
-export type WebhookParams = WebhookTarget &
+export type SubscriptionTarget = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
+export type WebhookParams = SubscriptionTarget &
   Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
 
-export interface WebhookOptions {
+export interface WebhookDestination {
   url: string
   /** Signs the deliveries. A Standard Webhooks secret: whsec_ and 24 to 64 bytes in base64. */
   secret: string
@@ -40,6 +40,9 @@ export interface EventPipe {
   list(params: ListEventsRequestParams): Promise<ListEventsResult>
   poll(params: PollEventsRequestParams): Promise<PollEventsResult>
   subscribePush(params: PushParams, signal?: AbortSignal): Promise<PushStream>
-  subscribeWebhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
-  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
+  subscribeWebhook(
+    params: WebhookParams,
+    destination: WebhookDestination,
+  ): Promise<SubscribeEventsResult>
+  unsubscribeWebhook(target: SubscriptionTarget, url: string): Promise<UnsubscribeEventsResult>
 }

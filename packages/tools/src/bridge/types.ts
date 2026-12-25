@@ -13,15 +13,15 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 export type BridgeMode = 'poll' | 'push'
 
 /** Every mode of `M` exactly once, in any order. So the types never promise a mode left out. */
-type EachOf<M extends BridgeMode, Next extends M = M> = [M] extends [never]
+type ExactModes<M extends BridgeMode, Next extends M = M> = [M] extends [never]
   ? readonly []
   : Next extends M
-    ? readonly [Next, ...EachOf<Exclude<M, Next>>]
+    ? readonly [Next, ...ExactModes<Exclude<M, Next>>]
     : never
 
 export interface CommonOptions<M extends BridgeMode> {
   /** What the bridge offers, at least one. It decides the other options and the operations. */
-  modes: EachOf<M>
+  modes: ExactModes<M>
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
    * In process: `(request, authInfo) => handler.fetch(request, { authInfo })`.

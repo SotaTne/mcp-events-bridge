@@ -5,7 +5,7 @@ export type {
   PipeOptions,
   PushParams,
   PushStream,
-  WebhookOptions,
+  WebhookDestination,
   WebhookParams,
-  WebhookTarget,
+  SubscriptionTarget,
 } from './types'

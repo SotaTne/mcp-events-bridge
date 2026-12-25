@@ -46,7 +46,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 ## Source map
 
-[event-pipe.ts](src/event-pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnect` in [fetch-connect.ts](src/fetch-connect.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
+[event-pipe.ts](src/event-pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnector` in [fetch-connector.ts](src/fetch-connector.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [event-pipe.ts](src/event-pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
@@ -109,11 +109,11 @@ Verification challenges and rejected requests return SDK responses without calli
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import {
-  createWebhookRouter, createWebhookSecrets, createWebhookSender, withVerifiedWebhook,
+  createWebhookRouter, deriveWebhookSecrets, createWebhookSender, withVerifiedWebhook,
 } from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
-const secrets = createWebhookSecrets(masterSecret)
+const secrets = deriveWebhookSecrets(masterSecret)
 const receive = (request: Request) =>
   withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
     // An event, gap or termination. Persist or forward it: 204 is sent once this resolves.
@@ -181,10 +181,10 @@ sequenceDiagram
   Note over R: compute it again and verify
 ```
 
-[`createWebhookSecrets`](../tools/src/webhook/secrets.ts) does this on both sides.
+[`deriveWebhookSecrets`](../tools/src/webhook/secrets.ts) does this on both sides.
 
 ```ts
-const secrets = createWebhookSecrets(masterSecret)
+const secrets = deriveWebhookSecrets(masterSecret)
 
 await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
 // Where the webhook arrives:
@@ -215,7 +215,7 @@ A store pays off when the subscriber and the receiver belong to different partie
 
 ### Rules
 
-1. Generate the master secret randomly, for example with `openssl rand -base64 32`. Keep it in a secret manager such as `wrangler secret`, never in the repository. `createWebhookSecrets` refuses fewer than 32 characters, but cannot tell whether they are random.
+1. Generate the master secret randomly, for example with `openssl rand -base64 32`. Keep it in a secret manager such as `wrangler secret`, never in the repository. `deriveWebhookSecrets` refuses fewer than 32 characters, but cannot tell whether they are random.
 2. Use one URL per subscription, for example a hash of the owner in the host and of the event name and arguments in the path. Subscriptions sharing a URL share a secret.
 3. Receive on the exact URL you subscribed with. Behind a proxy that rewrites the host or path, `request.url` differs and verification fails.
 

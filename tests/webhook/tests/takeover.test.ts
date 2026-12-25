@@ -1,5 +1,5 @@
 import { generateWebhookSecret } from '@modelcontextprotocol/client/ext/events'
-import { createWebhookSecrets, type DerivedWebhookSecrets } from '@mcp-events-bridge/tools'
+import { deriveWebhookSecrets, type DerivedWebhookSecrets } from '@mcp-events-bridge/tools'
 import { expect, it } from 'vitest'
 import { createOwnersApp, target, urlOf } from '../app/owners'
 
@@ -24,7 +24,7 @@ it.each([
   ['自分の URL の正しい鍵', async (secrets) => secrets.forUrl(urlOf('mallory'))],
   [
     '推測した秘密の値から計算した鍵',
-    async () => createWebhookSecrets('a-guessed-secret-of-32-characters').forUrl(urlOf('alice')),
+    async () => deriveWebhookSecrets('a-guessed-secret-of-32-characters').forUrl(urlOf('alice')),
   ],
 ] satisfies [string, (secrets: DerivedWebhookSecrets) => Promise<string>][])(
   '他人の URL を %s で購読しても成立せず、相手の受信も妨げない',

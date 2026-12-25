@@ -62,7 +62,7 @@ It answers 204 once the callback resolves. If the callback throws, the server re
 `secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets) for the reasons and the rules.
 
 ```ts
-const secrets = createWebhookSecrets(masterSecret)
+const secrets = deriveWebhookSecrets(masterSecret)
 const secret = await secrets.forUrl(url) // goes into events/subscribe
 ```
 
@@ -104,7 +104,7 @@ The same operations are available without an `McpServer`:
 
 ```ts
 // Plain tool definitions for another framework: name, description, JSON Schema and execute.
-for (const tool of createEventToolDefinitions(bridge)) register(tool)
+for (const tool of createEventsToolDefinitions(bridge)) register(tool)
 // Or direct calls.
 await bridge.poll({ name: 'todo.created', cursor }, authInfo)
 ```
