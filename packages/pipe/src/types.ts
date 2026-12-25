@@ -34,15 +34,12 @@ export interface WebhookOptions {
   secret: string
 }
 
-export interface WebhookOperations {
-  subscribeWebhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
-  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
-}
-
 /** Events operations for one caller. Each call opens and closes its own connection. */
-export interface EventPipe extends WebhookOperations {
+export interface EventPipe {
   checkConnection(): Promise<ConnectionCheck>
   list(params: ListEventsRequestParams): Promise<ListEventsResult>
   poll(params: PollEventsRequestParams): Promise<PollEventsResult>
   subscribePush(params: PushParams, signal?: AbortSignal): Promise<PushStream>
+  subscribeWebhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
+  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
 }
