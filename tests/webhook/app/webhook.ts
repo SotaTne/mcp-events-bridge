@@ -1,4 +1,4 @@
-import { localFactory } from './client'
+import { createPipeFactory } from './client'
 import {
   EventsExtension,
   type WebhookSendRequest,
@@ -6,7 +6,7 @@ import {
 } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 import {
-  createWebhookInbox,
+  createWebhookRouter,
   createWebhookSecrets,
   createWebhookSender,
   withVerifiedWebhook,
@@ -25,16 +25,16 @@ export function createWebhookApp() {
     withVerifiedWebhook(request, secrets.forRequest(request), (verified) => {
       accepted.push(verified)
     })
-  const inbox = createWebhookInbox()
-  inbox.attach(new URL(url).hostname, receive)
-  const send = createWebhookSender({ inbox })
+  const router = createWebhookRouter()
+  router.attach(new URL(url).hostname, receive)
+  const send = createWebhookSender({ router })
   const requests: WebhookSendRequest[] = []
   function sender(request: WebhookSendRequest) {
     requests.push(request)
     return send(request)
   }
   const store = new InMemoryWebhookSubscriptionStore()
-  function worker() {
+  function createServer() {
     const events = new EventsExtension({
       webhookSender: sender,
       webhookTtlMs: 600000,
@@ -52,7 +52,7 @@ export function createWebhookApp() {
       payloadSchema: z.object({ owner: z.string() }),
       match: (ctx, e) => ctx.principal === e.data.owner,
     })
-    return { events, todo, pipe: localFactory(events) }
+    return { events, todo, pipe: createPipeFactory(events) }
   }
-  return { worker, accepted, requests, store, receive }
+  return { createServer, accepted, requests, store, receive }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createBridge,
+  createEventKeeper,
   createMemoryStore,
   DEFAULT_MAX_ENTRIES,
   type StoredEvent,
@@ -8,16 +8,16 @@ import {
 
 describe('createMemoryStore', () => {
   it('isolates MemoryStore entries from caller mutation', async () => {
-    const bridge = createBridge({ toolName: 'events_fetch', store: createMemoryStore() })
+    const keeper = createEventKeeper({ toolName: 'events_fetch', store: createMemoryStore() })
     const data = { repo: 'owner/repo', tags: ['a'] }
-    const ref = await bridge.publish({ name: 'github.push', data })
+    const ref = await keeper.keep({ name: 'github.push', data })
     data.tags.push('mutated')
 
-    const first = await bridge.fetch(ref.id)
+    const first = await keeper.fetch(ref.id)
     expect(first?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
     ;(first!.data as { tags: string[] }).tags.push('mutated')
 
-    const second = await bridge.fetch(ref.id)
+    const second = await keeper.fetch(ref.id)
     expect(second?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
   })
 

@@ -1,5 +1,5 @@
 import {
-  createBridge,
+  createEventKeeper,
   type Event,
   type EventRef,
   type EventStore,
@@ -10,18 +10,18 @@ import {
 export const FETCH_TOOL_NAME = 'events_fetch'
 
 /** Keeps stored events apart by principal, so an ID alone never reads another user's event. */
-export interface EventBox {
+export interface PrincipalEventKeeper {
   /** Stores the event for the principal. The reference carries its ID, never its data. */
-  put(principal: string, event: Event): Promise<EventRef>
+  keep(principal: string, event: Event): Promise<EventRef>
   /** `null` when there is no such event, or it is another principal's. */
   fetch(principal: string, id: string): Promise<StoredEvent | null>
 }
 
-export function createEventBox(store: EventStore): EventBox {
-  function boxOf(principal: string) {
+export function createPrincipalEventKeeper(store: EventStore): PrincipalEventKeeper {
+  function keeperOf(principal: string) {
     // Encoded, so that neither part can reach outside the principal's keys.
     const key = (id: string) => `${encodeURIComponent(principal)}/${encodeURIComponent(id)}`
-    return createBridge({
+    return createEventKeeper({
       toolName: FETCH_TOOL_NAME,
       store: {
         put: (id, event) => store.put(key(id), event),
@@ -31,7 +31,7 @@ export function createEventBox(store: EventStore): EventBox {
   }
 
   return {
-    put: (principal, event) => boxOf(principal).publish(event),
-    fetch: (principal, id) => boxOf(principal).fetch(id),
+    keep: (principal, event) => keeperOf(principal).keep(event),
+    fetch: (principal, id) => keeperOf(principal).fetch(id),
   }
 }

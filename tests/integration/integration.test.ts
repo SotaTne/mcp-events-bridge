@@ -2,13 +2,13 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { createMcpHonoApp } from '@modelcontextprotocol/hono'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import {
-  createBridge,
+  createEventKeeper,
   createMemoryStore,
   formatEventRef,
   type EventStore,
   type StoredEvent,
 } from '@mcp-events-bridge/core'
-import { registerTools } from '@mcp-events-bridge/tools'
+import { registerFetchTool } from '@mcp-events-bridge/tools'
 import { describe, expect, it } from 'vitest'
 
 function createHonoClient(
@@ -31,23 +31,23 @@ function createHonoClient(
 }
 
 describe('integration: core and tools without webhook', () => {
-  it('fetches published events over Streamable HTTP across distinct Hono requests', async () => {
+  it('fetches kept events over Streamable HTTP across distinct Hono requests', async () => {
     const store = createMemoryStore()
-    const bridge = createBridge({ toolName: 'github_events_fetch', store })
+    const keeper = createEventKeeper({ toolName: 'github_events_fetch', store })
     const app = createMcpHonoApp()
 
     const handler = createMcpHandler(() => {
       const server = new McpServer({
-        name: 'http-bridge-server',
+        name: 'http-keeper-server',
         version: '0.0.1',
       })
-      registerTools(server, bridge)
+      registerFetchTool(server, keeper)
       return server
     })
 
     app.all('/mcp', (c) => handler.fetch(c.req.raw))
 
-    const ref = await bridge.publish({
+    const ref = await keeper.keep({
       name: 'github.push',
       data: { repo: 'example/repo', ref: 'refs/heads/main' },
     })
@@ -80,24 +80,24 @@ describe('integration: core and tools without webhook', () => {
     }
   })
 
-  it('supports multiple bridges with distinct toolNames on one server without webhook', async () => {
-    const githubBridge = createBridge({ toolName: 'github_events_fetch' })
-    const stripeBridge = createBridge({ toolName: 'stripe_events_fetch' })
+  it('supports multiple keepers with distinct toolNames on one server without webhook', async () => {
+    const githubKeeper = createEventKeeper({ toolName: 'github_events_fetch' })
+    const stripeKeeper = createEventKeeper({ toolName: 'stripe_events_fetch' })
     const app = createMcpHonoApp()
 
     const handler = createMcpHandler(() => {
-      const server = new McpServer({ name: 'multi-bridge', version: '0.0.1' })
-      registerTools(server, githubBridge)
-      registerTools(server, stripeBridge)
+      const server = new McpServer({ name: 'multi-keeper', version: '0.0.1' })
+      registerFetchTool(server, githubKeeper)
+      registerFetchTool(server, stripeKeeper)
       return server
     })
     app.all('/mcp', (c) => handler.fetch(c.req.raw))
 
-    const ghRef = await githubBridge.publish({
+    const ghRef = await githubKeeper.keep({
       name: 'github.push',
       data: { branch: 'main' },
     })
-    const stRef = await stripeBridge.publish({
+    const stRef = await stripeKeeper.keep({
       name: 'payment.failed',
       data: { amount: 2500 },
     })
@@ -150,19 +150,19 @@ describe('integration: core and tools without webhook', () => {
       },
     }
 
-    const bridge = createBridge({
+    const keeper = createEventKeeper({
       toolName: 'order_events_fetch',
       store: ttlStore,
     })
     const app = createMcpHonoApp()
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: 'ttl-server', version: '0.0.1' })
-      registerTools(server, bridge)
+      registerFetchTool(server, keeper)
       return server
     })
     app.all('/mcp', (c) => handler.fetch(c.req.raw))
 
-    const ref = await bridge.publish({
+    const ref = await keeper.keep({
       name: 'order.created',
       data: { orderId: 'ord_1' },
     })
@@ -201,12 +201,12 @@ describe('integration: core and tools without webhook', () => {
     const app = createMcpHonoApp()
     const handler = createMcpHandler(({ authInfo }) => {
       const tenantId = authInfo?.clientId ?? 'anonymous'
-      const bridge = createBridge({
+      const keeper = createEventKeeper({
         toolName: 'tenant_events_fetch',
         store: scopeStore(tenantId),
       })
       const server = new McpServer({ name: 'tenant-server', version: '0.0.1' })
-      registerTools(server, bridge)
+      registerFetchTool(server, keeper)
       return server
     })
 
@@ -217,11 +217,11 @@ describe('integration: core and tools without webhook', () => {
       })
     })
 
-    const bridgeA = createBridge({
+    const keeperA = createEventKeeper({
       toolName: 'tenant_events_fetch',
       store: scopeStore('tenant-a'),
     })
-    const refA = await bridgeA.publish({
+    const refA = await keeperA.keep({
       name: 'tenant.secret',
       data: { note: 'confidential' },
     })

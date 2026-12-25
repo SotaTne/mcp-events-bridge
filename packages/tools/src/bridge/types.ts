@@ -19,7 +19,7 @@ type EachOf<M extends BridgeMode, Next extends M = M> = [M] extends [never]
     ? readonly [Next, ...EachOf<Exclude<M, Next>>]
     : never
 
-export interface BaseOptions<M extends BridgeMode> {
+export interface CommonOptions<M extends BridgeMode> {
   /** What the bridge offers, at least one. It decides the other options and the operations. */
   modes: EachOf<M>
   /**
@@ -29,7 +29,7 @@ export interface BaseOptions<M extends BridgeMode> {
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
   /**
    * Told of failures that nobody waits for: a connection that is retried or fails to close,
-   * an event that could not be stored or published. A call that fails rejects instead.
+   * an event that could not be stored or passed to `notify`. A call that fails rejects instead.
    * Default: `console.error`.
    */
   onError?: (error: Error) => void
@@ -44,7 +44,7 @@ export interface SubscriptionOptions {
    */
   store?: EventStore
   /** Tells the principal about a stored event. The reference carries an ID, never the data. */
-  onPublish: (ref: EventRef, to: { principal: string }) => void | Promise<void>
+  notify: (ref: EventRef, to: { principal: string }) => void | Promise<void>
   /**
    * A subscription made through this bridge ended, so no more events come. Tell the
    * principal from here if `reason` calls for it. Reconnecting and renewing do not count as
@@ -67,7 +67,7 @@ export interface SubscriptionEnd extends SubscriptionTarget {
   error?: Error
 }
 
-export type EventsBridgeOptions<M extends BridgeMode> = BaseOptions<M> &
+export type EventsBridgeOptions<M extends BridgeMode> = CommonOptions<M> &
   ('push' extends M ? SubscriptionOptions : unknown)
 
 export type PollParams = Pick<

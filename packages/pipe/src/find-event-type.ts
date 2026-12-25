@@ -7,7 +7,7 @@ export type EventDescriptor = Awaited<ReturnType<EventsClientExtension['list']>>
  * Returns undefined when the caller cannot see it. Callers then send the request without
  * parameter headers and leave the error to the server, which owns visibility.
  */
-export async function findEvent(
+export async function findEventType(
   events: Pick<EventsClientExtension, 'list'>,
   name: string,
 ): Promise<EventDescriptor | undefined> {

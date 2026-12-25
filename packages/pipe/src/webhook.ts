@@ -6,17 +6,17 @@ import {
   type SubscribeEventsResult,
   type UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import type { Session } from './connection'
-import { findEvent } from './find-event'
+import type { ConnectedClient } from './connection'
+import { findEventType } from './find-event-type'
 import { paramHeaders } from './param-headers'
-import type { WebhookOptions, WebhookParams, WebhookTarget } from './event-pipe'
+import type { WebhookOptions, WebhookParams, WebhookTarget } from './types'
 
-export async function webhook(
-  { client, events }: Session,
+export async function subscribeWebhook(
+  { client, events }: ConnectedClient,
   params: WebhookParams,
   { url, secret }: WebhookOptions,
 ): Promise<SubscribeEventsResult> {
-  const event = await findEvent(events, params.name)
+  const event = await findEventType(events, params.name)
   const headers = paramHeaders(event, params.arguments)
   return client.request(
     {
@@ -33,11 +33,11 @@ export async function webhook(
 }
 
 export async function unsubscribeWebhook(
-  { client, events }: Session,
+  { client, events }: ConnectedClient,
   target: WebhookTarget,
   url: string,
 ): Promise<UnsubscribeEventsResult> {
-  const event = await findEvent(events, target.name)
+  const event = await findEventType(events, target.name)
   const headers = paramHeaders(event, target.arguments)
   return client.request(
     {

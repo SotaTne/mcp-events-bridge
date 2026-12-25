@@ -29,7 +29,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
 
   let connection = new AbortController()
   const requests: Request[] = []
-  const published: { id: string; principal: string }[] = []
+  const notified: { id: string; principal: string }[] = []
   const ends: SubscriptionEnd[] = []
   const errors: Error[] = []
   const bridge = createEventsBridge({
@@ -41,8 +41,8 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
       return new Response(body, response)
     },
     principalOf,
-    onPublish(ref, { principal }) {
-      published.push({ id: ref.id, principal })
+    notify(ref, { principal }) {
+      notified.push({ id: ref.id, principal })
     },
     onSubscriptionEnd: (end) => void ends.push(end),
     onError: (error) => errors.push(error),
@@ -51,7 +51,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
 
   return {
     bridge,
-    published,
+    notified,
     ends,
     errors,
     /** The subscriptions open on the server. */
@@ -67,7 +67,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     },
     /** What the user was told about, read the way an agent reads it. */
     async titlesOf(authInfo: AuthInfo) {
-      const mine = published.filter(({ principal }) => principal === authInfo.clientId)
+      const mine = notified.filter(({ principal }) => principal === authInfo.clientId)
       const stored = await Promise.all(mine.map(({ id }) => bridge.fetch(id, authInfo)))
       return stored.map((event) => (event?.data as { title: string }).title)
     },

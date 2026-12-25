@@ -28,7 +28,7 @@ it('poll: カーソル取得後のイベントを返す', async () => {
 
 it('push: HTTP ストリームで本人宛のイベントを受け取れる', async () => {
   const { pipe, emit } = await connect()
-  const stream = await pipe.push(target)
+  const stream = await pipe.subscribePush(target)
   onTestFinished(() => stream.cancel())
   await emit(1)
   const next = await stream[Symbol.asyncIterator]().next()
@@ -38,7 +38,7 @@ it('push: HTTP ストリームで本人宛のイベントを受け取れる', as
 it('cancel: サーバー側の購読を一度だけ解除する', async () => {
   const closed = vi.fn()
   const { pipe } = await connect('test', closed)
-  const stream = await pipe.push(target)
+  const stream = await pipe.subscribePush(target)
   await stream.cancel()
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce())
 })

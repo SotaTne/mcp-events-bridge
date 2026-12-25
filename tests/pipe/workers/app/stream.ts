@@ -11,7 +11,7 @@ export class Stream extends DurableObject {
   }
   async fetch() {
     const pipe = this.fixture.createPipe('test')
-    const stream = await pipe.push(this.fixture.target)
+    const stream = await pipe.subscribePush(this.fixture.target)
     const iterator = stream[Symbol.asyncIterator]()
     // One byte per sequence number keeps the fixture independent of HTTP chunk boundaries.
     return new Response(

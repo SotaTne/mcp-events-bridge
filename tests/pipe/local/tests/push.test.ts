@@ -1,9 +1,14 @@
 import { expect, it, vi, onTestFinished } from 'vitest'
-import { todos, params, ownedTodos, pollOnly } from '../app/events'
+import {
+  createTodoServer,
+  params,
+  createOwnedTodoServer,
+  createPollOnlyServer,
+} from '../app/events'
 
 it('push: poll 専用イベントの購読を拒否する', async () => {
-  const { pipe, input } = pollOnly()
-  await expect(pipe.push(input)).rejects.toMatchObject({
+  const { pipe, input } = createPollOnlyServer()
+  await expect(pipe.subscribePush(input)).rejects.toMatchObject({
     name: 'NoCompatibleDeliveryModeError',
     offered: ['poll'],
   })
@@ -11,8 +16,8 @@ it('push: poll 専用イベントの購読を拒否する', async () => {
 
 it('push: ループを抜けると購読が終了する', async () => {
   const ended = vi.fn()
-  const { pipe, todo } = todos(ended)
-  const sub = await pipe.push(params)
+  const { pipe, todo } = createTodoServer(ended)
+  const sub = await pipe.subscribePush(params)
   await todo.emit({ data: { seq: 3 } })
   for await (const event of sub) {
     expect(event.data).toEqual({ seq: 3 })
@@ -23,17 +28,17 @@ it('push: ループを抜けると購読が終了する', async () => {
 
 it('cancel: 読み取り開始前でも購読を解除できる', async () => {
   const ended = vi.fn()
-  const { pipe } = todos(ended)
-  const sub = await pipe.push(params)
+  const { pipe } = createTodoServer(ended)
+  const sub = await pipe.subscribePush(params)
   await sub.cancel()
   await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
 })
 
 async function parallel() {
-  const { createPipe, todo } = ownedTodos()
+  const { createPipe, todo } = createOwnedTodoServer()
   const streams = await Promise.all(
     ['a', 'b', 'a'].map((clientId) =>
-      createPipe({ clientId, token: 'test', scopes: [] }).push({ name: 'todo.created' }),
+      createPipe({ clientId, token: 'test', scopes: [] }).subscribePush({ name: 'todo.created' }),
     ),
   )
   const seen = streams.map(() => [] as unknown[])

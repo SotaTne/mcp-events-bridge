@@ -15,7 +15,7 @@ export interface EventToolDefinition {
   ): Promise<Record<string, unknown>>
 }
 
-export const readOnly: ToolAnnotations = {
+export const readOnlyAnnotations: ToolAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,

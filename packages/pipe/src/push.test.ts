@@ -4,7 +4,7 @@ import {
   type EventSubscription,
 } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
-import { push } from './push'
+import { subscribePush } from './push'
 
 // Opening, cancelling and breaking out of a stream on a live server are covered in
 // tests/pipe/local. These cases need control over when the SDK resolves and fails.
@@ -27,7 +27,8 @@ function setup(stream: Partial<EventSubscription> = {}) {
   const connection = { client: new Client({ name: 'test', version: '1' }), events, close }
   const abort = new AbortController()
   const onError = vi.fn()
-  const start = () => push(connection, { name: 'event' }, { signal: abort.signal, onError })
+  const start = () =>
+    subscribePush(connection, { name: 'event' }, { signal: abort.signal, onError })
   return { abort, close, onError, subscribe, start }
 }
 

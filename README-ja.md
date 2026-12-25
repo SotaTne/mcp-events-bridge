@@ -24,14 +24,14 @@ pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createBridge, formatEventRef } from '@mcp-events-bridge/core'
-import { registerTools } from '@mcp-events-bridge/tools'
+import { createEventKeeper, formatEventRef } from '@mcp-events-bridge/core'
+import { registerFetchTool } from '@mcp-events-bridge/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
-const bridge = createBridge({ toolName: 'github_events_fetch' })
-registerTools(server, bridge)
+const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
+registerFetchTool(server, keeper)
 
-const ref = await bridge.publish({
+const ref = await keeper.keep({
   name: 'github.push',
   data: { ref: 'refs/heads/main' },
 })
@@ -47,11 +47,11 @@ IDを短縮した通知例です。
 
 ## 仕組み
 
-1. `publish` が本文を保存し、`{ id, name, tool }` を返します。この時点では通知しません。
+1. `keep` が本文を保存し、`{ id, name, tool }` を返します。この時点では通知しません。
 2. アプリが参照情報をそのまま送るか、`formatEventRef` でテキストに変換して送ります。イベント名には信頼できる表示名を使います。
 3. エージェントが `github_events_fetch` を `{ "id": "evt_123" }` で呼び出します。MCPの外で通知を受け取っても、ツール名から取得先が分かります。
 
-Bridgeごとに一意な `toolName` を指定してください。取得用ツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、取得のたびに権限を確認してください。取得した本文は外部データとして扱います。
+keeperごとに一意な `toolName` を指定してください。取得用ツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、取得のたびに権限を確認してください。取得した本文は外部データとして扱います。
 
 ## パッケージ
 

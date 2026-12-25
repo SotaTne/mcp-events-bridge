@@ -17,12 +17,12 @@ afterEach(() => {
 })
 
 it('本人のイベントだけを保存して id を知らせ、解除すると止まる', async () => {
-  const { bridge, emit, published, open } = createPushApp()
+  const { bridge, emit, notified, open } = createPushApp()
   await bridge.subscribe(target, alice)
   await emit('mallory', '他人のタスク')
   await emit('alice', '自分のタスク')
-  await vi.waitFor(() => expect(published).toHaveLength(1))
-  expect(await bridge.fetch(published[0]!.id, alice)).toMatchObject({
+  await vi.waitFor(() => expect(notified).toHaveLength(1))
+  expect(await bridge.fetch(notified[0]!.id, alice)).toMatchObject({
     name: 'todo.created',
     data: { owner: 'alice', title: '自分のタスク' },
   })
@@ -31,17 +31,17 @@ it('本人のイベントだけを保存して id を知らせ、解除すると
   await vi.waitFor(() => expect(open.size).toBe(0))
   await emit('alice', '解除後')
   await settle()
-  expect(published).toHaveLength(1)
+  expect(notified).toHaveLength(1)
   await expect(bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
 })
 
 it('他人の購読は解除できず、他人のイベントは取り出せない', async () => {
-  const { bridge, emit, published } = createPushApp()
+  const { bridge, emit, notified } = createPushApp()
   await bridge.subscribe(target, alice)
   await expect(bridge.unsubscribe(target, mallory)).rejects.toThrow('Not subscribed')
   await emit('alice', '届く')
-  await vi.waitFor(() => expect(published).toHaveLength(1))
-  expect(await bridge.fetch(published[0]!.id, mallory)).toBeNull()
+  await vi.waitFor(() => expect(notified).toHaveLength(1))
+  expect(await bridge.fetch(notified[0]!.id, mallory)).toBeNull()
 })
 
 it('誰かわからない呼び出しと、参照に書けないイベント名は断る', async () => {
@@ -72,7 +72,7 @@ describe('同じ内容で購読し直す', () => {
     const blocked = new Promise<void>((resolve) => (release = resolve))
     const titles: unknown[] = []
     const { bridge, emit } = createPushApp({
-      async onPublish({ id }) {
+      async notify({ id }) {
         titles.push((await bridge.fetch(id, alice))?.data)
         await blocked
       },
@@ -92,13 +92,13 @@ describe('同じ内容で購読し直す', () => {
 const failure = new Error('down')
 it.each([
   ['保存', { store: { put: vi.fn().mockRejectedValueOnce(failure), get: async () => null } }],
-  ['通知', { onPublish: vi.fn().mockRejectedValueOnce(failure) }],
+  ['通知', { notify: vi.fn().mockRejectedValueOnce(failure) }],
 ])('%sに失敗したら onError に知らせ、次のイベントへ進む。購読は終わらない', async (_, options) => {
   const { bridge, emit, errors, ends } = createPushApp(options)
   await bridge.subscribe(target, alice)
   await emit('alice', '失敗')
   await emit('alice', '次')
-  const tried = 'store' in options ? options.store!.put : options.onPublish
+  const tried = 'store' in options ? options.store!.put : options.notify
   await vi.waitFor(() => expect(tried).toHaveBeenCalledTimes(2))
   expect(errors).toEqual([failure])
   expect(ends).toEqual([])
@@ -143,7 +143,7 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
     await act(app)
     await vi.waitFor(() => expect(app.ends).toEqual([{ ...ended, reason: 'expired' }]), 3000)
     await settle()
-    expect(app.published).toEqual([])
+    expect(app.notified).toEqual([])
     expect(app.requests).toHaveLength(sent)
   })
 
@@ -169,11 +169,11 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
   })
 
   it('接続が切れてつなぎ直しただけでは呼ばず、続けて届く', async () => {
-    const { bridge, emit, disconnect, titlesOf, published, ends } = createPushApp()
+    const { bridge, emit, disconnect, titlesOf, notified, ends } = createPushApp()
     await bridge.subscribe(target, alice)
     disconnect()
     await emit('alice', '切れている間')
-    await vi.waitFor(() => expect(published).toHaveLength(1), 3000)
+    await vi.waitFor(() => expect(notified).toHaveLength(1), 3000)
     expect(await titlesOf(alice)).toEqual(['切れている間'])
     expect(ends).toEqual([])
   })

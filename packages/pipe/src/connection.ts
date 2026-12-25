@@ -2,13 +2,13 @@ import type { Client } from '@modelcontextprotocol/client'
 import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 
 /** What an operation needs from a connected client. */
-export interface Session {
+export interface ConnectedClient {
   readonly client: Client
   readonly events: EventsClientExtension
 }
 
 /** A connected client. Closing it more than once closes it once. */
-export interface Connection extends Session {
+export interface Connection extends ConnectedClient {
   close(): Promise<void>
 }
 
@@ -21,7 +21,7 @@ export type Connect = (signal?: AbortSignal) => Promise<Connection>
  */
 export async function withConnection<T>(
   connect: Connect,
-  operation: (session: Session) => Promise<T>,
+  operation: (connectedClient: ConnectedClient) => Promise<T>,
   onError: (error: Error) => void,
 ): Promise<T> {
   const connection = await connect()

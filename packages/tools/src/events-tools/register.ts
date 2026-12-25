@@ -1,12 +1,12 @@
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server'
 import type { EventsBridge } from '../bridge/types'
 import type { EventToolDefinition } from './definition'
-import { listTool } from './list'
-import { pollTool } from './poll'
+import { createListTool } from './list'
+import { createPollTool } from './poll'
 
 /** The tools that let an agent use the bridge, as plain data. */
 export function createEventToolDefinitions(bridge: EventsBridge<'poll'>): EventToolDefinition[] {
-  return [listTool(bridge), pollTool(bridge)]
+  return [createListTool(bridge), createPollTool(bridge)]
 }
 
 /** Registers those tools. Call it once per server instance. */

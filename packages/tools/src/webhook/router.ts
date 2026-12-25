@@ -1,4 +1,4 @@
-/** What the inbox matched in the host: named `:labels`, and `*` as "0", lowercased. */
+/** What the router matched in the host: named `:labels`, and `*` as "0", lowercased. */
 export interface WebhookRoute {
   readonly params: Readonly<Record<string, string>>
 }
@@ -15,7 +15,7 @@ export interface WebhookMatch extends WebhookRoute {
  * Stands in for the network between the server's webhook sender and in-process handlers.
  * It routes by host only. Verifying signatures and answering challenges stays with the handler.
  */
-export interface WebhookInbox {
+export interface WebhookRouter {
   /**
    * Routes POSTs whose host matches the URLPattern hostname to the handler, and returns a
    * function that detaches it. `*.pipe.invalid` matches every subdomain, `:id.pipe.invalid`
@@ -28,13 +28,13 @@ export interface WebhookInbox {
   route(url: string): WebhookMatch | undefined
 }
 
-interface Route {
+interface AttachedHandler {
   readonly pattern: URLPattern
   readonly handler: WebhookHandler
 }
 
-export function createWebhookInbox(): WebhookInbox {
-  const routes: Route[] = []
+export function createWebhookRouter(): WebhookRouter {
+  const routes: AttachedHandler[] = []
 
   return {
     attach(hostname, handler) {
@@ -52,14 +52,14 @@ export function createWebhookInbox(): WebhookInbox {
     route(url) {
       for (const { pattern, handler } of routes) {
         const match = pattern.exec(url)
-        if (match) return { handler, params: captured(match.hostname.groups) }
+        if (match) return { handler, params: capturedParams(match.hostname.groups) }
       }
       return undefined
     },
   }
 }
 
-function captured(groups: Record<string, string | undefined>): Record<string, string> {
+function capturedParams(groups: Record<string, string | undefined>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(groups).filter((entry): entry is [string, string] => entry[1] !== undefined),
   )

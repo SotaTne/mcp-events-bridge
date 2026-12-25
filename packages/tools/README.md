@@ -5,42 +5,42 @@
 Add an ordinary MCP tool to an existing server.
 
 ```ts
-import { createBridge } from '@mcp-events-bridge/core'
-import { registerTools } from '@mcp-events-bridge/tools'
+import { createEventKeeper } from '@mcp-events-bridge/core'
+import { registerFetchTool } from '@mcp-events-bridge/tools'
 
-const bridge = createBridge({ store, toolName: 'github_events_fetch' })
-registerTools(server, bridge)
+const keeper = createEventKeeper({ store, toolName: 'github_events_fetch' })
+registerFetchTool(server, keeper)
 ```
 
-Register once per server instance. Use a distinct `toolName` for each bridge visible to the agent. The name must match the `tool` field in the reference.
+Register once per server instance. Use a distinct `toolName` for each keeper visible to the agent. The name must match the `tool` field in the reference.
 
 The read-only tool (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`) takes `{ "id": "evt_123" }` and returns the authorized `StoredEvent` in both `content` (JSON text) and `structuredContent` as external data. Missing or expired events return `isError: true` without revealing another user's data. Enforce [access controls](../../docs/security.md) before returning a payload.
 
 This tool does not subscribe to events or implement an Events protocol method.
 
-## Webhook inbox
+## Webhook router
 
 Deliver webhooks to handlers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach handlers later.
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createWebhookInbox, createWebhookSender } from '@mcp-events-bridge/tools'
+import { createWebhookRouter, createWebhookSender } from '@mcp-events-bridge/tools'
 
-const inbox = createWebhookInbox()
+const router = createWebhookRouter()
 const events = new EventsExtension({
   getPrincipal,
   webhookTtlMs: 600_000,
-  webhookSender: createWebhookSender({ inbox, passthrough: realSender }),
+  webhookSender: createWebhookSender({ router, passthrough: realSender }),
 })
-const detach = inbox.attach('*.pipe.invalid', receive)
+const detach = router.attach('*.pipe.invalid', receive)
 ```
 
-The inbox stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second handler for the same pattern throws. URLPattern needs Node 24 or later.
+The router stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second handler for the same pattern throws. URLPattern needs Node 24 or later.
 
 The handler gets what the pattern captured as its second argument, lowercased, as with route parameters in Hono.
 
 ```ts
-inbox.attach(':id.pipe.invalid', async (request, { params }) => {
+router.attach(':id.pipe.invalid', async (request, { params }) => {
   // https://abc.pipe.invalid/hooks → params.id === 'abc'. A `*` capture is params[0].
   return receive(request)
 })
@@ -49,7 +49,7 @@ inbox.attach(':id.pipe.invalid', async (request, { params }) => {
 The handler gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
 
 ```ts
-inbox.attach(':owner.pipe.invalid', (request, { params }) =>
+router.attach(':owner.pipe.invalid', (request, { params }) =>
   withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
     if (verified.kind === 'event') await save(params.owner, verified.event)
     // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
@@ -66,7 +66,7 @@ const secrets = createWebhookSecrets(masterSecret)
 const secret = await secrets.forUrl(url) // goes into events/subscribe
 ```
 
-A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The inbox stores nothing. A handler that throws also counts as refused.
+A host with no handler goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a handler attached after a restart still receives redeliveries. The router stores nothing. A handler that throws also counts as refused.
 
 ## Events bridge
 
@@ -125,9 +125,9 @@ const bridge = createEventsBridge({
   fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
   store, // an EventStore; default: this process's memory
-  onPublish: (ref, { principal }) => notify(principal, formatEventRef(ref)),
+  notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   onSubscriptionEnd: ({ principal, name, reason }) => {
-    if (reason === 'terminated') return notify(principal, `No more ${name} events`)
+    if (reason === 'terminated') return sendMessage(principal, `No more ${name} events`)
   },
 })
 

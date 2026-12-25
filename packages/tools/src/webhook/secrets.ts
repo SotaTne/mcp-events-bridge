@@ -20,7 +20,7 @@ export interface DerivedWebhookSecrets {
  * @example
  * ```ts
  * const secrets = createWebhookSecrets(masterSecret)
- * await pipe.webhook(params, { url, secret: await secrets.forUrl(url) })
+ * await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
  * // Where the webhook arrives:
  * withVerifiedWebhook(request, secrets.forRequest(request), handle)
  * ```

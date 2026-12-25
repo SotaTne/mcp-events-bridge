@@ -4,15 +4,15 @@ import {
   type PollEventsRequestParams,
   type PollEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
-import type { Session } from './connection'
-import { findEvent } from './find-event'
+import type { ConnectedClient } from './connection'
+import { findEventType } from './find-event-type'
 import { paramHeaders } from './param-headers'
 
 export async function poll(
-  { client, events }: Session,
+  { client, events }: ConnectedClient,
   params: PollEventsRequestParams,
 ): Promise<PollEventsResult> {
-  const event = await findEvent(events, params.name)
+  const event = await findEventType(events, params.name)
   const headers = paramHeaders(event, params.arguments)
   return client.request({ method: EVENTS_POLL_METHOD, params }, PollEventsResultSchema, {
     headers,

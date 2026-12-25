@@ -2,7 +2,7 @@ import { createMcpHandler, fromJsonSchema, McpServer } from '@modelcontextprotoc
 import { Client } from '@modelcontextprotocol/client'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createFetchConnect } from './fetch-connection'
+import { createFetchConnect } from './fetch-connect'
 
 const auth = { clientId: 'a', token: 'test', scopes: [] }
 function testConnect(onError = vi.fn()) {

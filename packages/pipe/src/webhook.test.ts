@@ -1,8 +1,8 @@
 import type { Client } from '@modelcontextprotocol/client'
 import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
-import type { Session } from './connection'
-import { unsubscribeWebhook, webhook } from './webhook'
+import type { ConnectedClient } from './connection'
+import { subscribeWebhook, unsubscribeWebhook } from './webhook'
 
 const url = 'https://receiver.example/hooks'
 const secret = 'whsec_test'
@@ -24,17 +24,17 @@ function setup() {
       },
     ],
   }))
-  const session = {
+  const connectedClient = {
     client: { request } as unknown as Client,
     events: { list } as unknown as EventsClientExtension,
-  } satisfies Session
-  return { session, request }
+  } satisfies ConnectedClient
+  return { connectedClient, request }
 }
 
 it('subscribes the url with the given secret and returns the grant', async () => {
-  const { session, request } = setup()
+  const { connectedClient, request } = setup()
 
-  await expect(webhook(session, target, { url, secret })).resolves.toEqual(grant)
+  await expect(subscribeWebhook(connectedClient, target, { url, secret })).resolves.toEqual(grant)
 
   expect(request).toHaveBeenCalledExactlyOnceWith(
     {
@@ -47,15 +47,15 @@ it('subscribes the url with the given secret and returns the grant', async () =>
 })
 
 it('resumes from the given cursor', async () => {
-  const { session, request } = setup()
-  await webhook(session, { ...target, cursor: 'c9' }, { url, secret })
+  const { connectedClient, request } = setup()
+  await subscribeWebhook(connectedClient, { ...target, cursor: 'c9' }, { url, secret })
   expect(request.mock.calls[0]![0].params).toMatchObject({ cursor: 'c9' })
 })
 
 it('unsubscribes by event type, arguments and url', async () => {
-  const { session, request } = setup()
+  const { connectedClient, request } = setup()
 
-  await unsubscribeWebhook(session, target, url)
+  await unsubscribeWebhook(connectedClient, target, url)
 
   expect(request).toHaveBeenCalledWith(
     { method: 'events/unsubscribe', params: { ...target, delivery: { url } } },

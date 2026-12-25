@@ -1,6 +1,6 @@
 # Architecture
 
-Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Bridge** and send a short reference through an existing notification channel.
+Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Core** and send a short reference through an existing notification channel.
 
 ## Package boundaries
 
@@ -11,14 +11,14 @@ flowchart TB
   Pipe -->|result, iterator or verified delivery| App["Application"]
   Other["Other event source"] --> App
   App -->|consume directly| Consumer["Application logic"]
-  App -->|optional publish| Core["Core Bridge"]
+  App -->|optional keep| Core["Core event keeper"]
   Core -->|put and get| Store[(EventStore)]
   App -->|notify with EventRef| Agent["Tool-only agent"]
   Agent -->|tools/call with ID| Tools["Fetch tool"]
   Tools -->|fetch by ID| Core
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/bridge.ts) can publish an event from any source. [Tools](../packages/tools/src/register-tools.ts) registers a reader against a Bridge.
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-keeper.ts) can keep an event from any source. [Tools](../packages/tools/src/register-fetch-tool.ts) registers a reader against an event keeper.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -31,16 +31,16 @@ Arrows show data flow and calls. The application connects the packages. [Pipe](.
 
 ## How a tool call reaches Events
 
-**Available today.** `registerTools(server, bridge)` exposes the configured retrieval tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
+**Available today.** `registerFetchTool(server, keeper)` exposes the configured retrieval tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
 
 ```mermaid
 sequenceDiagram
   participant App as Application
-  participant B as Core Bridge
+  participant B as Core event keeper
   participant S as EventStore
   participant A as Agent
   participant T as Fetch tool
-  App->>B: publish(event)
+  App->>B: keep(event)
   B->>S: put(id, storedEvent)
   S-->>B: Stored
   B-->>App: EventRef with tool name and ID
@@ -53,7 +53,7 @@ sequenceDiagram
   T-->>A: Payload or tool error
 ```
 
-Register the tool on each server instance. Share the appropriate store across publishing and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
+Register the tool on each server instance. Share the appropriate store across keeping and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
 
 **Events tools.** `registerEventsTools(server, bridge)` lets an agent list and poll events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. The bridge can also hold a push stream for a user, store each event and hand the application a reference to pass on. Subscribing through tools is not available yet. An application can call Pipe directly at the same boundary.
 
@@ -102,7 +102,7 @@ sequenceDiagram
   loop While subscribed
     E-->>P: Matched event
     P-->>A: Next iterator value
-    A->>A: Consume or publish through Bridge
+    A->>A: Consume or keep through Core
   end
   A->>P: Cancel subscription
   P->>P: Close dedicated client

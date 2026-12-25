@@ -1,51 +1,71 @@
-import type { ProtocolEra } from '@modelcontextprotocol/client'
-import type { EventSubscription, SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type {
   ListEventsRequestParams,
   ListEventsResult,
   PollEventsRequestParams,
   PollEventsResult,
-  SubscribeEventsRequestParams,
   SubscribeEventsResult,
   UnsubscribeEventsResult,
 } from '@modelcontextprotocol/core/ext/events'
+import { withConnection, type Connect, type ConnectedClient } from './connection'
+import { createFetchConnect } from './fetch-connect'
+import { poll } from './poll'
+import { subscribePush } from './push'
+import { subscribeWebhook, unsubscribeWebhook } from './webhook'
+import type {
+  ConnectionCheck,
+  EventPipe,
+  PipeOptions,
+  PushParams,
+  PushStream,
+  WebhookOptions,
+  WebhookParams,
+  WebhookTarget,
+} from './types'
 
-export interface PipeOptions {
-  fetch: (request: Request) => Promise<Response>
-  onError: (error: Error) => void
+export function createEventPipe({ fetch, onError }: PipeOptions): EventPipe {
+  return new Pipe(createFetchConnect(fetch, onError), onError)
 }
 
-export interface ConnectionCheck {
-  protocolEra: ProtocolEra | undefined
-  /** Number of visible event descriptors across all pages. */
-  eventCount: number
-}
+// Decides how long each call's connection lives. One-shot calls connect, run and close.
+// Push hands its connection to the stream, which closes it when the stream ends.
+class Pipe implements EventPipe {
+  readonly #connect: Connect
+  readonly #onError: PipeOptions['onError']
 
-export type PushParams = Omit<SubscribeOptions, 'delivery'>
-export type PushSubscription = Pick<
-  EventSubscription,
-  'cursor' | 'cancel' | typeof Symbol.asyncIterator
->
+  constructor(connect: Connect, onError: PipeOptions['onError']) {
+    this.#connect = connect
+    this.#onError = onError
+  }
 
-export type WebhookTarget = Pick<SubscribeEventsRequestParams, 'name' | 'arguments'>
-export type WebhookParams = WebhookTarget &
-  Partial<Pick<SubscribeEventsRequestParams, 'cursor' | 'maxAgeMs' | 'ttlMs'>>
+  checkConnection(): Promise<ConnectionCheck> {
+    return this.#run(async ({ client, events }) => {
+      const { events: descriptors } = await events.list()
+      return { protocolEra: client.getProtocolEra(), eventCount: descriptors.length }
+    })
+  }
 
-export interface WebhookOptions {
-  url: string
-  /** Signs the deliveries. A Standard Webhooks secret: whsec_ and 24 to 64 bytes in base64. */
-  secret: string
-}
+  list(params: ListEventsRequestParams): Promise<ListEventsResult> {
+    return this.#run(({ events }) => events.list(params))
+  }
 
-export interface WebhookOperations {
-  webhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult>
-  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult>
-}
+  poll(params: PollEventsRequestParams): Promise<PollEventsResult> {
+    return this.#run((connectedClient) => poll(connectedClient, params))
+  }
 
-/** Events operations for one caller. Each call opens and closes its own connection. */
-export interface EventPipe extends WebhookOperations {
-  check(): Promise<ConnectionCheck>
-  list(params: ListEventsRequestParams): Promise<ListEventsResult>
-  poll(params: PollEventsRequestParams): Promise<PollEventsResult>
-  push(params: PushParams, signal?: AbortSignal): Promise<PushSubscription>
+  async subscribePush(params: PushParams, signal?: AbortSignal): Promise<PushStream> {
+    const connection = await this.#connect(signal)
+    return subscribePush(connection, params, { signal, onError: this.#onError })
+  }
+
+  subscribeWebhook(params: WebhookParams, options: WebhookOptions): Promise<SubscribeEventsResult> {
+    return this.#run((connectedClient) => subscribeWebhook(connectedClient, params, options))
+  }
+
+  unsubscribeWebhook(target: WebhookTarget, url: string): Promise<UnsubscribeEventsResult> {
+    return this.#run((connectedClient) => unsubscribeWebhook(connectedClient, target, url))
+  }
+
+  #run<T>(operation: (connectedClient: ConnectedClient) => Promise<T>): Promise<T> {
+    return withConnection(this.#connect, operation, this.#onError)
+  }
 }

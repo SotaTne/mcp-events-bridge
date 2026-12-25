@@ -39,18 +39,18 @@ Run this explicitly at startup or in a diagnostic. Each check opens a temporary 
 
 ```ts
 const pipe = createPipe(authInfo)
-const { protocolEra, eventCount } = await pipe.check()
+const { protocolEra, eventCount } = await pipe.checkConnection()
 ```
 
 The check confirms discovery and listing only. Exercise a real subscription to verify delivery. A normal poll needs no prior check.
 
 ## Source map
 
-[pipe.ts](src/pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnect` in [fetch-connection.ts](src/fetch-connection.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
+[event-pipe.ts](src/event-pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnect` in [fetch-connect.ts](src/fetch-connect.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
 
-- Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [pipe.ts](src/pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
+- Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [event-pipe.ts](src/event-pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event.ts](src/find-event.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
-- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-inbox).
+- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-router).
 
 ## Standalone delivery
 
@@ -74,15 +74,15 @@ flowchart TB
 
 ```ts
 const pipe = createPipe(authInfo)
-const stream = await pipe.push({ name: 'todo.created' })
+const stream = await pipe.subscribePush({ name: 'todo.created' })
 for await (const event of stream) await consume(event)
 ```
 
-Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.push(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A dropped stream is reopened through the same fetch callback. If the server answers that with `401`, the loop throws `UnauthorizedError` and the stream ends, so refresh credentials inside the callback to keep it open. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
+Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.subscribePush(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A dropped stream is reopened through the same fetch callback. If the server answers that with `401`, the loop throws `UnauthorizedError` and the stream ends, so refresh credentials inside the callback to keep it open. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
 
 ### Webhook without a listener
 
-The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookInbox` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
+The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookRouter` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
 
 ```mermaid
 sequenceDiagram
@@ -109,7 +109,7 @@ Verification challenges and rejected requests return SDK responses without calli
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import {
-  createWebhookInbox, createWebhookSecrets, createWebhookSender, withVerifiedWebhook,
+  createWebhookRouter, createWebhookSecrets, createWebhookSender, withVerifiedWebhook,
 } from '@mcp-events-bridge/tools'
 
 const url = 'https://pipe.invalid/hooks'
@@ -119,12 +119,12 @@ const receive = (request: Request) =>
     // An event, gap or termination. Persist or forward it: 204 is sent once this resolves.
     await acceptOnce(verified.subscriptionId, verified.webhookId, verified)
   })
-const inbox = createWebhookInbox()
-inbox.attach('pipe.invalid', receive)
+const router = createWebhookRouter()
+router.attach('pipe.invalid', receive)
 const events = new EventsExtension({
   getPrincipal,
   webhookTtlMs: 600_000,
-  webhookSender: createWebhookSender({ inbox }),
+  webhookSender: createWebhookSender({ router }),
 })
 // Register the event types on events before creating the shared handler.
 const handler = createMcpHandler(() =>
@@ -135,14 +135,14 @@ const pipe = createEventPipe({
   onError: reportError,
 })
 const target = { name: 'todo.created', arguments: {} }
-const grant = await pipe.webhook(target, { url, secret: await secrets.forUrl(url) })
+const grant = await pipe.subscribeWebhook(target, { url, secret: await secrets.forUrl(url) })
 // Before grant.refreshBefore, call webhook again with the same identity,
 // target and URL, supplying the latest processed cursor for replay.
 // To remove this subscription:
 await pipe.unsubscribeWebhook(target, url)
 ```
 
-The sender hands POSTs for a host attached to the inbox to its receiver, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this receiver. Do not let untrusted callers select the URL or access the master secret. Apply normal event authorization and associate each returned ID with its authorized recipient. The receiver authenticates delivery, not access to an application's saved data.
+The sender hands POSTs for a host attached to the router to its receiver, keeping the original URL. Other hosts fail closed unless you pass `passthrough`, a secure WebhookSender for real endpoints. Reserve the attached host for this receiver. Do not let untrusted callers select the URL or access the master secret. Apply normal event authorization and associate each returned ID with its authorized recipient. The receiver authenticates delivery, not access to an application's saved data.
 
 ### Verification limits in SDK 2.6.0
 
@@ -186,7 +186,7 @@ sequenceDiagram
 ```ts
 const secrets = createWebhookSecrets(masterSecret)
 
-await pipe.webhook(params, { url, secret: await secrets.forUrl(url) })
+await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
 // Where the webhook arrives:
 withVerifiedWebhook(request, secrets.forRequest(request), handle)
 ```
@@ -208,7 +208,7 @@ A store pays off when the subscriber and the receiver belong to different partie
 
 ### What this costs
 
-- **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver. A public callback URL takes requests from anywhere. An inbox host such as `*.pipe.invalid` takes them only from your own server, but an authenticated caller may name that host in their own `events/subscribe`. The secret is what stops them from sending their events to someone else's URL, so verify in-process webhooks too.
+- **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver. A public callback URL takes requests from anywhere. A router host such as `*.pipe.invalid` takes them only from your own server, but an authenticated caller may name that host in their own `events/subscribe`. The secret is what stops them from sending their events to someone else's URL, so verify in-process webhooks too.
 - **It departs from a recommendation.** The Events specification recommends that client SDKs generate secrets from a random source. It requires `whsec_` and 24 to 64 bytes, which these secrets meet.
 - **Secrets do not rotate on renewal.** To replace them, change the master secret. Active subscriptions then fail verification until they are renewed.
 - **An ended subscription's secret stays valid for its URL.** The server stops sending and no store holds the secret, but a delivery it signed would still verify.
