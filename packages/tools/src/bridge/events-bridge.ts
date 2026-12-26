@@ -93,6 +93,7 @@ function createPushOperations(
     principalOf,
     store = createMemoryStore(),
     notify,
+    onNotifyFail,
     onSubscriptionEnd,
   }: Partial<SubscriptionOptions>,
 ): SubscribeOperations & FetchOperations {
@@ -107,7 +108,12 @@ function createPushOperations(
     onError,
     async deliver(principal, { name, data, eventId, timestamp }) {
       const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
-      await notify(ref, { principal })
+      try {
+        await notify(ref, { principal })
+      } catch (error) {
+        if (!onNotifyFail) throw error
+        await onNotifyFail(error as Error, { principal, ref })
+      }
     },
     reportEnd(end) {
       if (onSubscriptionEnd) {
