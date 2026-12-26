@@ -2,6 +2,18 @@
 
 Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Core** and send a short reference through an existing notification channel.
 
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Principal | The user a request is from. The server decides it from verified credentials |
+| Event type | A kind of event, such as `todo.created` |
+| Event | One thing that happened |
+| Subscription | Who receives which event type with which arguments. It stays the same one across reconnects |
+| Keep | Store an event and return its reference. It tells nobody |
+| Reference | What a kept event is fetched with. It never carries the data |
+| Notify | Tell the principal about a reference |
+
 ## Package boundaries
 
 ```mermaid
