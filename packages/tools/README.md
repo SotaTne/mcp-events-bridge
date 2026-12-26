@@ -123,7 +123,7 @@ With `push`, the bridge holds the stream for a caller. It stores each event and 
 const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
-  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
+  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns; may be async
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),

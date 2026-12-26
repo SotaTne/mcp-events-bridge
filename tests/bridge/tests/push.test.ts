@@ -53,6 +53,28 @@ it('誰かわからない呼び出しと、参照に書けないイベント名�
   )
 })
 
+describe('principalOf: 利用者を調べてから答える', () => {
+  it('購読、読み取り、解除のどれも、答えを待って本人として扱う', async () => {
+    const { bridge, emit, notified } = createPushApp({
+      principalOf: async (authInfo) => authInfo?.clientId,
+    })
+    await bridge.subscribe(target, alice)
+    await emit('alice', '自分のタスク')
+    await vi.waitFor(() => expect(notified).toMatchObject([{ principal: 'alice' }]))
+    expect(await bridge.read(notified[0]!.id, alice)).not.toBeNull()
+    expect(await bridge.read(notified[0]!.id, mallory)).toBeNull()
+    await expect(bridge.subscribe(target, undefined)).rejects.toThrow('identify')
+    await bridge.unsubscribe(target, alice)
+  })
+
+  it('調べるのに失敗したら、その失敗で断り、購読を始めない', async () => {
+    const failure = new Error('database down')
+    const { bridge, open } = createPushApp({ principalOf: () => Promise.reject(failure) })
+    await expect(bridge.subscribe(target, alice)).rejects.toBe(failure)
+    expect(open.size).toBe(0)
+  })
+})
+
 describe('同じ内容で購読し直す', () => {
   it('引数の順番が違っても置き換わり、通知は 1 回だけ。終わりとは知らせない', async () => {
     const { bridge, emit, titlesOf, ends, open } = createPushApp()
