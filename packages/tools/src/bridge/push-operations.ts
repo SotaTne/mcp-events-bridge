@@ -9,7 +9,7 @@ import { createPushSubscriber } from './push-subscriber'
 import type {
   BridgeMode,
   CommonOptions,
-  FetchOperations,
+  ReadOperations,
   SubscribeOperations,
   SubscriptionEnd,
   SubscriptionOptions,
@@ -26,7 +26,7 @@ export function createPushOperations({
   notify,
   onNotifyFail,
   onSubscriptionEnd,
-}: PushOptions): SubscribeOperations & FetchOperations {
+}: PushOptions): SubscribeOperations & ReadOperations {
   // The types already ask for these. This is for callers without them.
   if (!principalOf || !notify) {
     throw new TypeError('The push mode needs principalOf and notify')
@@ -62,7 +62,7 @@ export function createPushOperations({
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
-    fetch: async (id, authInfo) => keeper.fetch(requirePrincipal(authInfo), id),
+    read: async (id, authInfo) => keeper.read(requirePrincipal(authInfo), id),
   }
 }
 

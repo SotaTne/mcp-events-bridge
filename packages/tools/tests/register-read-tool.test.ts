@@ -2,7 +2,7 @@ import { createEventKeeper, type EventStore, type StoredEvent } from '@mcp-event
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
-import { FETCH_TOOL_DESCRIPTION, registerFetchTool } from '../src/index'
+import { READ_TOOL_DESCRIPTION, registerReadTool } from '../src/index'
 
 async function connectPair(server: McpServer) {
   const client = new Client({ name: 'test-client', version: '0.0.1' })
@@ -17,10 +17,10 @@ async function connectPair(server: McpServer) {
 }
 
 describe('@mcp-events-bridge/tools', () => {
-  it('registers the fetch tool with read-only annotations and returns content + structuredContent', async () => {
-    const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
+  it('registers the read tool with read-only annotations and returns content + structuredContent', async () => {
+    const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerFetchTool(server, keeper)
+    registerReadTool(server, keeper)
 
     const ref = await keeper.keep({
       name: 'github.push',
@@ -31,9 +31,9 @@ describe('@mcp-events-bridge/tools', () => {
     const conn = await connectPair(server)
     try {
       const listed = await conn.client.listTools()
-      const tool = listed.tools.find((t) => t.name === 'github_events_fetch')
+      const tool = listed.tools.find((t) => t.name === 'github_events_read_by_id')
       expect(tool).toBeDefined()
-      expect(tool?.description).toBe(FETCH_TOOL_DESCRIPTION)
+      expect(tool?.description).toBe(READ_TOOL_DESCRIPTION)
       expect(tool?.annotations).toEqual({
         readOnlyHint: true,
         destructiveHint: false,
@@ -42,7 +42,7 @@ describe('@mcp-events-bridge/tools', () => {
       })
 
       const first = await conn.client.callTool({
-        name: 'github_events_fetch',
+        name: 'github_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(first.isError).toBeFalsy()
@@ -60,7 +60,7 @@ describe('@mcp-events-bridge/tools', () => {
 
       // Calling again does not delete the event
       const second = await conn.client.callTool({
-        name: 'github_events_fetch',
+        name: 'github_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(second.isError).toBeFalsy()
@@ -71,17 +71,17 @@ describe('@mcp-events-bridge/tools', () => {
   })
 
   it('registers distinct toolName matching EventRef.tool and returns isError for missing IDs', async () => {
-    const keeper = createEventKeeper({ toolName: 'stripe_events_fetch' })
+    const keeper = createEventKeeper({ toolName: 'stripe_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerFetchTool(server, keeper)
+    registerReadTool(server, keeper)
 
     const conn = await connectPair(server)
     try {
       const listed = await conn.client.listTools()
-      expect(listed.tools.map((t) => t.name)).toEqual(['stripe_events_fetch'])
+      expect(listed.tools.map((t) => t.name)).toEqual(['stripe_events_read_by_id'])
 
       const missing = await conn.client.callTool({
-        name: 'stripe_events_fetch',
+        name: 'stripe_events_read_by_id',
         arguments: { id: 'evt_does_not_exist' },
       })
       expect(missing.isError).toBe(true)
@@ -106,11 +106,11 @@ describe('@mcp-events-bridge/tools', () => {
     })
 
     const keeperA = createEventKeeper({
-      toolName: 'tenant_events_fetch',
+      toolName: 'tenant_events_read_by_id',
       store: scopeStore('tenant-a'),
     })
     const keeperB = createEventKeeper({
-      toolName: 'tenant_events_fetch',
+      toolName: 'tenant_events_read_by_id',
       store: scopeStore('tenant-b'),
     })
 
@@ -120,12 +120,12 @@ describe('@mcp-events-bridge/tools', () => {
     })
 
     const serverB = new McpServer({ name: 'tenant-b-server', version: '0.0.1' })
-    registerFetchTool(serverB, keeperB)
+    registerReadTool(serverB, keeperB)
 
     const conn = await connectPair(serverB)
     try {
       const result = await conn.client.callTool({
-        name: 'tenant_events_fetch',
+        name: 'tenant_events_read_by_id',
         arguments: { id: refA.id },
       })
       expect(result.isError).toBe(true)

@@ -2,11 +2,11 @@
 
 English | [日本語](./README-ja.md)
 
-Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to fetch event payloads by ID. Your app sends a short reference through a channel the agent can read.
+Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to read event payloads by ID. Your app sends a short reference through a channel the agent can read.
 
 [Architecture and sequence diagrams](docs/architecture.md)
 
-Use [Pipe](packages/pipe/README.md) directly for SDK 2.6.x polling, push and webhooks. The example below registers the fetch tool.
+Use [Pipe](packages/pipe/README.md) directly for SDK 2.6.x polling, push and webhooks. The example below registers the read tool.
 
 ## Philosophy
 
@@ -25,11 +25,11 @@ pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
 import { createEventKeeper, formatEventRef } from '@mcp-events-bridge/core'
-import { registerFetchTool } from '@mcp-events-bridge/tools'
+import { registerReadTool } from '@mcp-events-bridge/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
-const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
-registerFetchTool(server, keeper)
+const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
+registerReadTool(server, keeper)
 
 const ref = await keeper.keep({
   name: 'github.push',
@@ -42,21 +42,21 @@ console.log(formatEventRef(ref))
 Example notification with a shortened ID:
 
 ```text
-[mcp-events:github_events_fetch] github.push id=evt_123
+[mcp-events:github_events_read_by_id] github.push id=evt_123
 ```
 
 ## How it works
 
 1. `keep` saves the payload and returns `{ id, name, tool }`. It sends nothing.
 2. Your app sends the reference as structured data or as text via `formatEventRef`. Use a trusted event label.
-3. The agent calls `github_events_fetch` with `{ "id": "evt_123" }`. The tool name tells the agent where to fetch the event when the notification arrives outside MCP.
+3. The agent calls `github_events_read_by_id` with `{ "id": "evt_123" }`. The tool name tells the agent where to read the event when the notification arrives outside MCP.
 
-Specify a unique `toolName` for each keeper. The fetch tool is a regular MCP tool. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat fetched data as untrusted.
+Specify a unique `toolName` for each keeper. The read tool is a regular MCP tool. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat what it reads as untrusted.
 
 ## Packages
 
 - [core](packages/core/README.md) — store events and format references
-- [tools](packages/tools/README.md) — register the fetch tool, or list and poll tools for MCP Events, on an existing server
+- [tools](packages/tools/README.md) — register the read tool, or list and poll tools for MCP Events, on an existing server
 - [pipe](packages/pipe/README.md) — call Events through SDK 2.6.x (list, poll, push and webhooks)
 
 ## Roadmap

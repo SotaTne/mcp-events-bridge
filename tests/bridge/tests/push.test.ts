@@ -22,7 +22,7 @@ it('本人のイベントだけを保存して id を知らせ、解除すると
   await emit('mallory', '他人のタスク')
   await emit('alice', '自分のタスク')
   await vi.waitFor(() => expect(notified).toHaveLength(1))
-  expect(await bridge.fetch(notified[0]!.id, alice)).toMatchObject({
+  expect(await bridge.read(notified[0]!.id, alice)).toMatchObject({
     name: 'todo.created',
     data: { owner: 'alice', title: '自分のタスク' },
   })
@@ -35,19 +35,19 @@ it('本人のイベントだけを保存して id を知らせ、解除すると
   await expect(bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
 })
 
-it('他人の購読は解除できず、他人のイベントは取り出せない', async () => {
+it('他人の購読は解除できず、他人のイベントは読めない', async () => {
   const { bridge, emit, notified } = createPushApp()
   await bridge.subscribe(target, alice)
   await expect(bridge.unsubscribe(target, mallory)).rejects.toThrow('Not subscribed')
   await emit('alice', '届く')
   await vi.waitFor(() => expect(notified).toHaveLength(1))
-  expect(await bridge.fetch(notified[0]!.id, mallory)).toBeNull()
+  expect(await bridge.read(notified[0]!.id, mallory)).toBeNull()
 })
 
 it('誰かわからない呼び出しと、参照に書けないイベント名は断る', async () => {
   const { bridge } = createPushApp()
   await expect(bridge.subscribe(target, undefined)).rejects.toThrow('identify')
-  await expect(bridge.fetch('evt_1', undefined)).rejects.toThrow('identify')
+  await expect(bridge.read('evt_1', undefined)).rejects.toThrow('identify')
   await expect(bridge.subscribe({ name: 'todo created' }, alice)).rejects.toThrow(
     'Invalid event name',
   )
@@ -73,7 +73,7 @@ describe('同じ内容で購読し直す', () => {
     const titles: unknown[] = []
     const { bridge, emit } = createPushApp({
       async notify({ id }) {
-        titles.push((await bridge.fetch(id, alice))?.data)
+        titles.push((await bridge.read(id, alice))?.data)
         await blocked
       },
     })
@@ -102,13 +102,13 @@ describe('1 件の失敗。次のイベントは届き、購読は終わらな�
   }
   const failure = new Error('down')
 
-  it('通知の失敗は onNotifyFail に届き、その ref でイベントを取り出せる', async () => {
+  it('通知の失敗は onNotifyFail に届き、その ref でイベントを読める', async () => {
     const notify = vi.fn().mockRejectedValueOnce(failure)
     const onNotifyFail = vi.fn()
     const { bridge, errors } = await emitTwo({ notify, onNotifyFail }, notify)
     const [ref] = notify.mock.calls[0]!
     expect(onNotifyFail.mock.calls).toEqual([[failure, { principal: 'alice', ref }]])
-    expect((await bridge.fetch(ref.id, alice))?.data).toMatchObject({ title: '失敗' })
+    expect((await bridge.read(ref.id, alice))?.data).toMatchObject({ title: '失敗' })
     expect(errors).toEqual([])
   })
 

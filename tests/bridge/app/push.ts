@@ -68,7 +68,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     /** What the user was told about, read the way an agent reads it. */
     async titlesOf(authInfo: AuthInfo) {
       const mine = notified.filter(({ principal }) => principal === authInfo.clientId)
-      const stored = await Promise.all(mine.map(({ id }) => bridge.fetch(id, authInfo)))
+      const stored = await Promise.all(mine.map(({ id }) => bridge.read(id, authInfo)))
       return stored.map((event) => (event?.data as { title: string }).title)
     },
   }

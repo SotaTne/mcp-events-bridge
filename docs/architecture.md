@@ -16,11 +16,11 @@ flowchart TB
   App -->|optional keep| Core["Core event keeper"]
   Core -->|put and get| Store[(EventStore)]
   App -->|notify with EventRef| Agent["Tool-only agent"]
-  Agent -->|tools/call with ID| Tools["Fetch tool"]
-  Tools -->|fetch by ID| Core
+  Agent -->|tools/call with ID| Tools["Read tool"]
+  Tools -->|read by ID| Core
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-keeper.ts) can keep an event from any source. [Tools](../packages/tools/src/register-fetch-tool.ts) registers a reader against an event keeper.
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-keeper.ts) can keep an event from any source. [Tools](../packages/tools/src/register-read-tool.ts) registers a reader against an event keeper.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -28,12 +28,12 @@ Arrows show data flow and calls. The application connects the packages. [Pipe](.
 | Pipe | Create SDK clients and execute Events operations |
 | Tools | Offer Events operations as MCP tools, receive webhooks and verify them |
 | MCP server | Resolve the principal, enforce event access and manage delivery and replay |
-| Core, with its fetch tool | Save payloads, issue references and expose lookup by ID |
+| Core, with its read tool | Save payloads, issue references and expose lookup by ID |
 | Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
 
 ## How a tool call reaches Events
 
-**Available today.** `registerFetchTool(server, keeper)` exposes the configured retrieval tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
+**Available today.** `registerReadTool(server, keeper)` exposes the configured read tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
 
 ```mermaid
 sequenceDiagram
@@ -41,14 +41,14 @@ sequenceDiagram
   participant B as Core event keeper
   participant S as EventStore
   participant A as Agent
-  participant T as Fetch tool
+  participant T as Read tool
   App->>B: keep(event)
   B->>S: put(id, storedEvent)
   S-->>B: Stored
   B-->>App: EventRef with tool name and ID
   App-->>A: Notify through chosen channel
   A->>T: tools/call with ID
-  T->>B: fetch(id)
+  T->>B: read(id)
   B->>S: get(id)
   S-->>B: Stored event or null
   B-->>T: Lookup result
