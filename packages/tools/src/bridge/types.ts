@@ -19,9 +19,8 @@ type ExactModes<M extends BridgeMode, Next extends M = M> = [M] extends [never]
     ? readonly [Next, ...ExactModes<Exclude<M, Next>>]
     : never
 
-export interface CommonOptions<M extends BridgeMode> {
-  /** What the bridge offers, at least one. It decides the other options and the operations. */
-  modes: ExactModes<M>
+/** What the bridge needs whatever it offers. */
+export interface OptionsForEveryMode {
   /**
    * Sends a request to the MCP server that offers the events, as the given caller.
    * In process: `(request, authInfo) => mcpHandler.fetch(request, { authInfo })`.
@@ -83,7 +82,10 @@ export interface SubscriptionEnd extends SubscriptionTarget {
   error?: Error
 }
 
-export type EventsBridgeOptions<M extends BridgeMode> = CommonOptions<M> &
+export type EventsBridgeOptions<M extends BridgeMode> = {
+  /** What the bridge offers, at least one. It decides the other options and the operations. */
+  modes: ExactModes<M>
+} & OptionsForEveryMode &
   ('push' extends M ? SubscriptionOptions : unknown)
 
 export type PollParams = Pick<

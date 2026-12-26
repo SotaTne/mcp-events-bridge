@@ -3,20 +3,19 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 import { createSubscriptionOperations } from './subscription-operations'
 import type {
   AnyEventsBridge,
-  CommonOptions,
   BridgeMode,
   EventsBridge,
   EventsBridgeOptions,
   ListOperations,
+  OptionsForEveryMode,
   PollOperations,
   SubscriptionOptions,
 } from './types'
 
-type BridgePipeOptions = Required<Pick<CommonOptions<BridgeMode>, 'fetch' | 'onError'>>
+type BridgePipeOptions = Required<OptionsForEveryMode>
 
 /** What the overloads have in common. They say which modes need which options. */
-interface AnyEventsBridgeOptions
-  extends Omit<CommonOptions<BridgeMode>, 'modes'>, Partial<SubscriptionOptions> {
+interface AnyEventsBridgeOptions extends OptionsForEveryMode, Partial<SubscriptionOptions> {
   modes: readonly BridgeMode[]
 }
 
