@@ -72,7 +72,7 @@ Specify a unique `toolName` for each keeper. The fetch tool is a regular MCP too
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [security guidance](docs/security.md) and [webhook signing secrets](packages/pipe/README.md#webhook-signing-secrets). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [design principles](docs/principles.md) and [terms](docs/terms.md) (in Japanese), [architecture](docs/architecture.md), [security guidance](docs/security.md) and [webhook signing secrets](packages/pipe/README.md#webhook-signing-secrets). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
 
 ## License
 

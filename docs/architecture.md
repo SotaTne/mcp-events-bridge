@@ -2,6 +2,8 @@
 
 Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Core** and send a short reference through an existing notification channel.
 
+The words used here are defined in [terms](terms.md) (in Japanese).
+
 ## Package boundaries
 
 ```mermaid
