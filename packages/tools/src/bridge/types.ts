@@ -29,8 +29,8 @@ export interface BaseOptions<M extends BridgeMode> {
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
   /**
    * Told of failures that nobody waits for: a connection that is retried or fails to close,
-   * an event that could not be stored or published, a subscription the server ended. A call
-   * that fails rejects instead. Default: `console.error`.
+   * an event that could not be stored or published. A call that fails rejects instead.
+   * Default: `console.error`.
    */
   onError?: (error: Error) => void
 }
@@ -45,6 +45,26 @@ export interface SubscriptionOptions {
   store?: EventStore
   /** Tells the principal about a stored event. The reference carries an ID, never the data. */
   onPublish: (ref: EventRef, to: { principal: string }) => void | Promise<void>
+  /**
+   * A subscription made through this bridge ended, so no more events come. Tell the
+   * principal from here if `reason` calls for it. Reconnecting and renewing do not count as
+   * an end. Default: the `error` of a terminated one goes to `onError`.
+   *
+   * An event's own `onUnsubscribe` cannot replace this. It also runs for clients that do not
+   * use the bridge, and nothing in it tells the two apart, so it cannot know whom to tell.
+   */
+  onSubscriptionEnd?: (end: SubscriptionEnd) => void | Promise<void>
+}
+
+export interface SubscriptionEnd extends SubscriptionTarget {
+  principal: string
+  /**
+   * - `unsubscribed`: the principal asked for it.
+   * - `expired`: their credentials ended. Noticed at the next event or reconnection.
+   * - `terminated`: the server ended it or refused to go on. `error` says why.
+   */
+  reason: 'unsubscribed' | 'expired' | 'terminated'
+  error?: Error
 }
 
 export type EventsBridgeOptions<M extends BridgeMode> = BaseOptions<M> &
@@ -76,9 +96,15 @@ export interface SubscribeParams extends SubscriptionTarget {
   maxAgeMs?: number | undefined
 }
 
+export interface SubscribeResult {
+  name: string
+  /** The subscription ends then unless it is made again before. `null` means it does not. */
+  refreshBefore: string | null
+}
+
 export interface SubscribeOperations {
   /** Subscribes the caller, or renews their subscription to the same event type and arguments. */
-  subscribe(params: SubscribeParams, authInfo: AuthInfo | undefined): Promise<void>
+  subscribe(params: SubscribeParams, authInfo: AuthInfo | undefined): Promise<SubscribeResult>
   /** @throws {Error} when the caller has no such subscription. */
   unsubscribe(target: SubscriptionTarget, authInfo: AuthInfo | undefined): Promise<void>
 }

@@ -9,6 +9,8 @@ export type {
   PollParams,
   SubscribeOperations,
   SubscribeParams,
+  SubscribeResult,
+  SubscriptionEnd,
   SubscriptionOptions,
   SubscriptionTarget,
 } from './bridge/types'
