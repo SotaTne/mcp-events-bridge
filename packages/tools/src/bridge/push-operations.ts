@@ -32,8 +32,8 @@ export function createPushOperations({
     throw new TypeError('The push mode needs principalOf and notify')
   }
 
-  const requirePrincipal = (authInfo: AuthInfo | undefined): string => {
-    const principal = principalOf(authInfo)
+  const requirePrincipal = async (authInfo: AuthInfo | undefined): Promise<string> => {
+    const principal = await principalOf(authInfo)
     if (!principal) throw new Error('This needs a caller the server can identify')
     return principal
   }
@@ -51,18 +51,19 @@ export function createPushOperations({
       // A name that cannot go into a reference would fail on every event instead.
       assertValidEventName(name)
       const { expiresAt } = await subscriber.subscribe(
-        requirePrincipal(authInfo),
+        await requirePrincipal(authInfo),
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )
       return { name, refreshBefore: expiresAt?.toISOString() ?? null }
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
-      if (!(await subscriber.unsubscribe(requirePrincipal(authInfo), { name, arguments: args }))) {
+      const principal = await requirePrincipal(authInfo)
+      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
-    read: async (id, authInfo) => keeper.read(requirePrincipal(authInfo), id),
+    read: async (id, authInfo) => keeper.read(await requirePrincipal(authInfo), id),
   }
 }
 

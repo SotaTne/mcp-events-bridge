@@ -35,9 +35,15 @@ export interface CommonOptions<M extends BridgeMode> {
   onError?: (error: Error) => void
 }
 
+/** Nothing when the caller cannot be identified. */
+type PrincipalIfKnown = string | null | undefined
+
 export interface SubscriptionOptions {
-  /** Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID. */
-  principalOf: (authInfo: AuthInfo | undefined) => string | null | undefined
+  /**
+   * Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID.
+   * Asked on every call to the bridge, and not again while a subscription runs.
+   */
+  principalOf: (authInfo: AuthInfo | undefined) => PrincipalIfKnown | Promise<PrincipalIfKnown>
   /**
    * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
    * Default: this process's memory, up to 1,000 events.
