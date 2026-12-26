@@ -7,16 +7,16 @@ import {
   type EventStore,
   type StoredEvent,
 } from '@mcp-events-bridge/core'
-import { registerFetchTool } from '@mcp-events-bridge/tools'
+import { registerReadTool } from '@mcp-events-bridge/tools'
 
 // Single-tenant example: one shared store across per-request McpServer instances.
 export function createApp(store: EventStore = createMemoryStore()) {
   const app = createMcpHonoApp()
-  const keeper = createEventKeeper({ toolName: 'hono_events_fetch', store })
+  const keeper = createEventKeeper({ toolName: 'hono_events_read_by_id', store })
 
   const mcpHandler = createMcpHandler(() => {
     const server = new McpServer({ name: 'hono-example', version: '0.0.1' })
-    registerFetchTool(server, keeper)
+    registerReadTool(server, keeper)
     return server
   })
 

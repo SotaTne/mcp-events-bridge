@@ -3,7 +3,7 @@ export type {
   BridgeMode,
   EventsBridge,
   EventsBridgeOptions,
-  FetchOperations,
+  ReadOperations,
   ListOperations,
   PollOperations,
   PollParams,
@@ -14,7 +14,7 @@ export type {
   SubscriptionOptions,
   SubscriptionTarget,
 } from './bridge/types'
-export { FETCH_TOOL_DESCRIPTION, registerFetchTool } from './register-fetch-tool'
+export { READ_TOOL_DESCRIPTION, registerReadTool } from './register-read-tool'
 export type { EventsToolDefinition } from './events-tools/definition'
 export { createEventsToolDefinitions, registerEventsTools } from './events-tools/register'
 export {

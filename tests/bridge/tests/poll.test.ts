@@ -110,7 +110,7 @@ it('modes は 1 つ以上必要で、必要な設定と使える操作は modes 
 
   const names = (bridge: object) => Object.keys(bridge)
   const both = createEventsBridge({ modes: ['push', 'poll'], fetch, ...push })
-  expect(names(both)).toEqual(['list', 'poll', 'subscribe', 'unsubscribe', 'fetch'])
+  expect(names(both)).toEqual(['list', 'poll', 'subscribe', 'unsubscribe', 'read'])
   void [both.poll, both.subscribe]
   const pollOnly = createEventsBridge({ modes: ['poll'], fetch })
   // @ts-expect-error poll だけなら購読はできない

@@ -13,7 +13,7 @@ export interface EventKeeperOptions {
 export interface EventKeeper {
   readonly toolName: string
   keep<T = unknown>(event: Event<T>): Promise<EventRef>
-  fetch(id: string): Promise<StoredEvent | null>
+  read(id: string): Promise<StoredEvent | null>
 }
 
 function defaultGenerateId(): string {
@@ -56,7 +56,7 @@ export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
         tool: toolName,
       }
     },
-    async fetch(id: string): Promise<StoredEvent | null> {
+    async read(id: string): Promise<StoredEvent | null> {
       return store.get(id)
     },
   }

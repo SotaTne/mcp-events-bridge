@@ -8,7 +8,7 @@ import {
   type EventStore,
   type StoredEvent,
 } from '@mcp-events-bridge/core'
-import { registerFetchTool } from '@mcp-events-bridge/tools'
+import { registerReadTool } from '@mcp-events-bridge/tools'
 import { describe, expect, it } from 'vitest'
 
 function createHonoClient(
@@ -31,9 +31,9 @@ function createHonoClient(
 }
 
 describe('integration: core and tools without webhook', () => {
-  it('fetches kept events over Streamable HTTP across distinct Hono requests', async () => {
+  it('reads kept events over Streamable HTTP across distinct Hono requests', async () => {
     const store = createMemoryStore()
-    const keeper = createEventKeeper({ toolName: 'github_events_fetch', store })
+    const keeper = createEventKeeper({ toolName: 'github_events_read_by_id', store })
     const app = createMcpHonoApp()
 
     const mcpHandler = createMcpHandler(() => {
@@ -41,7 +41,7 @@ describe('integration: core and tools without webhook', () => {
         name: 'http-keeper-server',
         version: '0.0.1',
       })
-      registerFetchTool(server, keeper)
+      registerReadTool(server, keeper)
       return server
     })
 
@@ -59,7 +59,7 @@ describe('integration: core and tools without webhook', () => {
 
     try {
       const res1 = await conn1.client.callTool({
-        name: 'github_events_fetch',
+        name: 'github_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(res1.isError).toBeFalsy()
@@ -70,7 +70,7 @@ describe('integration: core and tools without webhook', () => {
       })
 
       const res2 = await conn2.client.callTool({
-        name: 'github_events_fetch',
+        name: 'github_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(res2.isError).toBeFalsy()
@@ -81,14 +81,14 @@ describe('integration: core and tools without webhook', () => {
   })
 
   it('supports multiple keepers with distinct toolNames on one server without webhook', async () => {
-    const githubKeeper = createEventKeeper({ toolName: 'github_events_fetch' })
-    const stripeKeeper = createEventKeeper({ toolName: 'stripe_events_fetch' })
+    const githubKeeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
+    const stripeKeeper = createEventKeeper({ toolName: 'stripe_events_read_by_id' })
     const app = createMcpHonoApp()
 
     const mcpHandler = createMcpHandler(() => {
       const server = new McpServer({ name: 'multi-keeper', version: '0.0.1' })
-      registerFetchTool(server, githubKeeper)
-      registerFetchTool(server, stripeKeeper)
+      registerReadTool(server, githubKeeper)
+      registerReadTool(server, stripeKeeper)
       return server
     })
     app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
@@ -103,10 +103,10 @@ describe('integration: core and tools without webhook', () => {
     })
 
     expect(formatEventRef(githubRef)).toBe(
-      `[mcp-events:github_events_fetch] github.push id=${githubRef.id}`,
+      `[mcp-events:github_events_read_by_id] github.push id=${githubRef.id}`,
     )
     expect(formatEventRef(stripeRef)).toBe(
-      `[mcp-events:stripe_events_fetch] payment.failed id=${stripeRef.id}`,
+      `[mcp-events:stripe_events_read_by_id] payment.failed id=${stripeRef.id}`,
     )
 
     const { client, transport } = createHonoClient(app)
@@ -114,16 +114,16 @@ describe('integration: core and tools without webhook', () => {
     try {
       const tools = await client.listTools()
       expect(tools.tools.map((t) => t.name).toSorted()).toEqual([
-        'github_events_fetch',
-        'stripe_events_fetch',
+        'github_events_read_by_id',
+        'stripe_events_read_by_id',
       ])
 
       const githubResult = await client.callTool({
-        name: 'github_events_fetch',
+        name: 'github_events_read_by_id',
         arguments: { id: githubRef.id },
       })
       const stripeResult = await client.callTool({
-        name: 'stripe_events_fetch',
+        name: 'stripe_events_read_by_id',
         arguments: { id: stripeRef.id },
       })
       expect(githubResult.structuredContent).toMatchObject({ name: 'github.push' })
@@ -151,13 +151,13 @@ describe('integration: core and tools without webhook', () => {
     }
 
     const keeper = createEventKeeper({
-      toolName: 'order_events_fetch',
+      toolName: 'order_events_read_by_id',
       store: ttlStore,
     })
     const app = createMcpHonoApp()
     const mcpHandler = createMcpHandler(() => {
       const server = new McpServer({ name: 'ttl-server', version: '0.0.1' })
-      registerFetchTool(server, keeper)
+      registerReadTool(server, keeper)
       return server
     })
     app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
@@ -171,14 +171,14 @@ describe('integration: core and tools without webhook', () => {
     await client.connect(transport)
     try {
       const active = await client.callTool({
-        name: 'order_events_fetch',
+        name: 'order_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(active.isError).toBeFalsy()
 
       now += 6_000
       const expired = await client.callTool({
-        name: 'order_events_fetch',
+        name: 'order_events_read_by_id',
         arguments: { id: ref.id },
       })
       expect(expired.isError).toBe(true)
@@ -202,11 +202,11 @@ describe('integration: core and tools without webhook', () => {
     const mcpHandler = createMcpHandler(({ authInfo }) => {
       const tenantId = authInfo?.clientId ?? 'anonymous'
       const keeper = createEventKeeper({
-        toolName: 'tenant_events_fetch',
+        toolName: 'tenant_events_read_by_id',
         store: scopeStore(tenantId),
       })
       const server = new McpServer({ name: 'tenant-server', version: '0.0.1' })
-      registerFetchTool(server, keeper)
+      registerReadTool(server, keeper)
       return server
     })
 
@@ -218,7 +218,7 @@ describe('integration: core and tools without webhook', () => {
     })
 
     const keeperA = createEventKeeper({
-      toolName: 'tenant_events_fetch',
+      toolName: 'tenant_events_read_by_id',
       store: scopeStore('tenant-a'),
     })
     const refA = await keeperA.keep({
@@ -235,14 +235,14 @@ describe('integration: core and tools without webhook', () => {
 
     try {
       const okA = await clientA.client.callTool({
-        name: 'tenant_events_fetch',
+        name: 'tenant_events_read_by_id',
         arguments: { id: refA.id },
       })
       expect(okA.isError).toBeFalsy()
       expect(okA.structuredContent).toMatchObject({ id: refA.id })
 
       const deniedB = await clientB.client.callTool({
-        name: 'tenant_events_fetch',
+        name: 'tenant_events_read_by_id',
         arguments: { id: refA.id },
       })
       expect(deniedB.isError).toBe(true)

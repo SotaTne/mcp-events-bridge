@@ -1,15 +1,15 @@
 # @mcp-events-bridge/tools
 
-## Fetch only
+## Read only by ID
 
 Add an ordinary MCP tool to an existing server.
 
 ```ts
 import { createEventKeeper } from '@mcp-events-bridge/core'
-import { registerFetchTool } from '@mcp-events-bridge/tools'
+import { registerReadTool } from '@mcp-events-bridge/tools'
 
-const keeper = createEventKeeper({ store, toolName: 'github_events_fetch' })
-registerFetchTool(server, keeper)
+const keeper = createEventKeeper({ store, toolName: 'github_events_read_by_id' })
+registerReadTool(server, keeper)
 ```
 
 Register once per server instance. Use a distinct `toolName` for each keeper visible to the agent. The name must match the `tool` field in the reference.
@@ -133,7 +133,7 @@ const bridge = createEventsBridge({
 })
 
 const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
-await bridge.fetch(id, authInfo) // only the caller's own events
+await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
 
@@ -163,6 +163,6 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 
 **Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
 
-Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `fetch`.
+Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
 The tools for subscribing are not available yet.

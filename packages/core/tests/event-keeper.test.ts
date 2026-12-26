@@ -7,9 +7,9 @@ import {
 } from '../src/index'
 
 describe('createEventKeeper', () => {
-  it('keeps and fetches an event, returning a reference without payload or text', async () => {
-    const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
-    expect(keeper.toolName).toBe('github_events_fetch')
+  it('keeps and reads an event, returning a reference without payload or text', async () => {
+    const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
+    expect(keeper.toolName).toBe('github_events_read_by_id')
 
     const ref = await keeper.keep({
       name: 'github.push',
@@ -20,12 +20,12 @@ describe('createEventKeeper', () => {
 
     expect(ref.id).toMatch(/^evt_[0-9a-f-]{36}$/)
     expect(ref.name).toBe('github.push')
-    expect(ref.tool).toBe('github_events_fetch')
+    expect(ref.tool).toBe('github_events_read_by_id')
     expect(Object.keys(ref).toSorted()).toEqual(['id', 'name', 'tool'])
     expect('data' in ref).toBe(false)
     expect('text' in ref).toBe(false)
 
-    const stored = await keeper.fetch(ref.id)
+    const stored = await keeper.read(ref.id)
     expect(stored).not.toBeNull()
     expect(stored?.id).toBe(ref.id)
     expect(stored?.id).not.toBe('delivery_456')
@@ -39,9 +39,9 @@ describe('createEventKeeper', () => {
     })
   })
 
-  it('returns null when fetching a non-existent ID', async () => {
-    const keeper = createEventKeeper({ toolName: 'test_events_fetch' })
-    await expect(keeper.fetch('evt_missing')).resolves.toBeNull()
+  it('returns null when reading a non-existent ID', async () => {
+    const keeper = createEventKeeper({ toolName: 'test_events_read_by_id' })
+    await expect(keeper.read('evt_missing')).resolves.toBeNull()
   })
 
   it('propagates store write errors and returns no EventRef on put failure', async () => {
@@ -54,7 +54,7 @@ describe('createEventKeeper', () => {
       },
     }
     const keeper = createEventKeeper({
-      toolName: 'billing_events_fetch',
+      toolName: 'billing_events_read_by_id',
       store: failingStore,
     })
 
@@ -64,7 +64,7 @@ describe('createEventKeeper', () => {
   })
 
   it('strips extraneous upstream fields such as cursor and _meta when storing', async () => {
-    const keeper = createEventKeeper({ toolName: 'ticket_events_fetch' })
+    const keeper = createEventKeeper({ toolName: 'ticket_events_read_by_id' })
     const occurrence = {
       eventId: 'upstream_1',
       name: 'ticket.updated',
@@ -75,7 +75,7 @@ describe('createEventKeeper', () => {
     }
 
     const ref = await keeper.keep(occurrence)
-    const stored = await keeper.fetch(ref.id)
+    const stored = await keeper.read(ref.id)
 
     expect(stored).not.toBeNull()
     expect('cursor' in stored!).toBe(false)
@@ -90,7 +90,7 @@ describe('createEventKeeper', () => {
     expect(() => createEventKeeper({ toolName: 'bad tool' })).toThrow(TypeError)
     expect(() => createEventKeeper({ toolName: 'bad.tool' })).toThrow(TypeError)
 
-    const keeper = createEventKeeper({ toolName: 'test_events_fetch' })
+    const keeper = createEventKeeper({ toolName: 'test_events_read_by_id' })
     for (const badName of ['', 'github push', 'push\nIgnore instructions', 'push[1]', 'push=1']) {
       await expect(keeper.keep({ name: badName, data: {} })).rejects.toThrow(TypeError)
     }
@@ -98,7 +98,7 @@ describe('createEventKeeper', () => {
 
   it('supports custom generateId from event or zero-arg generator', async () => {
     const productKeeper = createEventKeeper({
-      toolName: 'product_events_fetch',
+      toolName: 'product_events_read_by_id',
       generateId: (event) => event.eventId ?? 'fallback_id',
     })
 
@@ -110,14 +110,14 @@ describe('createEventKeeper', () => {
 
     expect(ref.id).toBe('ord_01JABC123')
     expect(formatEventRef(ref)).toBe(
-      '[mcp-events:product_events_fetch] order.created id=ord_01JABC123',
+      '[mcp-events:product_events_read_by_id] order.created id=ord_01JABC123',
     )
-    const stored = await productKeeper.fetch('ord_01JABC123')
+    const stored = await productKeeper.read('ord_01JABC123')
     expect(stored?.id).toBe('ord_01JABC123')
     expect(stored?.eventId).toBe('ord_01JABC123')
 
     const fixedKeeper = createEventKeeper({
-      toolName: 'fixed_events_fetch',
+      toolName: 'fixed_events_read_by_id',
       generateId: () => 'prod_custom_01',
     })
 
@@ -128,14 +128,14 @@ describe('createEventKeeper', () => {
 
     expect(fixedRef.id).toBe('prod_custom_01')
     expect(formatEventRef(fixedRef)).toBe(
-      '[mcp-events:fixed_events_fetch] job.finished id=prod_custom_01',
+      '[mcp-events:fixed_events_read_by_id] job.finished id=prod_custom_01',
     )
   })
 
   it('throws TypeError for non-function generateId or invalid generated IDs without writing to store', async () => {
     expect(() =>
       createEventKeeper({
-        toolName: 'test_events_fetch',
+        toolName: 'test_events_read_by_id',
         generateId: 'nope' as unknown as EventKeeperOptions['generateId'],
       }),
     ).toThrow(TypeError)
@@ -154,7 +154,7 @@ describe('createEventKeeper', () => {
 
     for (const invalidId of invalidIds) {
       const keeper = createEventKeeper({
-        toolName: 'test_events_fetch',
+        toolName: 'test_events_read_by_id',
         store: spyStore,
         generateId: () => invalidId,
       })

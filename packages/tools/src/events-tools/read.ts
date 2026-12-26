@@ -1,13 +1,13 @@
-import { FETCH_TOOL_NAME } from '../bridge/event-keeper-by-principal'
-import type { FetchOperations } from '../bridge/types'
-import { FETCH_TOOL_DESCRIPTION } from '../register-fetch-tool'
+import { READ_TOOL_NAME } from '../bridge/event-keeper-by-principal'
+import type { ReadOperations } from '../bridge/types'
+import { READ_TOOL_DESCRIPTION } from '../register-read-tool'
 import { readOnlyAnnotations, type EventsToolDefinition } from './definition'
 
-export function createFetchTool(bridge: FetchOperations): EventsToolDefinition {
+export function createReadTool(bridge: ReadOperations): EventsToolDefinition {
   return {
-    name: FETCH_TOOL_NAME,
-    title: 'Fetch Stored Event',
-    description: FETCH_TOOL_DESCRIPTION,
+    name: READ_TOOL_NAME,
+    title: 'Read Stored Event',
+    description: READ_TOOL_DESCRIPTION,
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'The ID from the notification.' } },
@@ -16,7 +16,7 @@ export function createFetchTool(bridge: FetchOperations): EventsToolDefinition {
     },
     annotations: readOnlyAnnotations,
     async execute({ id }, authInfo) {
-      const event = await bridge.fetch(id as string, authInfo)
+      const event = await bridge.read(id as string, authInfo)
       if (event === null) throw new Error('Event not found or expired.')
       return { ...event }
     },

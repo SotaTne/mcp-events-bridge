@@ -39,7 +39,7 @@ export interface SubscriptionOptions {
   /** Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID. */
   principalOf: (authInfo: AuthInfo | undefined) => string | null | undefined
   /**
-   * Holds delivered events until the agent fetches them. The bridge keeps users apart in it.
+   * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
    * Default: this process's memory, up to 1,000 events.
    */
   store?: EventStore
@@ -119,9 +119,9 @@ export interface SubscribeOperations {
   unsubscribe(target: SubscriptionTarget, authInfo: AuthInfo | undefined): Promise<void>
 }
 
-export interface FetchOperations {
+export interface ReadOperations {
   /** An event stored for the caller. `null` when there is none, or it is someone else's. */
-  fetch(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
+  read(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
 }
 
 /**
@@ -131,8 +131,8 @@ export interface FetchOperations {
  */
 export type EventsBridge<M extends BridgeMode> = ListOperations &
   ('poll' extends M ? PollOperations : unknown) &
-  ('push' extends M ? SubscribeOperations & FetchOperations : unknown)
+  ('push' extends M ? SubscribeOperations & ReadOperations : unknown)
 
 /** A bridge of any modes. The operations it has tell which. */
 export type AnyEventsBridge = ListOperations &
-  Partial<PollOperations & SubscribeOperations & FetchOperations>
+  Partial<PollOperations & SubscribeOperations & ReadOperations>

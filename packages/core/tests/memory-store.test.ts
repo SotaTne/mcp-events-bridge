@@ -8,16 +8,16 @@ import {
 
 describe('createMemoryStore', () => {
   it('isolates MemoryStore entries from caller mutation', async () => {
-    const keeper = createEventKeeper({ toolName: 'events_fetch', store: createMemoryStore() })
+    const keeper = createEventKeeper({ toolName: 'events_read_by_id', store: createMemoryStore() })
     const data = { repo: 'owner/repo', tags: ['a'] }
     const ref = await keeper.keep({ name: 'github.push', data })
     data.tags.push('mutated')
 
-    const first = await keeper.fetch(ref.id)
+    const first = await keeper.read(ref.id)
     expect(first?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
     ;(first!.data as { tags: string[] }).tags.push('mutated')
 
-    const second = await keeper.fetch(ref.id)
+    const second = await keeper.read(ref.id)
     expect(second?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
   })
 
