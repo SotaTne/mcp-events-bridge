@@ -1,18 +1,14 @@
-import { assertValidEventName, createMemoryStore } from '@mcp-events-bridge/core'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
-import { createPushSubscriber } from './push-subscriber'
+import { createPushOperations } from './push-operations'
 import type {
   AnyEventsBridge,
   CommonOptions,
   BridgeMode,
   EventsBridge,
   EventsBridgeOptions,
-  FetchOperations,
   ListOperations,
   PollOperations,
-  SubscribeOperations,
   SubscriptionOptions,
 } from './types'
 
@@ -49,7 +45,7 @@ export function createEventsBridge({
   return {
     ...createListOperations(pipeOptions, modes),
     ...(modes.includes('poll') && createPollOperations(pipeOptions)),
-    ...(modes.includes('push') && createPushOperations(pipeOptions, subscriptionOptions)),
+    ...(modes.includes('push') && createPushOperations({ ...pipeOptions, ...subscriptionOptions })),
   }
 }
 
@@ -84,71 +80,5 @@ function createPollOperations(pipeOptions: BridgePipeOptions): PollOperations {
       const params = { name, arguments: args, cursor, maxAgeMs, maxEvents }
       return createCallerPipe(pipeOptions, authInfo).poll(params)
     },
-  }
-}
-
-function createPushOperations(
-  { fetch, onError }: BridgePipeOptions,
-  {
-    principalOf,
-    store = createMemoryStore(),
-    notify,
-    onNotifyFail,
-    onSubscriptionEnd,
-  }: Partial<SubscriptionOptions>,
-): SubscribeOperations & FetchOperations {
-  // The types already ask for these. This is for callers without them.
-  if (!principalOf || !notify) {
-    throw new TypeError('The push mode needs principalOf and notify')
-  }
-
-  const keeper = createEventKeeperByPrincipal(store)
-  const subscriber = createPushSubscriber({
-    fetch,
-    onError,
-    async deliver(principal, { name, data, eventId, timestamp }) {
-      const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
-      try {
-        await notify(ref, { principal })
-      } catch (error) {
-        if (!onNotifyFail) throw error
-        await onNotifyFail(error as Error, { principal, ref })
-      }
-    },
-    reportEnd(end) {
-      if (onSubscriptionEnd) {
-        const tellApplication = async () => onSubscriptionEnd(end)
-        tellApplication().catch(onError)
-      } else if (end.error) onError(end.error)
-    },
-  })
-
-  function requirePrincipal(authInfo: AuthInfo | undefined): string {
-    const principal = principalOf!(authInfo)
-    if (!principal) throw new Error('This needs a caller the server can identify')
-    return principal
-  }
-
-  return {
-    async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo) {
-      // A name that cannot go into a reference would fail on every event instead.
-      assertValidEventName(name)
-      await subscriber.subscribe(
-        requirePrincipal(authInfo),
-        { name, arguments: args, cursor, maxAgeMs },
-        authInfo,
-      )
-      const expiresAt = authInfo?.expiresAt
-      return {
-        name,
-        refreshBefore: expiresAt === undefined ? null : new Date(expiresAt * 1000).toISOString(),
-      }
-    },
-    async unsubscribe({ name, arguments: args }, authInfo) {
-      if (!(await subscriber.unsubscribe(requirePrincipal(authInfo), { name, arguments: args }))) {
-        throw new Error(`Not subscribed to ${name} with these arguments`)
-      }
-    },
-    fetch: async (id, authInfo) => keeper.fetch(requirePrincipal(authInfo), id),
   }
 }
