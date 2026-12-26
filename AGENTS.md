@@ -1,1 +1,1 @@
-Read [docs/principles.md](docs/principles.md) before designing, naming or reviewing anything here, and [CONTRIBUTING.md](CONTRIBUTING.md) before changing code or tests.
+Read [docs/principles.md](docs/principles.md) and [docs/terms.md](docs/terms.md) before designing, naming or reviewing anything here, and [CONTRIBUTING.md](CONTRIBUTING.md) before changing code or tests.

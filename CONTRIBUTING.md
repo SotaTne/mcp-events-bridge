@@ -2,7 +2,7 @@
 
 Run `pnpm install`, then `pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm format:check` from the repository root. Each root command runs the matching script in every package. Tests and type checks read workspace packages from source, so they do not need a build first.
 
-Read the [design principles](docs/principles.md) (in Japanese), [architecture](docs/architecture.md) and [security guidance](docs/security.md). Describe the use case and how an application can remove the change later. Keep package-specific API details in that package's README.
+Read the [design principles](docs/principles.md) and [terms](docs/terms.md) (in Japanese), [architecture](docs/architecture.md) and [security guidance](docs/security.md). Describe the use case and how an application can remove the change later. Keep package-specific API details in that package's README.
 
 Update the English and Japanese root READMEs together, including roadmap changes. Check links and keep examples aligned across languages.
 
