@@ -1,9 +1,9 @@
-import type { SubscribeOperations, SubscriptionTarget } from '../bridge/types'
+import type { SubscribeOperations, SubscriptionTarget } from '../../bridge/types'
 import {
   subscriptionAnnotations,
   subscriptionTargetSchema,
   type EventsToolDefinition,
-} from './definition'
+} from '../definition'
 
 export function createUnsubscribeTool(bridge: SubscribeOperations): EventsToolDefinition {
   return {

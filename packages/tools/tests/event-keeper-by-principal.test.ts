@@ -1,7 +1,7 @@
 import { createMemoryStore } from '@mcp-events-bridge/core'
 import { expect, it, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from '../src/bridge/event-keeper-by-principal'
-import { createReadTool } from '../src/events-tools/read'
+import { createReadTool } from '../src/events-tools/tools/read'
 
 const event = { name: 'todo.created', data: { title: '牛乳を買う' } }
 

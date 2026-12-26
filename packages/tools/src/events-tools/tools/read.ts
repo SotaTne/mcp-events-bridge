@@ -1,7 +1,7 @@
-import { READ_TOOL_NAME } from '../bridge/event-keeper-by-principal'
-import type { ReadOperations } from '../bridge/types'
-import { READ_TOOL_DESCRIPTION } from '../register-read-tool'
-import { readOnlyAnnotations, type EventsToolDefinition } from './definition'
+import { READ_TOOL_NAME } from '../../bridge/event-keeper-by-principal'
+import type { ReadOperations } from '../../bridge/types'
+import { READ_TOOL_DESCRIPTION } from '../../register-read-tool'
+import { readOnlyAnnotations, type EventsToolDefinition } from '../definition'
 
 export function createReadTool(bridge: ReadOperations): EventsToolDefinition {
   return {

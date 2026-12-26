@@ -1,5 +1,5 @@
-import type { PollOperations, PollParams } from '../bridge/types'
-import { eventTypeProperties, readOnlyAnnotations, type EventsToolDefinition } from './definition'
+import type { PollOperations, PollParams } from '../../bridge/types'
+import { eventTypeProperties, readOnlyAnnotations, type EventsToolDefinition } from '../definition'
 
 export function createPollTool(bridge: PollOperations): EventsToolDefinition {
   return {

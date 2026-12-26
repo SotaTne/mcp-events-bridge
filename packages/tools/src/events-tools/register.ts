@@ -6,11 +6,11 @@ import type {
   SubscribeOperations,
 } from '../bridge/types'
 import type { EventsToolDefinition } from './definition'
-import { createListTool } from './list'
-import { createPollTool } from './poll'
-import { createReadTool } from './read'
-import { createSubscribeTool } from './subscribe'
-import { createUnsubscribeTool } from './unsubscribe'
+import { createListTool } from './tools/list'
+import { createPollTool } from './tools/poll'
+import { createReadTool } from './tools/read'
+import { createSubscribeTool } from './tools/subscribe'
+import { createUnsubscribeTool } from './tools/unsubscribe'
 
 /** The tools that let an agent use the bridge, as plain data. The bridge's modes decide which. */
 export function createEventsToolDefinitions(bridge: AnyEventsBridge): EventsToolDefinition[] {

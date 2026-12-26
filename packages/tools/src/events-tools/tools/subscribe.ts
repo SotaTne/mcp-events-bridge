@@ -1,10 +1,10 @@
-import { READ_TOOL_NAME } from '../bridge/event-keeper-by-principal'
-import type { SubscribeOperations, SubscriptionTarget } from '../bridge/types'
+import { READ_TOOL_NAME } from '../../bridge/event-keeper-by-principal'
+import type { SubscribeOperations, SubscriptionTarget } from '../../bridge/types'
 import {
   subscriptionAnnotations,
   subscriptionTargetSchema,
   type EventsToolDefinition,
-} from './definition'
+} from '../definition'
 
 export function createSubscribeTool(bridge: SubscribeOperations): EventsToolDefinition {
   return {
