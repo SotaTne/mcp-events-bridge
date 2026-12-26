@@ -1,6 +1,6 @@
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createPushOperations } from './push-operations'
+import { createSubscriptionOperations } from './subscription-operations'
 import type {
   AnyEventsBridge,
   CommonOptions,
@@ -45,7 +45,8 @@ export function createEventsBridge({
   return {
     ...createListOperations(pipeOptions, modes),
     ...(modes.includes('poll') && createPollOperations(pipeOptions)),
-    ...(modes.includes('push') && createPushOperations({ ...pipeOptions, ...subscriptionOptions })),
+    ...(modes.includes('push') &&
+      createSubscriptionOperations({ ...pipeOptions, ...subscriptionOptions })),
   }
 }
 

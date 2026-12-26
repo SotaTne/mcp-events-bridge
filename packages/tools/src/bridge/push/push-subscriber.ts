@@ -1,8 +1,8 @@
 import { createEventPipe, type PushStream } from '@mcp-events-bridge/pipe'
 import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { subscriptionKey } from './subscription-key'
-import type { SubscribeParams, SubscriptionEnd, SubscriptionTarget } from './types'
+import { subscriptionKey } from '../subscription-key'
+import type { SubscribeParams, SubscriptionEnd, SubscriptionTarget } from '../types'
 
 interface PushSubscriberOptions {
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
