@@ -1,16 +1,40 @@
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server'
-import type { EventsBridge } from '../bridge/types'
+import type {
+  AnyEventsBridge,
+  PollOperations,
+  ReadOperations,
+  SubscribeOperations,
+} from '../bridge/types'
 import type { EventsToolDefinition } from './definition'
 import { createListTool } from './list'
 import { createPollTool } from './poll'
+import { createReadTool } from './read'
+import { createSubscribeTool } from './subscribe'
+import { createUnsubscribeTool } from './unsubscribe'
 
-/** The tools that let an agent use the bridge, as plain data. */
-export function createEventsToolDefinitions(bridge: EventsBridge<'poll'>): EventsToolDefinition[] {
-  return [createListTool(bridge), createPollTool(bridge)]
+/** The tools that let an agent use the bridge, as plain data. The bridge's modes decide which. */
+export function createEventsToolDefinitions(bridge: AnyEventsBridge): EventsToolDefinition[] {
+  return [
+    createListTool(bridge),
+    ...(canPoll(bridge) ? [createPollTool(bridge)] : []),
+    ...(canSubscribe(bridge)
+      ? [createSubscribeTool(bridge), createUnsubscribeTool(bridge), createReadTool(bridge)]
+      : []),
+  ]
+}
+
+function canPoll(bridge: AnyEventsBridge): bridge is AnyEventsBridge & PollOperations {
+  return bridge.poll !== undefined
+}
+
+function canSubscribe(
+  bridge: AnyEventsBridge,
+): bridge is AnyEventsBridge & SubscribeOperations & ReadOperations {
+  return bridge.subscribe !== undefined
 }
 
 /** Registers those tools. Call it once per server instance. */
-export function registerEventsTools(server: McpServer, bridge: EventsBridge<'poll'>): void {
+export function registerEventsTools(server: McpServer, bridge: AnyEventsBridge): void {
   for (const { name, inputSchema, execute, ...toolConfig } of createEventsToolDefinitions(bridge)) {
     server.registerTool(
       name,
