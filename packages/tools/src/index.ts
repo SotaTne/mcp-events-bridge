@@ -13,6 +13,8 @@ export type {
   SubscriptionEnd,
   SubscriptionOptions,
   SubscriptionTarget,
+  WebhookOperations,
+  WebhookOptions,
 } from './bridge/types'
 export { READ_TOOL_DESCRIPTION, registerReadTool } from './register-read-tool'
 export type { EventsToolDefinition } from './events-tools/definition'

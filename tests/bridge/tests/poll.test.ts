@@ -108,6 +108,12 @@ it('modes は 1 つ以上必要で、必要な設定と使える操作は modes 
   // @ts-expect-error push の設定は、push を選んだときだけ書ける
   createEventsBridge({ modes: ['poll'], fetch, ...push, notify() {} })
 
+  const webhook = { ...push, webhookMasterSecret: 'a-master-secret-of-32-characters' }
+  // @ts-expect-error webhook には webhookMasterSecret も要る
+  expect(() => createEventsBridge({ modes: ['webhook'], fetch, ...push })).toThrow('masterSecret')
+  // @ts-expect-error 購読の届き方は、まだ 1 つしか選べない
+  createEventsBridge({ modes: ['webhook', 'push'], fetch, ...webhook })
+
   const names = (bridge: object) => Object.keys(bridge)
   const both = createEventsBridge({ modes: ['push', 'poll'], fetch, ...push })
   expect(names(both)).toEqual(['list', 'poll', 'subscribe', 'unsubscribe', 'read'])
@@ -116,6 +122,8 @@ it('modes は 1 つ以上必要で、必要な設定と使える操作は modes 
   // @ts-expect-error poll だけなら購読はできない
   expect(pollOnly.subscribe).toBeUndefined()
   const pushOnly = createEventsBridge({ modes: ['push'], fetch, ...push })
+  // @ts-expect-error webhook の送り口は、webhook を選んだときだけある
+  expect(pushOnly.createWebhookSender).toBeUndefined()
   // @ts-expect-error push だけなら poll はできない
   expect(pushOnly.poll).toBeUndefined()
 })

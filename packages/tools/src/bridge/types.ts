@@ -5,12 +5,20 @@ import type {
   PollEventsResult,
 } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import type { WebhookSender } from '@modelcontextprotocol/server/ext/events'
 
 // The bridge's public types. They must not mention Pipe, which is private: users of the
 // published package could not resolve it.
 
 /** A way for the agent to get events. The modes of a bridge decide which operations it has. */
-export type BridgeMode = 'poll' | 'push'
+export type BridgeMode = 'poll' | 'push' | 'webhook'
+
+/** `T` when one of the modes subscribes. */
+type WhenSubscribing<M extends BridgeMode, T> = 'push' extends M
+  ? T
+  : 'webhook' extends M
+    ? T
+    : unknown
 
 /** Every mode of `M` exactly once, in any order. So the types never promise a mode left out. */
 type ExactModes<M extends BridgeMode, Next extends M = M> = [M] extends [never]
@@ -75,7 +83,8 @@ export interface SubscriptionEnd extends SubscriptionTarget {
   principal: string
   /**
    * - `unsubscribed`: the principal asked for it.
-   * - `expired`: their credentials ended. Noticed at the next event or reconnection.
+   * - `expired`: their credentials ended. Noticed at the next event or reconnection. Only with
+   *   `push`: a webhook subscription expires on the server, which tells nobody.
    * - `terminated`: the server ended it or refused to go on. `error` says why.
    */
   reason: 'unsubscribed' | 'expired' | 'terminated'
@@ -86,7 +95,17 @@ export type EventsBridgeOptions<M extends BridgeMode> = {
   /** What the bridge offers, at least one. It decides the other options and the operations. */
   modes: ExactModes<M>
 } & OptionsForEveryMode &
-  ('push' extends M ? SubscriptionOptions : unknown)
+  WhenSubscribing<M, SubscriptionOptions> &
+  ('webhook' extends M ? WebhookOptions : unknown)
+
+export interface WebhookOptions {
+  /**
+   * Every webhook's signing secret is computed from this one. At least 32 random characters,
+   * the same in every process, kept like a password. Changing it stops the subscriptions made
+   * with the old one until they are renewed.
+   */
+  webhookMasterSecret: string
+}
 
 export type PollParams = Pick<
   PollEventsRequestParams,
@@ -127,6 +146,15 @@ export interface SubscribeOperations {
   unsubscribe(target: SubscriptionTarget, authInfo: AuthInfo | undefined): Promise<void>
 }
 
+export interface WebhookOperations {
+  /**
+   * The `webhookSender` for the server's `EventsExtension`. It hands the webhooks of this
+   * bridge's subscriptions to the bridge in process. Others go to `passthrough`, or fail as
+   * connection_refused without it.
+   */
+  createWebhookSender(options?: { passthrough?: WebhookSender | undefined }): WebhookSender
+}
+
 export interface ReadOperations {
   /** An event stored for the caller. `null` when there is none, or it is someone else's. */
   read(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
@@ -139,8 +167,9 @@ export interface ReadOperations {
  */
 export type EventsBridge<M extends BridgeMode> = ListOperations &
   ('poll' extends M ? PollOperations : unknown) &
-  ('push' extends M ? SubscribeOperations & ReadOperations : unknown)
+  WhenSubscribing<M, SubscribeOperations & ReadOperations> &
+  ('webhook' extends M ? WebhookOperations : unknown)
 
 /** A bridge of any modes. The operations it has tell which. */
 export type AnyEventsBridge = ListOperations &
-  Partial<PollOperations & SubscribeOperations & ReadOperations>
+  Partial<PollOperations & SubscribeOperations & ReadOperations & WebhookOperations>

@@ -91,15 +91,15 @@ const bridge = createEventsBridge({
 })
 ```
 
-`modes` says what the bridge offers: `poll`, `push` or both. An agent sees only the tools that work with them.
+`modes` says what the bridge offers: `poll`, and `push` or `webhook` to subscribe. An agent sees only the tools that work with them.
 
 | Tool | Mode | Input | Result |
 | --- | --- | --- | --- |
 | events_list | Any | None | Every event type the caller can use, with its schemas |
 | events_poll | `poll` | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
-| events_subscribe | `push` | name, and optionally arguments | `refreshBefore`, when the subscription ends |
-| events_unsubscribe | `push` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
-| events_read_by_id | `push` | The id from a notification | The stored event |
+| events_subscribe | `push`, `webhook` | name, and optionally arguments | `refreshBefore`, when the subscription ends |
+| events_unsubscribe | `push`, `webhook` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
+| events_read_by_id | `push`, `webhook` | The id from a notification | The stored event |
 
 The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
 
@@ -160,7 +160,7 @@ The bridge does not retry a notification. It waits for `onNotifyFail` before the
 | Reason | When |
 | --- | --- |
 | `unsubscribed` | The caller unsubscribed |
-| `expired` | The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
+| `expired` | Only with `push`. The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
 | `terminated` | The server ended the subscription or refused to go on. `error` says why |
 
 Reconnecting after a dropped connection is not an end, and neither is subscribing again.
@@ -170,3 +170,41 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
 `events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. To start elsewhere, call `bridge.subscribe` with a `cursor`.
+
+### Subscribe by webhook
+
+With `webhook`, the server remembers the subscriptions and the bridge remembers nothing. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Two things are added: a master secret, and the sender that hands this bridge its webhooks.
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['webhook'],
+  fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
+  principalOf,
+  store, // shared by every process
+  notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
+  webhookMasterSecret, // openssl rand -base64 32
+})
+const events = new EventsExtension({
+  getPrincipal,
+  webhookTtlMs: 30 * 24 * 60 * 60 * 1000,
+  webhookStore, // shared by every process
+  webhookSender: bridge.createWebhookSender({ passthrough: realSender }),
+})
+```
+
+`passthrough` sends the webhooks of clients that support MCP Events themselves. Leave it out if there are none. No webhook of the bridge touches the network, so there is no route to add.
+
+| | `push` | `webhook` |
+| --- | --- | --- |
+| Runs in | A long-lived process | Any process |
+| After a restart | Subscriptions are gone | They go on |
+| `refreshBefore` | When the credentials end | After the server's `webhookTtlMs`, whenever the credentials end |
+| When it expires | `onSubscriptionEnd` with `expired` | Nobody is told. The server just stops |
+| An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
+| Order of events | Kept | Not guaranteed |
+
+The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. The URL takes 2,048 characters, so very long arguments are refused.
+
+The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
+
+`modes` takes either `push` or `webhook` for now, not both.

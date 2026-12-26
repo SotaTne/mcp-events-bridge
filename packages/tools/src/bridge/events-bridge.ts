@@ -10,12 +10,14 @@ import type {
   OptionsForEveryMode,
   PollOperations,
   SubscriptionOptions,
+  WebhookOptions,
 } from './types'
 
 type BridgePipeOptions = Required<OptionsForEveryMode>
 
 /** What the overloads have in common. They say which modes need which options. */
-interface AnyEventsBridgeOptions extends OptionsForEveryMode, Partial<SubscriptionOptions> {
+interface AnyEventsBridgeOptions
+  extends OptionsForEveryMode, Partial<SubscriptionOptions & WebhookOptions> {
   modes: readonly BridgeMode[]
 }
 
@@ -34,6 +36,10 @@ export function createEventsBridge(options: EventsBridgeOptions<'push'>): Events
 export function createEventsBridge(
   options: EventsBridgeOptions<'poll' | 'push'>,
 ): EventsBridge<'poll' | 'push'>
+export function createEventsBridge(options: EventsBridgeOptions<'webhook'>): EventsBridge<'webhook'>
+export function createEventsBridge(
+  options: EventsBridgeOptions<'poll' | 'webhook'>,
+): EventsBridge<'poll' | 'webhook'>
 export function createEventsBridge({
   modes,
   fetch,
@@ -44,8 +50,8 @@ export function createEventsBridge({
   return {
     ...createListOperations(pipeOptions, modes),
     ...(modes.includes('poll') && createPollOperations(pipeOptions)),
-    ...(modes.includes('push') &&
-      createSubscriptionOperations({ ...pipeOptions, ...subscriptionOptions })),
+    ...(modes.some((mode) => mode !== 'poll') &&
+      createSubscriptionOperations(modes, { ...pipeOptions, ...subscriptionOptions })),
   }
 }
 

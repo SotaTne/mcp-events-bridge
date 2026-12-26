@@ -6,27 +6,34 @@ import {
   type EventKeeperByPrincipal,
 } from './event-keeper-by-principal'
 import { createPushSubscriber } from './push/push-subscriber'
+import { createWebhookSubscriber } from './webhook/webhook-subscriber'
 import type {
+  BridgeMode,
   OptionsForEveryMode,
   ReadOperations,
   SubscribeOperations,
   SubscriptionEnd,
   SubscriptionOptions,
+  WebhookOperations,
+  WebhookOptions,
 } from './types'
 
-export function createSubscriptionOperations({
-  fetch,
-  onError,
-  principalOf,
-  store = createMemoryStore(),
-  notify,
-  onNotifyFail,
-  onSubscriptionEnd,
-}: Required<OptionsForEveryMode> & Partial<SubscriptionOptions>): SubscribeOperations &
-  ReadOperations {
+export function createSubscriptionOperations(
+  modes: readonly BridgeMode[],
+  {
+    fetch,
+    onError,
+    principalOf,
+    store = createMemoryStore(),
+    notify,
+    onNotifyFail,
+    onSubscriptionEnd,
+    webhookMasterSecret,
+  }: Required<OptionsForEveryMode> & Partial<SubscriptionOptions & WebhookOptions>,
+): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
   // The types already ask for these. This is for callers without them.
   if (!principalOf || !notify) {
-    throw new TypeError('The push mode needs principalOf and notify')
+    throw new TypeError('The push and webhook modes need principalOf and notify')
   }
 
   const requirePrincipal = async (authInfo: AuthInfo | undefined): Promise<string> => {
@@ -35,13 +42,17 @@ export function createSubscriptionOperations({
     return principal
   }
   const keeper = createEventKeeperByPrincipal(store)
-  const subscriber = createPushSubscriber({
+  const subscriberOptions = {
     fetch,
     onError,
-    deliver: (principal, event) =>
-      keepAndNotify(principal, event, { keeper, notify, onNotifyFail }),
-    reportEnd: (end) => reportEnd(end, { onSubscriptionEnd, onError }),
-  })
+    deliver: (principal: string, event: EventOccurrence) =>
+      keepAndNotify(principal, event, { keeper, notify, onNotifyFail, onError }),
+    reportEnd: (end: SubscriptionEnd) => reportEnd(end, { onSubscriptionEnd, onError }),
+  }
+  const webhookSubscriber =
+    modes.includes('webhook') &&
+    createWebhookSubscriber({ ...subscriberOptions, masterSecret: webhookMasterSecret! })
+  const subscriber = webhookSubscriber || createPushSubscriber(subscriberOptions)
 
   return {
     async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo) {
@@ -56,15 +67,16 @@ export function createSubscriptionOperations({
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
       const principal = await requirePrincipal(authInfo)
-      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }))) {
+      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }, authInfo))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
     read: async (id, authInfo) => keeper.read(await requirePrincipal(authInfo), id),
+    ...(webhookSubscriber && { createWebhookSender: webhookSubscriber.createWebhookSender }),
   }
 }
 
-/** Rejects when the event could not be kept, or when nobody takes the failure to notify. */
+/** Rejects only when the event could not be kept, since sending it again helps only then. */
 async function keepAndNotify(
   principal: string,
   { name, data, eventId, timestamp }: EventOccurrence,
@@ -72,14 +84,17 @@ async function keepAndNotify(
     keeper,
     notify,
     onNotifyFail,
-  }: Pick<SubscriptionOptions, 'notify' | 'onNotifyFail'> & { keeper: EventKeeperByPrincipal },
+    onError,
+  }: Pick<SubscriptionOptions, 'notify' | 'onNotifyFail'> &
+    Pick<Required<OptionsForEveryMode>, 'onError'> & { keeper: EventKeeperByPrincipal },
 ): Promise<void> {
   const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
   try {
     await notify(ref, { principal })
   } catch (error) {
-    if (!onNotifyFail) throw error
-    await onNotifyFail(error as Error, { principal, ref })
+    if (!onNotifyFail) return onError(error as Error)
+    const tellApplication = async () => onNotifyFail(error as Error, { principal, ref })
+    await tellApplication().catch(onError)
   }
 }
 
