@@ -70,7 +70,7 @@ A host with no receiver goes to `passthrough`, or fails as `connection_refused` 
 
 ## Events bridge
 
-Let an agent that does not support MCP Events list and poll them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
+Let an agent that does not support MCP Events list, poll and subscribe to them with ordinary tools. Create the bridge once with a way to reach your MCP server, then register its tools on every server instance.
 
 ```ts
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -91,12 +91,15 @@ const bridge = createEventsBridge({
 })
 ```
 
-`modes` says what the bridge offers: `poll`, `push` or both. The tools cover `poll` so far.
+`modes` says what the bridge offers: `poll`, `push` or both. An agent sees only the tools that work with them.
 
-| Tool | Input | Result |
-| --- | --- | --- |
-| events_list | None | Every event type the caller can poll, with its schemas |
-| events_poll | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
+| Tool | Mode | Input | Result |
+| --- | --- | --- | --- |
+| events_list | Any | None | Every event type the caller can use, with its schemas |
+| events_poll | `poll` | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
+| events_subscribe | `push` | name, and optionally arguments | `refreshBefore`, when the subscription ends |
+| events_unsubscribe | `push` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
+| events_read_by_id | `push` | The id from a notification | The stored event |
 
 The first poll starts from now. An event type without replay returns a null cursor and keeps only a short-lived position on the server, so poll it at least every few minutes.
 
@@ -132,6 +135,7 @@ const bridge = createEventsBridge({
   },
 })
 
+// What events_subscribe, events_read_by_id and events_unsubscribe do for an agent.
 const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
 await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
@@ -165,4 +169,4 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 
 Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
-The tools for subscribing are not available yet.
+`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. To start elsewhere, call `bridge.subscribe` with a `cursor`.

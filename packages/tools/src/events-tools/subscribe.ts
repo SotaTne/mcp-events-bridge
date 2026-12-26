@@ -1,0 +1,20 @@
+import { READ_TOOL_NAME } from '../bridge/event-keeper-by-principal'
+import type { SubscribeOperations, SubscriptionTarget } from '../bridge/types'
+import {
+  subscriptionAnnotations,
+  subscriptionTargetSchema,
+  type EventsToolDefinition,
+} from './definition'
+
+export function createSubscribeTool(bridge: SubscribeOperations): EventsToolDefinition {
+  return {
+    name: 'events_subscribe',
+    title: 'Subscribe to Events',
+    description: `Be notified when events of a type happen, starting from now. Each notification carries an ID to read with ${READ_TOOL_NAME}. The subscription ends at refreshBefore, or has no set end if that is null. To keep it, subscribe again with the same name and arguments before then. That moves refreshBefore only if your credentials were renewed.`,
+    inputSchema: subscriptionTargetSchema,
+    annotations: subscriptionAnnotations,
+    async execute(args, authInfo) {
+      return { ...(await bridge.subscribe(args as unknown as SubscriptionTarget, authInfo)) }
+    },
+  }
+}

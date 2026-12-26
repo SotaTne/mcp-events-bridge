@@ -21,3 +21,28 @@ export const readOnlyAnnotations: ToolAnnotations = {
   idempotentHint: true,
   openWorldHint: false,
 }
+
+/** They change what the agent is told about, never the events or anything else on the server. */
+export const subscriptionAnnotations: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+
+/** What says which event type, and which of its events. */
+export const eventTypeProperties = {
+  name: { type: 'string', description: 'An event type from events_list.' },
+  arguments: {
+    type: 'object',
+    description: "Arguments that match the event type's inputSchema.",
+  },
+}
+
+/** The same for subscribing and unsubscribing: these two find the subscription again. */
+export const subscriptionTargetSchema = {
+  type: 'object',
+  properties: eventTypeProperties,
+  required: ['name'],
+  additionalProperties: false,
+}

@@ -2,10 +2,12 @@ import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotoco
 import { EventsError, EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import {
   createEventsBridge,
+  registerEventsTools,
   type SubscriptionEnd,
   type SubscriptionOptions,
 } from '@mcp-events-bridge/tools'
 import { z } from 'zod/v4'
+import { connectAgent } from './server'
 
 const principalOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId
 
@@ -23,9 +25,11 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     onSubscribe: ({ subscriptionId }) => void open.add(subscriptionId),
     onUnsubscribe: ({ subscriptionId }) => void open.delete(subscriptionId),
   })
-  const mcpHandler = createMcpHandler(
-    () => new McpServer({ name: 'todo', version: '1' }, { extensions: [events] }),
-  )
+  const mcpHandler = createMcpHandler(() => {
+    const server = new McpServer({ name: 'todo', version: '1' }, { extensions: [events] })
+    registerEventsTools(server, bridge)
+    return server
+  })
 
   let connection = new AbortController()
   const requests: Request[] = []
@@ -51,6 +55,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
 
   return {
     bridge,
+    connectAgent: (user: string) => connectAgent(mcpHandler, user),
     notified,
     ends,
     errors,
