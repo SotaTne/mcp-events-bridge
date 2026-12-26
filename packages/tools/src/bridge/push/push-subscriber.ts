@@ -1,15 +1,14 @@
 import { createEventPipe, type PushStream } from '@mcp-events-bridge/pipe'
-import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
-import type { SubscribeParams, SubscriptionEnd, SubscriptionTarget } from '../types'
-
-interface PushSubscriberOptions {
-  fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
-  deliver: (principal: string, event: EventOccurrence) => Promise<void>
-  reportEnd: (end: SubscriptionEnd) => void
-  onError: (error: Error) => void
-}
+import type { Subscriber } from '../subscription-operations'
+import type {
+  OptionsForEveryMode,
+  SubscribeParams,
+  SubscriptionEnd,
+  SubscriptionTarget,
+} from '../types'
 
 interface Subscription {
   readonly key: string
@@ -34,7 +33,7 @@ export function createPushSubscriber({
   deliver,
   reportEnd,
   onError,
-}: PushSubscriberOptions) {
+}: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
   // A subscription lasts while the map holds it.
   const subscriptions = new Map<string, Subscription>()
 
@@ -122,7 +121,6 @@ export function createPushSubscriber({
     return { expiresAt: subscription.expiresAt }
   }
 
-  /** False when there is no such subscription. */
   async function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
     const subscription = subscriptions.get(subscriptionKey(principal, target))
     if (!subscription) return false

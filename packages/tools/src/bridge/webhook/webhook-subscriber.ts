@@ -1,21 +1,23 @@
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import { ProtocolError } from '@modelcontextprotocol/client'
-import { EventsError, type EventOccurrence } from '@modelcontextprotocol/client/ext/events'
+import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import type { WebhookSender } from '@modelcontextprotocol/server/ext/events'
 import { createWebhookRouter } from '../../webhook/router'
 import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
-import type { SubscribeParams, SubscriptionEnd, SubscriptionTarget } from '../types'
+import type { EventDelivery } from '../event-delivery'
+import type { Subscriber } from '../subscription-operations'
+import type {
+  OptionsForEveryMode,
+  SubscribeParams,
+  SubscriptionTarget,
+  WebhookOperations,
+} from '../types'
 import { subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
 
-interface WebhookSubscriberOptions {
-  fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
+interface WebhookSubscriberOptions extends Required<OptionsForEveryMode>, EventDelivery {
   masterSecret: string
-  deliver: (principal: string, event: EventOccurrence) => Promise<void>
-  reportEnd: (end: SubscriptionEnd) => void
-  onError: (error: Error) => void
 }
 
 /**
@@ -29,7 +31,7 @@ export function createWebhookSubscriber({
   deliver,
   reportEnd,
   onError,
-}: WebhookSubscriberOptions) {
+}: WebhookSubscriberOptions): Subscriber & WebhookOperations {
   const secrets = deriveWebhookSecrets(masterSecret)
   const router = createWebhookRouter()
   router.attach(WEBHOOK_URL_HOSTS, receive)
@@ -68,7 +70,6 @@ export function createWebhookSubscriber({
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
   }
 
-  /** False when there is no such subscription. */
   async function unsubscribe(
     principal: string,
     target: SubscriptionTarget,
@@ -88,8 +89,7 @@ export function createWebhookSubscriber({
   return {
     subscribe,
     unsubscribe,
-    createWebhookSender: (options: { passthrough?: WebhookSender | undefined } = {}) =>
-      createWebhookSender({ router, ...options }),
+    createWebhookSender: (options) => createWebhookSender({ router, ...options }),
   }
 }
 
