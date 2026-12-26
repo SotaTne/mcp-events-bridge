@@ -16,6 +16,8 @@ interface Subscription {
   readonly principal: string
   readonly target: SubscriptionTarget
   readonly authInfo: AuthInfo | undefined
+  /** When the credentials end, and the subscription with them. `null` means never. */
+  readonly expiresAt: Date | null
   /** Until then there is no end to report: the caller learns that the start failed. */
   started: boolean
   /** Missing while it is being opened. */
@@ -52,7 +54,7 @@ export function createPushSubscriber({
     const pipe = createEventPipe({
       async fetch(request) {
         // Pipe reopens a dropped stream by itself, and would retry these credentials forever.
-        if (isExpired(subscription.authInfo)) {
+        if (isExpired(subscription)) {
           void endSubscription(subscription, { reason: 'expired' })
           throw new Error('The credentials have expired')
         }
@@ -70,7 +72,7 @@ export function createPushSubscriber({
   async function deliverEvents(subscription: Subscription, stream: PushStream): Promise<void> {
     try {
       for await (const event of stream) {
-        if (isExpired(subscription.authInfo)) {
+        if (isExpired(subscription)) {
           void endSubscription(subscription, { reason: 'expired' })
         }
         if (!isActive(subscription)) return
@@ -86,7 +88,7 @@ export function createPushSubscriber({
     principal: string,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
-  ): Promise<void> {
+  ): Promise<Pick<Subscription, 'expiresAt'>> {
     const target = { name: params.name, arguments: params.arguments }
     const key = subscriptionKey(principal, target)
     const previous = subscriptions.get(key)
@@ -95,6 +97,7 @@ export function createPushSubscriber({
       principal,
       target,
       authInfo,
+      expiresAt: authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000),
       started: previous !== undefined,
       cursor: params.cursor ?? previous?.cursor ?? null,
     }
@@ -116,6 +119,7 @@ export function createPushSubscriber({
     subscription.stream = stream
     subscription.cursor = stream.cursor
     void deliverEvents(subscription, stream)
+    return { expiresAt: subscription.expiresAt }
   }
 
   /** False when there is no such subscription. */
@@ -129,6 +133,6 @@ export function createPushSubscriber({
   return { subscribe, unsubscribe }
 }
 
-function isExpired(authInfo: AuthInfo | undefined): boolean {
-  return authInfo?.expiresAt !== undefined && authInfo.expiresAt * 1000 <= Date.now()
+function isExpired({ expiresAt }: Subscription): boolean {
+  return expiresAt !== null && expiresAt.getTime() <= Date.now()
 }
