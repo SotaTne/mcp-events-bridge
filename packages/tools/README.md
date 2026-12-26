@@ -126,6 +126,7 @@ const bridge = createEventsBridge({
   principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
+  onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),
   onSubscriptionEnd: ({ principal, name, reason }) => {
     if (reason === 'terminated') return sendMessage(principal, `No more ${name} events`)
   },
@@ -138,6 +139,18 @@ await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 
 Subscribing again with the same name and arguments replaces the subscription, goes on from where it was and takes the new credentials. Do so before `refreshBefore` to keep it. That is when the caller's credentials end, or `null` when they have no `expiresAt`.
 
+`onNotifyFail` and `onSubscriptionEnd` are both optional, and tell you different things:
+
+| | `onNotifyFail` | `onSubscriptionEnd` | `onError` |
+| --- | --- | --- | --- |
+| What happened | `notify` failed for **one event** | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
+| Do more events come? | Yes | No, until the caller subscribes again | Yes, if the subscription is still there |
+| Says whose it is | Yes | Yes | No |
+| What to do | Send the `ref` again. The event is still stored | Tell the principal, if the reason calls for it | Log it |
+| When left out | The error goes to `onError` | The `error` of a `terminated` one goes to `onError` | `console.error` |
+
+The bridge does not retry a notification. It waits for `onNotifyFail` before the next event, so queue a retry there rather than wait for it.
+
 `onSubscriptionEnd` runs when no more events will come. The `reason` is one of:
 
 | Reason | When |
@@ -146,7 +159,7 @@ Subscribing again with the same name and arguments replaces the subscription, go
 | `expired` | The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
 | `terminated` | The server ended the subscription or refused to go on. `error` says why |
 
-Without `onSubscriptionEnd`, that `error` goes to `onError`. Reconnecting after a dropped connection is not an end, and neither is subscribing again.
+Reconnecting after a dropped connection is not an end, and neither is subscribing again.
 
 **Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
 

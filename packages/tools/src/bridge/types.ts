@@ -29,7 +29,7 @@ export interface CommonOptions<M extends BridgeMode> {
   fetch: (request: Request, authInfo: AuthInfo | undefined) => Promise<Response>
   /**
    * Told of failures that nobody waits for: a connection that is retried or fails to close,
-   * an event that could not be stored or passed to `notify`. A call that fails rejects instead.
+   * an event that could not be stored. A call that fails rejects instead.
    * Default: `console.error`.
    */
   onError?: (error: Error) => void
@@ -46,9 +46,19 @@ export interface SubscriptionOptions {
   /** Tells the principal about a stored event. The reference carries an ID, never the data. */
   notify: (ref: EventRef, to: { principal: string }) => void | Promise<void>
   /**
-   * A subscription made through this bridge ended, so no more events come. Tell the
-   * principal from here if `reason` calls for it. Reconnecting and renewing do not count as
-   * an end. Default: the `error` of a terminated one goes to `onError`.
+   * `notify` failed for one event. More events still come, unlike after `onSubscriptionEnd`.
+   * The event stays stored, so its `ref` can be sent again. The bridge does not retry, and
+   * waits for this before the next event. Default: the error goes to `onError`.
+   */
+  onNotifyFail?: (
+    error: Error,
+    failed: { principal: string; ref: EventRef },
+  ) => void | Promise<void>
+  /**
+   * A subscription made through this bridge ended, so no more events come. A single failed
+   * notification does not end one: see `onNotifyFail`. Tell the principal from here if
+   * `reason` calls for it. Reconnecting and renewing do not count as an end. Default: the
+   * `error` of a terminated one goes to `onError`.
    *
    * An event's own `onUnsubscribe` cannot replace this. It also runs for clients that do not
    * use the bridge, and nothing in it tells the two apart, so it cannot know whom to tell.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createPushApp } from '../app/push'
 import { authOf } from '../app/server'
 
@@ -89,19 +89,50 @@ describe('同じ内容で購読し直す', () => {
   })
 })
 
-const failure = new Error('down')
-it.each([
-  ['保存', { store: { put: vi.fn().mockRejectedValueOnce(failure), get: async () => null } }],
-  ['通知', { notify: vi.fn().mockRejectedValueOnce(failure) }],
-])('%sに失敗したら onError に知らせ、次のイベントへ進む。購読は終わらない', async (_, options) => {
-  const { bridge, emit, errors, ends } = createPushApp(options)
-  await bridge.subscribe(target, alice)
-  await emit('alice', '失敗')
-  await emit('alice', '次')
-  const tried = 'store' in options ? options.store!.put : options.notify
-  await vi.waitFor(() => expect(tried).toHaveBeenCalledTimes(2))
-  expect(errors).toEqual([failure])
-  expect(ends).toEqual([])
+describe('1 件の失敗。次のイベントは届き、購読は終わらない', () => {
+  /** 1 件目は失敗し、2 件目は通る。 */
+  async function emitTwo(options: Parameters<typeof createPushApp>[0], tried: Mock) {
+    const app = createPushApp(options)
+    await app.bridge.subscribe(target, alice)
+    await app.emit('alice', '失敗')
+    await app.emit('alice', '次')
+    await vi.waitFor(() => expect(tried).toHaveBeenCalledTimes(2))
+    expect(app.ends).toEqual([])
+    return app
+  }
+  const failure = new Error('down')
+
+  it('通知の失敗は onNotifyFail に届き、その ref でイベントを取り出せる', async () => {
+    const notify = vi.fn().mockRejectedValueOnce(failure)
+    const onNotifyFail = vi.fn()
+    const { bridge, errors } = await emitTwo({ notify, onNotifyFail }, notify)
+    const [ref] = notify.mock.calls[0]!
+    expect(onNotifyFail.mock.calls).toEqual([[failure, { principal: 'alice', ref }]])
+    expect((await bridge.fetch(ref.id, alice))?.data).toMatchObject({ title: '失敗' })
+    expect(errors).toEqual([])
+  })
+
+  it('onNotifyFail を省略すると、通知の失敗は onError に届く', async () => {
+    const notify = vi.fn().mockRejectedValueOnce(failure)
+    const { errors } = await emitTwo({ notify }, notify)
+    expect(errors).toEqual([failure])
+  })
+
+  it('onNotifyFail も失敗すると、その失敗が onError に届く', async () => {
+    const notify = vi.fn().mockRejectedValueOnce(failure)
+    const retryFailure = new Error('queue down')
+    const onNotifyFail = vi.fn().mockRejectedValueOnce(retryFailure)
+    const { errors } = await emitTwo({ notify, onNotifyFail }, notify)
+    expect(errors).toEqual([retryFailure])
+  })
+
+  it('保存の失敗は onError に届く。渡せる ref がないので onNotifyFail は呼ばない', async () => {
+    const put = vi.fn().mockRejectedValueOnce(failure)
+    const onNotifyFail = vi.fn()
+    const { errors } = await emitTwo({ store: { put, get: async () => null }, onNotifyFail }, put)
+    expect(errors).toEqual([failure])
+    expect(onNotifyFail).not.toHaveBeenCalled()
+  })
 })
 
 describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
