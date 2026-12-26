@@ -14,17 +14,16 @@ export type {
   SubscriptionOptions,
   SubscriptionTarget,
 } from './bridge/types'
-export { EVENTS_FETCH_DESCRIPTION } from './events-fetch'
-export type { EventToolDefinition } from './events-tools/definition'
-export { createEventToolDefinitions, registerEventsTools } from './events-tools/register'
-export { registerTools } from './register-tools'
+export { FETCH_TOOL_DESCRIPTION, registerFetchTool } from './register-fetch-tool'
+export type { EventsToolDefinition } from './events-tools/definition'
+export { createEventsToolDefinitions, registerEventsTools } from './events-tools/register'
 export {
-  createWebhookInbox,
-  type WebhookHandler,
-  type WebhookInbox,
-  type WebhookMatch,
-  type WebhookRoute,
-} from './webhook/inbox'
-export { createWebhookSecrets, type DerivedWebhookSecrets } from './webhook/secrets'
+  createWebhookRouter,
+  type WebhookReceiver,
+  type WebhookRouter,
+  type WebhookReceiverMatch,
+  type WebhookHostMatch,
+} from './webhook/router'
+export { deriveWebhookSecrets, type DerivedWebhookSecrets } from './webhook/secrets'
 export { createWebhookSender, type WebhookSenderOptions } from './webhook/sender'
 export { withVerifiedWebhook, type VerifiedWebhook } from './webhook/with-verified-webhook'

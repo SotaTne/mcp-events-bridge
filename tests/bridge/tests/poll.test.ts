@@ -1,21 +1,21 @@
 import {
   createEventsBridge,
-  createEventToolDefinitions,
+  createEventsToolDefinitions,
   type PollParams,
 } from '@mcp-events-bridge/tools'
 import { expect, it } from 'vitest'
-import { authOf, createApp } from '../app/server'
+import { authOf, createToolsApp } from '../app/server'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 
 // 使い方は 3 通り。どれでも同じ結果になる。
 type Call = (tool: string, args: Record<string, unknown>) => Promise<unknown>
-type App = ReturnType<typeof createApp>
-const ways: [string, (app: App, user: string) => Promise<Call>][] = [
+type App = ReturnType<typeof createToolsApp>
+const waysToCall: [string, (app: App, user: string) => Promise<Call>][] = [
   [
     'registerEventsTools で登録したツール',
-    async ({ agentOf }, user) => {
-      const agent = await agentOf(user)
+    async ({ connectAgent }, user) => {
+      const agent = await connectAgent(user)
       return async (name, args) => {
         const result = await agent.callTool({ name, arguments: args })
         expect(result.content).toEqual([
@@ -26,9 +26,9 @@ const ways: [string, (app: App, user: string) => Promise<Call>][] = [
     },
   ],
   [
-    'createEventToolDefinitions の定義',
+    'createEventsToolDefinitions の定義',
     async ({ bridge }, user) => {
-      const tools = createEventToolDefinitions(bridge)
+      const tools = createEventsToolDefinitions(bridge)
       return (name, args) => tools.find((tool) => tool.name === name)!.execute(args, authOf(user))
     },
   ],
@@ -42,8 +42,8 @@ const ways: [string, (app: App, user: string) => Promise<Call>][] = [
   ],
 ]
 
-it.each(ways)('%s: 一覧で見つけ、poll で自分のイベントだけを受け取る', async (_, connect) => {
-  const app = createApp()
+it.each(waysToCall)('%s: 一覧で見つけ、poll で自分のイベントだけを受け取る', async (_, connect) => {
+  const app = createToolsApp()
   const call = await connect(app, 'alice')
 
   // 使えない届け方と、poll できないイベントは一覧に出さない。
@@ -66,7 +66,7 @@ it.each(ways)('%s: 一覧で見つけ、poll で自分のイベントだけを�
 })
 
 it('maxEvents: 件数を区切り、続きがあることを知らせる', async () => {
-  const { bridge, todo } = createApp()
+  const { bridge, todo } = createToolsApp()
   const { cursor } = await bridge.poll(target, authOf('alice'))
   for (const title of ['1', '2']) await todo.emit({ data: { owner: 'alice', title } })
   const page = await bridge.poll({ ...target, cursor, maxEvents: 1 }, authOf('alice'))
@@ -74,7 +74,7 @@ it('maxEvents: 件数を区切り、続きがあることを知らせる', async
 })
 
 it('maxAgeMs: 古いイベントを飛ばし、取りこぼしがあることを知らせる', async () => {
-  const { bridge, todo } = createApp()
+  const { bridge, todo } = createToolsApp()
   const { cursor } = await bridge.poll(target, authOf('alice'))
   await todo.emit({ data: { owner: 'alice', title: '古い' } })
   await new Promise((resolve) => setTimeout(resolve, 30))
@@ -87,7 +87,7 @@ it.each([
   ['イベントに合わない引数', { name: 'todo.created', arguments: { project: 1 } }],
   ['ツールにない引数', { ...target, authInfo: authOf('alice') }],
 ])('エージェントには失敗を理由つきで返す: %s', async (_, args) => {
-  const agent = await createApp().agentOf('mallory')
+  const agent = await createToolsApp().connectAgent('mallory')
   const result = await agent.callTool({ name: 'events_poll', arguments: args })
   expect(result).toMatchObject({
     isError: true,
@@ -98,15 +98,15 @@ it.each([
 // 型チェックで確かめる。エラーにならなくなれば typecheck が失敗する。
 it('modes は 1 つ以上必要で、必要な設定と使える操作は modes で決まる', () => {
   const fetch = async () => new Response()
-  const push = { principalOf: () => 'alice', onPublish() {} }
+  const push = { principalOf: () => 'alice', notify() {} }
   // @ts-expect-error 空にはできない
   createEventsBridge({ modes: [], fetch })
   // @ts-expect-error 同じものは 2 回書けない
   createEventsBridge({ modes: ['poll', 'poll'], fetch })
-  // @ts-expect-error push には principalOf と onPublish が要る
+  // @ts-expect-error push には principalOf と notify が要る
   expect(() => createEventsBridge({ modes: ['push'], fetch })).toThrow('principalOf')
   // @ts-expect-error push の設定は、push を選んだときだけ書ける
-  createEventsBridge({ modes: ['poll'], fetch, ...push, onPublish() {} })
+  createEventsBridge({ modes: ['poll'], fetch, ...push, notify() {} })
 
   const names = (bridge: object) => Object.keys(bridge)
   const both = createEventsBridge({ modes: ['push', 'poll'], fetch, ...push })

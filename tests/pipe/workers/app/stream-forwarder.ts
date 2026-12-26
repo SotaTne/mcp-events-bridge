@@ -1,19 +1,19 @@
 import { DurableObject } from 'cloudflare:workers'
-import { createFixture } from './mcp'
+import { createItemServer } from './mcp'
 
-export class Stream extends DurableObject {
+export class StreamForwarder extends DurableObject {
   closed = 0
-  private readonly fixture = createFixture(() => {
+  private readonly itemServer = createItemServer(() => {
     this.closed++
   })
   async emit(seq: number) {
-    await this.fixture.emit(seq, 'test')
+    await this.itemServer.emit(seq, 'test')
   }
   async fetch() {
-    const pipe = this.fixture.createPipe('test')
-    const stream = await pipe.push(this.fixture.target)
+    const pipe = this.itemServer.createPipe('test')
+    const stream = await pipe.subscribePush(this.itemServer.target)
     const iterator = stream[Symbol.asyncIterator]()
-    // One byte per sequence number keeps the fixture independent of HTTP chunk boundaries.
+    // One byte per sequence number keeps the test independent of HTTP chunk boundaries.
     return new Response(
       new ReadableStream<Uint8Array>({
         async pull(controller) {

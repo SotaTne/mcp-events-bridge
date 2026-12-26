@@ -19,15 +19,15 @@ export interface DerivedWebhookSecrets {
  *
  * @example
  * ```ts
- * const secrets = createWebhookSecrets(masterSecret)
- * await pipe.webhook(params, { url, secret: await secrets.forUrl(url) })
+ * const secrets = deriveWebhookSecrets(masterSecret)
+ * await pipe.subscribeWebhook(params, { url, secret: await secrets.forUrl(url) })
  * // Where the webhook arrives:
- * withVerifiedWebhook(request, secrets.forRequest(request), handle)
+ * withVerifiedWebhook(request, secrets.forRequest(request), receive)
  * ```
  *
  * @throws {RangeError} when the master secret is shorter than 32 characters.
  */
-export function createWebhookSecrets(masterSecret: string): DerivedWebhookSecrets {
+export function deriveWebhookSecrets(masterSecret: string): DerivedWebhookSecrets {
   if (typeof masterSecret !== 'string' || masterSecret.length < 32) {
     throw new RangeError('masterSecret must be at least 32 characters')
   }

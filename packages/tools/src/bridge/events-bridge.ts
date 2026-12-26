@@ -1,11 +1,11 @@
 import { assertValidEventName, createMemoryStore } from '@mcp-events-bridge/core'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createEventBox } from './event-box'
-import { createPushSubscriptions } from './push-subscriptions'
+import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createPushSubscriber } from './push-subscriber'
 import type {
   AnyEventsBridge,
-  BaseOptions,
+  CommonOptions,
   BridgeMode,
   EventsBridge,
   EventsBridgeOptions,
@@ -16,10 +16,11 @@ import type {
   SubscriptionOptions,
 } from './types'
 
-type ConnectionOptions = Required<Pick<BaseOptions<BridgeMode>, 'fetch' | 'onError'>>
+type BridgePipeOptions = Required<Pick<CommonOptions<BridgeMode>, 'fetch' | 'onError'>>
 
 /** What the overloads have in common. They say which modes need which options. */
-interface AnyOptions extends Omit<BaseOptions<BridgeMode>, 'modes'>, Partial<SubscriptionOptions> {
+interface AnyEventsBridgeOptions
+  extends Omit<CommonOptions<BridgeMode>, 'modes'>, Partial<SubscriptionOptions> {
   modes: readonly BridgeMode[]
 }
 
@@ -28,7 +29,7 @@ interface AnyOptions extends Omit<BaseOptions<BridgeMode>, 'modes'>, Partial<Sub
  * ```ts
  * const bridge = createEventsBridge({
  *   modes: ['poll'],
- *   fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+ *   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
  * })
  * registerEventsTools(server, bridge)
  * ```
@@ -42,27 +43,27 @@ export function createEventsBridge({
   modes,
   fetch,
   onError = console.error,
-  ...subscription
-}: AnyOptions): AnyEventsBridge {
-  const connection = { fetch, onError }
+  ...subscriptionOptions
+}: AnyEventsBridgeOptions): AnyEventsBridge {
+  const pipeOptions = { fetch, onError }
   return {
-    ...createListOperations(connection, modes),
-    ...(modes.includes('poll') && createPollOperations(connection)),
-    ...(modes.includes('push') && createPushOperations(connection, subscription)),
+    ...createListOperations(pipeOptions, modes),
+    ...(modes.includes('poll') && createPollOperations(pipeOptions)),
+    ...(modes.includes('push') && createPushOperations(pipeOptions, subscriptionOptions)),
   }
 }
 
-function pipeFor({ fetch, onError }: ConnectionOptions, authInfo: AuthInfo | undefined) {
+function createCallerPipe({ fetch, onError }: BridgePipeOptions, authInfo: AuthInfo | undefined) {
   return createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
 }
 
 function createListOperations(
-  connection: ConnectionOptions,
+  pipeOptions: BridgePipeOptions,
   modes: readonly BridgeMode[],
 ): ListOperations {
   return {
     async list(authInfo) {
-      const { events } = await pipeFor(connection, authInfo).list({})
+      const { events } = await createCallerPipe(pipeOptions, authInfo).list({})
       return {
         events: events
           .map((event) => ({
@@ -77,46 +78,46 @@ function createListOperations(
 
 // Params may come straight from an agent, so the operations pass on only the fields they know.
 
-function createPollOperations(connection: ConnectionOptions): PollOperations {
+function createPollOperations(pipeOptions: BridgePipeOptions): PollOperations {
   return {
     async poll({ name, arguments: args, cursor, maxAgeMs, maxEvents }, authInfo) {
       const params = { name, arguments: args, cursor, maxAgeMs, maxEvents }
-      return pipeFor(connection, authInfo).poll(params)
+      return createCallerPipe(pipeOptions, authInfo).poll(params)
     },
   }
 }
 
 function createPushOperations(
-  { fetch, onError }: ConnectionOptions,
+  { fetch, onError }: BridgePipeOptions,
   {
     principalOf,
     store = createMemoryStore(),
-    onPublish,
+    notify,
     onSubscriptionEnd,
   }: Partial<SubscriptionOptions>,
 ): SubscribeOperations & FetchOperations {
   // The types already ask for these. This is for callers without them.
-  if (!principalOf || !onPublish) {
-    throw new TypeError('The push mode needs principalOf and onPublish')
+  if (!principalOf || !notify) {
+    throw new TypeError('The push mode needs principalOf and notify')
   }
 
-  const box = createEventBox(store)
-  const push = createPushSubscriptions({
+  const keeper = createEventKeeperByPrincipal(store)
+  const subscriber = createPushSubscriber({
     fetch,
     onError,
     async deliver(principal, { name, data, eventId, timestamp }) {
-      const ref = await box.put(principal, { name, data, eventId, timestamp })
-      await onPublish(ref, { principal })
+      const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
+      await notify(ref, { principal })
     },
     reportEnd(end) {
       if (onSubscriptionEnd) {
-        const notify = async () => onSubscriptionEnd(end)
-        notify().catch(onError)
+        const tellApplication = async () => onSubscriptionEnd(end)
+        tellApplication().catch(onError)
       } else if (end.error) onError(end.error)
     },
   })
 
-  function identify(authInfo: AuthInfo | undefined): string {
+  function requirePrincipal(authInfo: AuthInfo | undefined): string {
     const principal = principalOf!(authInfo)
     if (!principal) throw new Error('This needs a caller the server can identify')
     return principal
@@ -126,8 +127,8 @@ function createPushOperations(
     async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo) {
       // A name that cannot go into a reference would fail on every event instead.
       assertValidEventName(name)
-      await push.subscribe(
-        identify(authInfo),
+      await subscriber.subscribe(
+        requirePrincipal(authInfo),
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )
@@ -138,10 +139,10 @@ function createPushOperations(
       }
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
-      if (!(await push.unsubscribe(identify(authInfo), { name, arguments: args }))) {
+      if (!(await subscriber.unsubscribe(requirePrincipal(authInfo), { name, arguments: args }))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
-    fetch: async (id, authInfo) => box.fetch(identify(authInfo), id),
+    fetch: async (id, authInfo) => keeper.fetch(requirePrincipal(authInfo), id),
   }
 }

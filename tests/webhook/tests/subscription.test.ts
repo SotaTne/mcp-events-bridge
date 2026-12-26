@@ -5,10 +5,10 @@ import { createWebhookApp, options, target, url, auth } from '../app/webhook'
 
 async function subscribePair() {
   const app = createWebhookApp()
-  const { pipe } = app.worker()
+  const { pipe } = app.createServer()
   const [a, b] = await Promise.all([
-    pipe(auth('a')).webhook(target, options),
-    pipe(auth('b')).webhook(target, options),
+    pipe(auth('a')).subscribeWebhook(target, options),
+    pipe(auth('b')).subscribeWebhook(target, options),
   ])
   return { ...app, a, b }
 }
@@ -29,8 +29,8 @@ it('webhook: 検証チャレンジをイベントとして渡さない', async (
 })
 
 it('webhook: 別インスタンスから本人宛の購読だけに配信する', async () => {
-  const { worker, b, accepted } = await subscribePair()
-  const { todo, events } = worker()
+  const { createServer, b, accepted } = await subscribePair()
+  const { todo, events } = createServer()
   await todo.emit({ data: { owner: 'b' } })
   await events.settled()
   expect(accepted).toMatchObject([
@@ -39,18 +39,18 @@ it('webhook: 別インスタンスから本人宛の購読だけに配信する'
 })
 
 it('unsubscribeWebhook: 指定した利用者の購読だけを削除する', async () => {
-  const { worker, store, a, b } = await subscribePair()
-  await worker().pipe(auth('b')).unsubscribeWebhook(target, url)
+  const { createServer, store, a, b } = await subscribePair()
+  await createServer().pipe(auth('b')).unsubscribeWebhook(target, url)
   expect(await store.get(b.id)).toBeUndefined()
   expect(await store.get(a.id)).toBeDefined()
 })
 
 async function renew() {
   const app = createWebhookApp()
-  const { pipe, todo, events } = app.worker()
+  const { pipe, todo, events } = app.createServer()
   const client = pipe(auth('a'))
-  const first = await client.webhook(target, options)
-  const next = await client.webhook({ ...target, cursor: first.cursor }, options)
+  const first = await client.subscribeWebhook(target, options)
+  const next = await client.subscribeWebhook({ ...target, cursor: first.cursor }, options)
   return { ...app, todo, events, first, next }
 }
 
@@ -77,13 +77,15 @@ it('terminate: サーバーの購読を削除する', async () => {
 })
 
 it('webhook: 受信先を検証できなければ購読に失敗する', async () => {
-  const { worker } = createWebhookApp()
+  const { createServer } = createWebhookApp()
   const unattached = { ...options, url: 'https://unattached.invalid/hooks' }
-  await expect(worker().pipe(auth('a')).webhook(target, unattached)).rejects.toThrow()
+  await expect(
+    createServer().pipe(auth('a')).subscribeWebhook(target, unattached),
+  ).rejects.toThrow()
 })
 
 it('webhook: 受信先と違う鍵で購読すると検証に失敗する', async () => {
-  const { worker } = createWebhookApp()
+  const { createServer } = createWebhookApp()
   const wrongKey = { url, secret: generateWebhookSecret() }
-  await expect(worker().pipe(auth('a')).webhook(target, wrongKey)).rejects.toThrow()
+  await expect(createServer().pipe(auth('a')).subscribeWebhook(target, wrongKey)).rejects.toThrow()
 })

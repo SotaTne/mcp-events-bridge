@@ -24,13 +24,13 @@ export async function startServer(token = 'test', onUnsubscribe = () => {}): Pro
     match: (ctx) => ctx.principal === 'alice',
     onUnsubscribe,
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   const app = new Hono()
   app.all('/mcp', async (c) => {
     if (c.req.header('Authorization') !== 'Bearer test') return c.body(null, 401)
-    return handler.fetch(c.req.raw, {
+    return mcpHandler.fetch(c.req.raw, {
       authInfo: { clientId: 'muse', token: 'test', scopes: [], extra: { user: 'alice' } },
     })
   })

@@ -1,7 +1,7 @@
 import type { AuthInfo, ToolAnnotations } from '@modelcontextprotocol/server'
 
 /** One tool, for frameworks that do not register tools on an `McpServer`. */
-export interface EventToolDefinition {
+export interface EventsToolDefinition {
   name: string
   title: string
   description: string
@@ -15,7 +15,7 @@ export interface EventToolDefinition {
   ): Promise<Record<string, unknown>>
 }
 
-export const readOnly: ToolAnnotations = {
+export const readOnlyAnnotations: ToolAnnotations = {
   readOnlyHint: true,
   destructiveHint: false,
   idempotentHint: true,

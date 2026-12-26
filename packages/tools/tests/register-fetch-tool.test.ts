@@ -1,8 +1,8 @@
-import { createBridge, type EventStore, type StoredEvent } from '@mcp-events-bridge/core'
+import { createEventKeeper, type EventStore, type StoredEvent } from '@mcp-events-bridge/core'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
-import { EVENTS_FETCH_DESCRIPTION, registerTools } from '../src/index'
+import { FETCH_TOOL_DESCRIPTION, registerFetchTool } from '../src/index'
 
 async function connectPair(server: McpServer) {
   const client = new Client({ name: 'test-client', version: '0.0.1' })
@@ -18,11 +18,11 @@ async function connectPair(server: McpServer) {
 
 describe('@mcp-events-bridge/tools', () => {
   it('registers the fetch tool with read-only annotations and returns content + structuredContent', async () => {
-    const bridge = createBridge({ toolName: 'github_events_fetch' })
+    const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerTools(server, bridge)
+    registerFetchTool(server, keeper)
 
-    const ref = await bridge.publish({
+    const ref = await keeper.keep({
       name: 'github.push',
       data: { repo: 'example/repo', ref: 'refs/heads/main' },
       eventId: 'delivery_1',
@@ -33,7 +33,7 @@ describe('@mcp-events-bridge/tools', () => {
       const listed = await conn.client.listTools()
       const tool = listed.tools.find((t) => t.name === 'github_events_fetch')
       expect(tool).toBeDefined()
-      expect(tool?.description).toBe(EVENTS_FETCH_DESCRIPTION)
+      expect(tool?.description).toBe(FETCH_TOOL_DESCRIPTION)
       expect(tool?.annotations).toEqual({
         readOnlyHint: true,
         destructiveHint: false,
@@ -71,9 +71,9 @@ describe('@mcp-events-bridge/tools', () => {
   })
 
   it('registers distinct toolName matching EventRef.tool and returns isError for missing IDs', async () => {
-    const bridge = createBridge({ toolName: 'stripe_events_fetch' })
+    const keeper = createEventKeeper({ toolName: 'stripe_events_fetch' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerTools(server, bridge)
+    registerFetchTool(server, keeper)
 
     const conn = await connectPair(server)
     try {
@@ -105,22 +105,22 @@ describe('@mcp-events-bridge/tools', () => {
       },
     })
 
-    const bridgeA = createBridge({
+    const keeperA = createEventKeeper({
       toolName: 'tenant_events_fetch',
       store: scopeStore('tenant-a'),
     })
-    const bridgeB = createBridge({
+    const keeperB = createEventKeeper({
       toolName: 'tenant_events_fetch',
       store: scopeStore('tenant-b'),
     })
 
-    const refA = await bridgeA.publish({
+    const refA = await keeperA.keep({
       name: 'secret.created',
       data: { secret: 'only-for-a' },
     })
 
     const serverB = new McpServer({ name: 'tenant-b-server', version: '0.0.1' })
-    registerTools(serverB, bridgeB)
+    registerFetchTool(serverB, keeperB)
 
     const conn = await connectPair(serverB)
     try {

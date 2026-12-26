@@ -2,20 +2,20 @@
 // two when upgrading the SDK, and use the SDK's if it becomes public:
 // https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/packages/core-internal/src/shared/mcpParamHeaders.ts
 
-type Declaration = { path: string[]; headerName: string }
+type HeaderDeclaration = { path: string[]; headerName: string }
 type ParamHeaders = Record<string, string>
 
-/** Encodes the arguments the event type declares as Mcp-Param headers. No event, no headers. */
-export function paramHeaders(
-  event: { inputSchema?: unknown } | undefined,
+/** Encodes the arguments the event type declares as Mcp-Param headers. No event type, no headers. */
+export function encodeParamHeaders(
+  eventType: { inputSchema?: unknown } | undefined,
   args?: Record<string, unknown>,
 ): ParamHeaders {
-  return buildMcpParamHeaders(scanXMcpHeaderDeclarations(event?.inputSchema), args)
+  return buildMcpParamHeaders(scanXMcpHeaderDeclarations(eventType?.inputSchema), args)
 }
 
 // The SDK validates x-mcp-header declarations during list() (SEP-2243).
-export function scanXMcpHeaderDeclarations(schema: unknown): Declaration[] {
-  const declarations: Declaration[] = []
+export function scanXMcpHeaderDeclarations(schema: unknown): HeaderDeclaration[] {
+  const declarations: HeaderDeclaration[] = []
 
   function visit(node: unknown, path: string[]): void {
     if (!isObject(node)) return
@@ -36,7 +36,7 @@ export function scanXMcpHeaderDeclarations(schema: unknown): Declaration[] {
 }
 
 export function buildMcpParamHeaders(
-  declarations: readonly Declaration[],
+  declarations: readonly HeaderDeclaration[],
   args?: Record<string, unknown>,
 ): ParamHeaders {
   const headers: ParamHeaders = {}

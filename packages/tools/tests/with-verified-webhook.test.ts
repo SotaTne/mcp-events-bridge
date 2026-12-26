@@ -49,16 +49,16 @@ const secrets = {
   pending: () => [pending],
 }
 
-it('hands a verified event to handle and answers 204', async () => {
-  const handle = vi.fn()
+it('hands a verified event to receive and answers 204', async () => {
+  const receive = vi.fn()
   const response = await withVerifiedWebhook(
     await signedPost(secret, 'sub-1', event),
     secrets,
-    handle,
+    receive,
   )
 
   expect(response.status).toBe(204)
-  expect(handle).toHaveBeenCalledExactlyOnceWith({
+  expect(receive).toHaveBeenCalledExactlyOnceWith({
     kind: 'event',
     subscriptionId: 'sub-1',
     webhookId: 'msg_1',
@@ -66,33 +66,37 @@ it('hands a verified event to handle and answers 204', async () => {
   })
 })
 
-it('answers a verification challenge without calling handle', async () => {
-  const handle = vi.fn()
+it('answers a verification challenge without calling receive', async () => {
+  const receive = vi.fn()
   const challenge = { type: 'verification', challenge: 'c1' }
   const response = await withVerifiedWebhook(
     await signedPost(pending, 'sub-2', challenge),
     secrets,
-    handle,
+    receive,
   )
 
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ challenge: 'c1' })
-  expect(handle).not.toHaveBeenCalled()
+  expect(receive).not.toHaveBeenCalled()
 })
 
-it('refuses a request signed with another key without calling handle', async () => {
-  const handle = vi.fn()
+it('refuses a request signed with another key without calling receive', async () => {
+  const receive = vi.fn()
   const forged = await signedPost(generateWebhookSecret(), 'sub-1', event)
-  const response = await withVerifiedWebhook(forged, secrets, handle)
+  const response = await withVerifiedWebhook(forged, secrets, receive)
 
   expect(response.status).toBe(401)
-  expect(handle).not.toHaveBeenCalled()
+  expect(receive).not.toHaveBeenCalled()
 })
 
-it('fails when handle fails, so the server retries the POST', async () => {
+it('fails when receive fails, so the server retries the POST', async () => {
   const failure = new Error('database down')
-  const run = withVerifiedWebhook(await signedPost(secret, 'sub-1', event), secrets, async () => {
-    throw failure
-  })
-  await expect(run).rejects.toBe(failure)
+  const answer = withVerifiedWebhook(
+    await signedPost(secret, 'sub-1', event),
+    secrets,
+    async () => {
+      throw failure
+    },
+  )
+  await expect(answer).rejects.toBe(failure)
 })

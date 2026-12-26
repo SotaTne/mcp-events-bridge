@@ -1,9 +1,14 @@
 import { expect, it, vi, onTestFinished } from 'vitest'
-import { todos, params, ownedTodos, pollOnly } from '../app/events'
+import {
+  createTodoServer,
+  params,
+  createOwnedTodoServer,
+  createPollOnlyServer,
+} from '../app/events'
 
 it('push: poll 専用イベントの購読を拒否する', async () => {
-  const { pipe, input } = pollOnly()
-  await expect(pipe.push(input)).rejects.toMatchObject({
+  const { pipe, target } = createPollOnlyServer()
+  await expect(pipe.subscribePush(target)).rejects.toMatchObject({
     name: 'NoCompatibleDeliveryModeError',
     offered: ['poll'],
   })
@@ -11,10 +16,10 @@ it('push: poll 専用イベントの購読を拒否する', async () => {
 
 it('push: ループを抜けると購読が終了する', async () => {
   const ended = vi.fn()
-  const { pipe, todo } = todos(ended)
-  const sub = await pipe.push(params)
+  const { pipe, todo } = createTodoServer(ended)
+  const stream = await pipe.subscribePush(params)
   await todo.emit({ data: { seq: 3 } })
-  for await (const event of sub) {
+  for await (const event of stream) {
     expect(event.data).toEqual({ seq: 3 })
     break
   }
@@ -23,17 +28,17 @@ it('push: ループを抜けると購読が終了する', async () => {
 
 it('cancel: 読み取り開始前でも購読を解除できる', async () => {
   const ended = vi.fn()
-  const { pipe } = todos(ended)
-  const sub = await pipe.push(params)
-  await sub.cancel()
+  const { pipe } = createTodoServer(ended)
+  const stream = await pipe.subscribePush(params)
+  await stream.cancel()
   await vi.waitFor(() => expect(ended).toHaveBeenCalledOnce())
 })
 
-async function parallel() {
-  const { createPipe, todo } = ownedTodos()
+async function openParallelStreams() {
+  const { createPipe, todo } = createOwnedTodoServer()
   const streams = await Promise.all(
     ['a', 'b', 'a'].map((clientId) =>
-      createPipe({ clientId, token: 'test', scopes: [] }).push({ name: 'todo.created' }),
+      createPipe({ clientId, token: 'test', scopes: [] }).subscribePush({ name: 'todo.created' }),
     ),
   )
   const seen = streams.map(() => [] as unknown[])
@@ -52,13 +57,13 @@ async function parallel() {
 }
 
 it('push: 同じ条件の購読にもそれぞれ本人宛のイベントが届く', async () => {
-  const { emit, seen } = await parallel()
+  const { emit, seen } = await openParallelStreams()
   await emit()
   await vi.waitFor(() => expect(seen).toEqual([['a'], ['b'], ['a']]))
 })
 
 it('cancel: 同じ条件のもう一方の購読には配信を続ける', async () => {
-  const { streams, loops, seen, emit } = await parallel()
+  const { streams, loops, seen, emit } = await openParallelStreams()
   await streams[0]!.cancel()
   await loops[0]
   await emit()

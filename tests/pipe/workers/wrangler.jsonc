@@ -5,9 +5,9 @@
   "compatibility_flags": ["enable_request_signal", "nodejs_compat"],
   "durable_objects": {
     "bindings": [
-      { "name": "BRIDGES", "class_name": "Bridge" },
-      { "name": "STREAMS", "class_name": "Stream" },
+      { "name": "CONSUMERS", "class_name": "Consumer" },
+      { "name": "STREAM_FORWARDERS", "class_name": "StreamForwarder" },
     ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Bridge", "Stream"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Consumer", "StreamForwarder"] }],
 }

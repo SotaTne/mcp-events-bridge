@@ -2,13 +2,13 @@ import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotoco
 import type { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 
-export function localFactory(events: EventsExtension) {
-  const handler = createMcpHandler(
+export function createPipeFactory(events: EventsExtension) {
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   return (authInfo: AuthInfo) =>
     createEventPipe({
-      fetch: (request) => handler.fetch(request, { authInfo }),
+      fetch: (request) => mcpHandler.fetch(request, { authInfo }),
       onError: console.error,
     })
 }

@@ -4,20 +4,20 @@ import {
   type WebhookSendRequest,
 } from '@modelcontextprotocol/server/ext/events'
 import {
-  createWebhookInbox,
-  createWebhookSecrets,
+  createWebhookRouter,
+  deriveWebhookSecrets,
   createWebhookSender,
   withVerifiedWebhook,
 } from '@mcp-events-bridge/tools'
 import { z } from 'zod/v4'
-import { localFactory } from './client'
+import { createPipeFactory } from './client'
 
 export const target = { name: 'todo.created' }
 export const urlOf = (owner: string) => `https://${owner}.pipe.invalid/hooks`
 
 /** One server where every user has a callback URL of their own, all received in process. */
 export function createOwnersApp() {
-  const secrets = createWebhookSecrets('a-master-secret-of-32-characters')
+  const secrets = deriveWebhookSecrets('a-master-secret-of-32-characters')
   /** Which user's URL took which user's event, as "url owner < event owner". */
   const received: string[] = []
   const sent: WebhookSendRequest[] = []
@@ -26,10 +26,10 @@ export function createOwnersApp() {
     withVerifiedWebhook(request, secrets.forRequest(request), (verified) => {
       if (verified.kind === 'event') received.push(`${owner} < ${verified.event.data.owner}`)
     })
-  const inbox = createWebhookInbox()
-  inbox.attach(':owner.pipe.invalid', (request, { params }) => receive(request, params.owner!))
+  const router = createWebhookRouter()
+  router.attach(':owner.pipe.invalid', (request, { params }) => receive(request, params.owner!))
 
-  const send = createWebhookSender({ inbox })
+  const send = createWebhookSender({ router })
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
     webhookSender(request) {
@@ -47,7 +47,7 @@ export function createOwnersApp() {
     match: (ctx, event) => ctx.principal === event.data.owner,
   })
 
-  const createPipe = localFactory(events)
+  const createPipe = createPipeFactory(events)
   return {
     secrets,
     received,

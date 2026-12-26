@@ -7,7 +7,7 @@ import { z } from 'zod/v4'
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: 'test', scopes: [] })
 
 /** A server that offers events and the bridge's tools for them, side by side. */
-export function createApp() {
+export function createToolsApp() {
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
   })
@@ -23,26 +23,26 @@ export function createApp() {
     payloadSchema: z.object({}),
   })
 
-  const handler = createMcpHandler(() => {
+  const mcpHandler = createMcpHandler(() => {
     const server = new McpServer({ name: 'todo', version: '1' }, { extensions: [events] })
     registerEventsTools(server, bridge)
     return server
   })
   const bridge = createEventsBridge({
     modes: ['poll'],
-    fetch: (request, authInfo) => handler.fetch(request, { authInfo }),
+    fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   })
 
   /** An agent that knows nothing of Events. It can only list and call tools. */
-  async function agentOf(user: string) {
+  async function connectAgent(user: string) {
     const client = new Client({ name: 'agent', version: '1' })
     await client.connect(
       new StreamableHTTPClientTransport(new URL('https://todo.example/mcp'), {
-        fetch: (url, init) => handler.fetch(new Request(url, init), { authInfo: authOf(user) }),
+        fetch: (url, init) => mcpHandler.fetch(new Request(url, init), { authInfo: authOf(user) }),
       }),
     )
     return client
   }
 
-  return { bridge, todo, agentOf }
+  return { bridge, todo, connectAgent }
 }

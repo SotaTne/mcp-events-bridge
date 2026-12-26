@@ -1,11 +1,11 @@
-export { createEventPipe } from './pipe'
+export { createEventPipe } from './event-pipe'
 export type {
   ConnectionCheck,
   EventPipe,
   PipeOptions,
   PushParams,
-  PushSubscription,
-  WebhookOptions,
+  PushStream,
+  WebhookDestination,
   WebhookParams,
-  WebhookTarget,
-} from './event-pipe'
+  SubscriptionTarget,
+} from './types'

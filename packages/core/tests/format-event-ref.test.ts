@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createBridge, formatEventRef } from '../src/index'
+import { createEventKeeper, formatEventRef } from '../src/index'
 
 describe('formatEventRef', () => {
   it('reflects configured toolName and formats references accurately', async () => {
-    const bridge = createBridge({ toolName: 'github_events_fetch' })
-    expect(bridge.toolName).toBe('github_events_fetch')
+    const keeper = createEventKeeper({ toolName: 'github_events_fetch' })
+    expect(keeper.toolName).toBe('github_events_fetch')
 
-    const ref = await bridge.publish({
+    const ref = await keeper.keep({
       name: 'github.push',
       data: { repo: 'example/repo' },
     })

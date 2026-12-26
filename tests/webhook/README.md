@@ -1,6 +1,6 @@
 # Webhook tests
 
-These tests follow a webhook from subscription to receipt: Pipe subscribes, the SDK server signs and sends, and [@mcp-events-bridge/tools](../../packages/tools/README.md#webhook-inbox) receives and verifies. Everything runs in one process. Run them with `pnpm --filter webhook-tests test`.
+These tests follow a webhook from subscription to receipt: Pipe subscribes, the SDK server signs and sends, and [@mcp-events-bridge/tools](../../packages/tools/README.md#webhook-router) receives and verifies. Everything runs in one process. Run them with `pnpm --filter webhook-tests test`.
 
 | Question | Where to look |
 | --- | --- |

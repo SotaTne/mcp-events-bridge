@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
-import { createWebhookSecrets } from '../src/index'
+import { deriveWebhookSecrets } from '../src/index'
 
 // Subscribing and receiving with these secrets is covered in tests/webhook.
 
 const master = 'a-master-secret-of-32-characters'
 const url = 'https://a.pipe.invalid/hooks'
 const secret = (masterSecret: string, target: string) =>
-  createWebhookSecrets(masterSecret).forUrl(target)
+  deriveWebhookSecrets(masterSecret).forUrl(target)
 
 it('gives the same URL the same secret, in the format the SDK accepts', async () => {
   // 32 bytes in padded base64.
@@ -24,6 +24,6 @@ it.each([
 })
 
 it('refuses a master secret short enough to guess', () => {
-  expect(() => createWebhookSecrets(master.slice(1))).toThrow(RangeError)
-  expect(() => createWebhookSecrets(undefined as unknown as string)).toThrow(RangeError)
+  expect(() => deriveWebhookSecrets(master.slice(1))).toThrow(RangeError)
+  expect(() => deriveWebhookSecrets(undefined as unknown as string)).toThrow(RangeError)
 })

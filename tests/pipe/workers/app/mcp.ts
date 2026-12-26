@@ -3,7 +3,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 
-export function createFixture(onUnsubscribe?: () => void) {
+export function createItemServer(onUnsubscribe?: () => void) {
   const events = new EventsExtension({
     getPrincipal(ctx) {
       const user = ctx.http?.authInfo?.extra?.user
@@ -18,14 +18,14 @@ export function createFixture(onUnsubscribe?: () => void) {
     payloadSchema: z.object({ user: z.string(), seq: z.number().int().min(0).max(255) }),
     match: (ctx, event) => ctx.principal === event.data.user,
   })
-  const handler = createMcpHandler(
+  const mcpHandler = createMcpHandler(
     () => new McpServer({ name: 'test', version: '1' }, { extensions: [events] }),
   )
   return {
     createPipe(user: string) {
       const authInfo = { clientId: 'muse', token: 'test', scopes: [], extra: { user } }
       return createEventPipe({
-        fetch: (request) => handler.fetch(request, { authInfo }),
+        fetch: (request) => mcpHandler.fetch(request, { authInfo }),
         onError: console.error,
       })
     },

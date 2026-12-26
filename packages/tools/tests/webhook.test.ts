@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWebhookInbox, createWebhookSender, type WebhookHandler } from '../src/index'
+import { createWebhookRouter, createWebhookSender, type WebhookReceiver } from '../src/index'
 
 // Each table keeps one row per distinct behaviour. Rows that would take the same branch
 // with the same answer are left out; the comment on each table says which.
@@ -12,11 +12,11 @@ const post = (url: string) => ({
   trusted: false,
 })
 const echo = () =>
-  vi.fn<WebhookHandler>(
+  vi.fn<WebhookReceiver>(
     async (request) => new Response(`${request.method} ${request.url} ${await request.text()}`),
   )
 
-describe('createWebhookInbox: which pattern matches which URL', () => {
+describe('createWebhookRouter: which pattern matches which URL', () => {
   const patterns = { exact: 'pipe.invalid', wildcard: '*.pipe.invalid', label: ':id.pipe.invalid' }
   // url, then whether exact / wildcard / label match. One host per depth in front of
   // pipe.invalid, a look-alike suffix, and a string that is not a URL. Case is in the
@@ -32,17 +32,17 @@ describe('createWebhookInbox: which pattern matches which URL', () => {
   it.each(table)('%s', (url, exact, wildcard, label) => {
     const expected = { exact, wildcard, label }
     for (const [kind, hostname] of Object.entries(patterns)) {
-      const inbox = createWebhookInbox()
-      const handler = echo()
-      inbox.attach(hostname, handler)
-      expect(inbox.route(url)?.handler === handler, `${kind} ${hostname}`).toBe(
+      const router = createWebhookRouter()
+      const receiver = echo()
+      router.attach(hostname, receiver)
+      expect(router.route(url)?.receiver === receiver, `${kind} ${hostname}`).toBe(
         expected[kind as keyof typeof expected],
       )
     }
   })
 })
 
-describe('createWebhookInbox: what a match captures', () => {
+describe('createWebhookRouter: what a match captures', () => {
   // pattern, url → params. Several named labels take the same path as one.
   const table = [
     ['pipe.invalid', 'https://pipe.invalid/hooks', {}],
@@ -54,21 +54,21 @@ describe('createWebhookInbox: what a match captures', () => {
   ] as const
 
   it.each(table)('%s, %s → %o', (hostname, url, params) => {
-    const inbox = createWebhookInbox()
-    inbox.attach(hostname, echo())
-    expect(inbox.route(url)?.params).toStrictEqual(params)
+    const router = createWebhookRouter()
+    router.attach(hostname, echo())
+    expect(router.route(url)?.params).toStrictEqual(params)
   })
 })
 
-describe('createWebhookInbox: attach order and lifetime', () => {
+describe('createWebhookRouter: attach order and lifetime', () => {
   it('先につないだ受け口が勝ち、当たらなければ次の受け口へ進む', () => {
-    const inbox = createWebhookInbox()
+    const router = createWebhookRouter()
     const label = echo()
     const wildcard = echo()
-    inbox.attach(':id.pipe.invalid', label)
-    inbox.attach('*.pipe.invalid', wildcard)
-    expect(inbox.route('https://a.pipe.invalid/hooks')?.handler).toBe(label)
-    expect(inbox.route('https://a.b.pipe.invalid/hooks')?.handler).toBe(wildcard)
+    router.attach(':id.pipe.invalid', label)
+    router.attach('*.pipe.invalid', wildcard)
+    expect(router.route('https://a.pipe.invalid/hooks')?.receiver).toBe(label)
+    expect(router.route('https://a.b.pipe.invalid/hooks')?.receiver).toBe(wildcard)
   })
 
   // second pattern → whether attaching it beside '*.pipe.invalid' throws. Once the first is
@@ -78,43 +78,43 @@ describe('createWebhookInbox: attach order and lifetime', () => {
     ['*.PIPE.invalid', true],
     [':id.pipe.invalid', false],
   ] as const)('2 つ目に %s をつなぐ → エラー %s', (second, throws) => {
-    const inbox = createWebhookInbox()
-    inbox.attach('*.pipe.invalid', echo())
-    const attach = () => inbox.attach(second, echo())
-    if (throws) expect(attach).toThrow('already has a webhook handler')
+    const router = createWebhookRouter()
+    router.attach('*.pipe.invalid', echo())
+    const attach = () => router.attach(second, echo())
+    if (throws) expect(attach).toThrow('already has a webhook receiver')
     else expect(attach).not.toThrow()
   })
 
   it('外すと当たらなくなり、同じパターンをつなぎ直せる。古い detach は新しい受け口を外さない', () => {
-    const inbox = createWebhookInbox()
-    const detach = inbox.attach('pipe.invalid', echo())
+    const router = createWebhookRouter()
+    const detach = router.attach('pipe.invalid', echo())
     detach()
-    expect(inbox.route('https://pipe.invalid/hooks')).toBeUndefined()
+    expect(router.route('https://pipe.invalid/hooks')).toBeUndefined()
     const next = echo()
-    inbox.attach('pipe.invalid', next)
+    router.attach('pipe.invalid', next)
     detach()
-    expect(inbox.route('https://pipe.invalid/hooks')?.handler).toBe(next)
+    expect(router.route('https://pipe.invalid/hooks')?.receiver).toBe(next)
   })
 })
 
 describe('createWebhookSender: where a POST goes', () => {
-  // z3 showed four outcomes that never overlap: whether the inbox routes the URL, then
-  // whether the handler throws (routed) or a passthrough is given (not routed). Why a URL is
-  // not routed (no match, never attached, detached) is the inbox's concern, tested above.
+  // z3 showed four outcomes that never overlap: whether the router routes the URL, then
+  // whether the receiver throws (routed) or a passthrough is given (not routed). Why a URL is
+  // not routed (no match, never attached, detached) is the router's concern, tested above.
   const table = [
-    ['handler', true, false, true],
+    ['receiver', true, false, true],
     ['rejects', true, true, true],
     ['passthrough', false, false, true],
     ['refused', false, false, false],
   ] as const
 
-  it.each(table)('%s', async (outcome, routed, handlerThrows, withPassthrough) => {
-    const failure = new Error('handler failed')
-    const handler = handlerThrows ? vi.fn<WebhookHandler>().mockRejectedValue(failure) : echo()
-    const inbox = createWebhookInbox()
-    inbox.attach('*.pipe.invalid', handler)
+  it.each(table)('%s', async (outcome, routed, receiverThrows, withPassthrough) => {
+    const failure = new Error('receiver failed')
+    const receiver = receiverThrows ? vi.fn<WebhookReceiver>().mockRejectedValue(failure) : echo()
+    const router = createWebhookRouter()
+    router.attach('*.pipe.invalid', receiver)
     const passthrough = vi.fn(async () => ({ status: 202, body: 'sent' }))
-    const send = createWebhookSender(withPassthrough ? { inbox, passthrough } : { inbox })
+    const send = createWebhookSender(withPassthrough ? { router, passthrough } : { router })
     const request = post(routed ? 'https://u1.pipe.invalid/hooks' : 'https://example.com/hooks')
     const result = send(request)
 
@@ -122,28 +122,28 @@ describe('createWebhookSender: where a POST goes', () => {
     else
       expect(await result).toEqual(
         {
-          handler: { status: 200, body: `POST ${request.url} {}` },
+          receiver: { status: 200, body: `POST ${request.url} {}` },
           passthrough: { status: 202, body: 'sent' },
           refused: { error: 'connection_refused' },
         }[outcome],
       )
-    expect(handler).toHaveBeenCalledTimes(routed ? 1 : 0)
+    expect(receiver).toHaveBeenCalledTimes(routed ? 1 : 0)
     if (outcome === 'passthrough') expect(passthrough).toHaveBeenCalledExactlyOnceWith(request)
     else expect(passthrough).not.toHaveBeenCalled()
   })
 
   it('受け口には元の URL、ヘッダー、本文、中断の合図と、当たった値を渡す', async () => {
-    const inbox = createWebhookInbox()
-    const handler = echo()
-    inbox.attach(':id.pipe.invalid', handler)
-    const abort = new AbortController()
+    const router = createWebhookRouter()
+    const receiver = echo()
+    router.attach(':id.pipe.invalid', receiver)
+    const abortController = new AbortController()
     const url = 'https://u1.pipe.invalid/a?b=c'
-    await createWebhookSender({ inbox })({ ...post(url), signal: abort.signal })
-    const [request, route] = handler.mock.calls[0]!
+    await createWebhookSender({ router })({ ...post(url), signal: abortController.signal })
+    const [request, hostMatch] = receiver.mock.calls[0]!
     expect(request.url).toBe(url)
     expect(request.headers.get('webhook-id')).toBe('msg_1')
-    expect(route).toStrictEqual({ params: { id: 'u1' } })
-    abort.abort()
+    expect(hostMatch).toStrictEqual({ params: { id: 'u1' } })
+    abortController.abort()
     expect(request.signal.aborted).toBe(true)
   })
 })

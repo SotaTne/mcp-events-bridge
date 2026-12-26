@@ -1,12 +1,12 @@
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
-import { localFactory } from './client'
+import { createPipeFactory } from './client'
 
 export const auth = { clientId: 'a', token: 'test', scopes: [] }
 const byClientId = () =>
   new EventsExtension({ getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null })
 export const params = { name: 'todo.created', arguments: { project: '仕事' } }
-export function todos(ended: (principal: string | null) => void = () => {}) {
+export function createTodoServer(ended: (principal: string | null) => void = () => {}) {
   const events = byClientId()
   const todo = events.registerEvent(params.name, {
     emitOnly: true,
@@ -17,7 +17,7 @@ export function todos(ended: (principal: string | null) => void = () => {}) {
       ended(ctx.principal)
     },
   })
-  const createPipe = localFactory(events)
+  const createPipe = createPipeFactory(events)
   return {
     createPipe,
     pipe: createPipe(auth),
@@ -30,18 +30,20 @@ export function todos(ended: (principal: string | null) => void = () => {}) {
   }
 }
 
-export function pollOnly() {
+export function createPollOnlyServer() {
   const events = new EventsExtension()
   events.registerEvent('poll.only', {
     emitOnly: true,
     delivery: { push: false },
     payloadSchema: z.object({}),
   })
-  const pipe = localFactory(events)(auth)
-  const input = { name: 'poll.only' }
-  return { pipe, input }
+  const pipe = createPipeFactory(events)(auth)
+  const target = { name: 'poll.only' }
+  return { pipe, target }
 }
-export function inbox(check: (user: string | null, limit: number | undefined) => void = () => {}) {
+export function createInboxServer(
+  check: (user: string | null, limit: number | undefined) => void = () => {},
+) {
   const events = byClientId()
   events.registerEvent('inbox.changed', {
     payloadSchema: z.object({ owner: z.string() }),
@@ -50,21 +52,21 @@ export function inbox(check: (user: string | null, limit: number | undefined) =>
       return { cursor: null, events: [{ eventId: 'e1', data: { owner: ctx.principal! } }] }
     },
   })
-  const pipe = localFactory(events)(auth)
+  const pipe = createPipeFactory(events)(auth)
   const request = { name: 'inbox.changed', maxEvents: 3 }
   return { pipe, request }
 }
-export function ownedTodos() {
+export function createOwnedTodoServer() {
   const events = byClientId()
   const todo = events.registerEvent('todo.created', {
     emitOnly: true,
     payloadSchema: z.object({ owner: z.string() }),
     match: (ctx, event) => ctx.principal === event.data.owner,
   })
-  const createPipe = localFactory(events)
+  const createPipe = createPipeFactory(events)
   return { createPipe, todo }
 }
-export function registry() {
+export function createHeaderServer() {
   const events = byClientId()
   const base = { emitOnly: true as const, payloadSchema: z.object({}) }
   events.registerEvent('plain', { ...base, inputSchema: z.object({}) })
@@ -72,5 +74,5 @@ export function registry() {
     ...base,
     inputSchema: z.object({ key: z.string().meta({ 'x-mcp-header': 'Tag' }) }),
   })
-  return localFactory(events)
+  return createPipeFactory(events)
 }

@@ -4,15 +4,15 @@ import type { EventStore } from './event-store'
 import { createMemoryStore } from './memory-store'
 import { assertValidEventName, assertValidRefId, assertValidToolName } from './validation'
 
-export interface BridgeOptions {
+export interface EventKeeperOptions {
   toolName: string
   store?: EventStore
   generateId?: (event: Event) => string
 }
 
-export interface Bridge {
+export interface EventKeeper {
   readonly toolName: string
-  publish<T = unknown>(event: Event<T>): Promise<EventRef>
+  keep<T = unknown>(event: Event<T>): Promise<EventRef>
   fetch(id: string): Promise<StoredEvent | null>
 }
 
@@ -20,7 +20,7 @@ function defaultGenerateId(): string {
   return `evt_${globalThis.crypto.randomUUID()}`
 }
 
-export function createBridge(options: BridgeOptions): Bridge {
+export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
   const toolName = options?.toolName
   assertValidToolName(toolName)
 
@@ -33,7 +33,7 @@ export function createBridge(options: BridgeOptions): Bridge {
 
   return {
     toolName,
-    async publish<T = unknown>(event: Event<T>): Promise<EventRef> {
+    async keep<T = unknown>(event: Event<T>): Promise<EventRef> {
       assertValidEventName(event.name)
 
       const id = generateId(event)
