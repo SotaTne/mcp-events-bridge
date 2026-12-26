@@ -5,20 +5,16 @@ import {
   createEventKeeperByPrincipal,
   type EventKeeperByPrincipal,
 } from './event-keeper-by-principal'
-import { createPushSubscriber } from './push-subscriber'
+import { createPushSubscriber } from './push/push-subscriber'
 import type {
-  BridgeMode,
-  CommonOptions,
+  OptionsForEveryMode,
   ReadOperations,
   SubscribeOperations,
   SubscriptionEnd,
   SubscriptionOptions,
 } from './types'
 
-type PushOptions = Required<Pick<CommonOptions<BridgeMode>, 'fetch' | 'onError'>> &
-  Partial<SubscriptionOptions>
-
-export function createPushOperations({
+export function createSubscriptionOperations({
   fetch,
   onError,
   principalOf,
@@ -26,7 +22,8 @@ export function createPushOperations({
   notify,
   onNotifyFail,
   onSubscriptionEnd,
-}: PushOptions): SubscribeOperations & ReadOperations {
+}: Required<OptionsForEveryMode> & Partial<SubscriptionOptions>): SubscribeOperations &
+  ReadOperations {
   // The types already ask for these. This is for callers without them.
   if (!principalOf || !notify) {
     throw new TypeError('The push mode needs principalOf and notify')
@@ -92,7 +89,8 @@ function reportEnd(
   {
     onSubscriptionEnd,
     onError,
-  }: Pick<SubscriptionOptions, 'onSubscriptionEnd'> & Pick<PushOptions, 'onError'>,
+  }: Pick<SubscriptionOptions, 'onSubscriptionEnd'> &
+    Pick<Required<OptionsForEveryMode>, 'onError'>,
 ): void {
   if (onSubscriptionEnd) {
     const tellApplication = async () => onSubscriptionEnd(end)
