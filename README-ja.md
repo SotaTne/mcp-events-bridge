@@ -2,15 +2,15 @@
 
 [English](./README.md) | 日本語
 
-[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を読めるようにします。アプリはエージェントが読める通知先に、短い参照情報だけを送ります。
+[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を読めるようにします。アプリはエージェントが読める通知先に、短い参照だけを送ります。
 
 [構成図と処理の流れ](docs/architecture.md)
 
-SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から利用できます。以下の例では保存済みイベントを読むツールを登録します。
+SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から利用できます。以下の例では預けたイベントを読むツールを登録します。
 
 ## 設計思想
 
-理想は、このライブラリが必要なくなることです。標準のMCP Events配送で十分なら、そのまま使ってください。必要な相手にだけBridgeを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
+理想は、このライブラリが必要なくなることです。標準のMCP Eventsで足りるなら、そのまま使ってください。必要な相手にだけBridgeを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
 
 ## インストール
 
@@ -48,15 +48,15 @@ IDを短縮した通知例です。
 ## 仕組み
 
 1. `keep` が本文を保存し、`{ id, name, tool }` を返します。この時点では通知しません。
-2. アプリが参照情報をそのまま送るか、`formatEventRef` でテキストに変換して送ります。イベント名には信頼できる表示名を使います。
+2. アプリが参照をそのまま送るか、`formatEventRef` でテキストに変換して送ります。イベント名には信頼できる表示名を使います。
 3. エージェントが `github_events_read_by_id` を `{ "id": "evt_123" }` で呼び出します。MCPの外で通知を受け取っても、ツール名からどこで読めるかが分かります。
 
 keeperごとに一意な `toolName` を指定してください。読むためのツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、読むたびに権限を確認してください。読んだ本文は外部データとして扱います。
 
 ## パッケージ
 
-- [core](packages/core/README.md) — イベントの保存と参照情報の整形
-- [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（保存したイベントを読む、MCP Eventsの一覧・Poll・購読）
+- [core](packages/core/README.md) — イベントを預かり、参照を文字にする
+- [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（預けたイベントを読む、MCP Eventsの一覧・Poll・購読）
 - [pipe](packages/pipe/README.md) — SDK 2.6.x で Events を呼び出す（一覧・Poll・Push・Webhook）
 
 ## ロードマップ

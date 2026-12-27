@@ -9,7 +9,7 @@ import type {
   SubscriptionTarget,
 } from './types'
 
-/** Subscribes on the server in one way or another. Each delivery has its own. */
+/** Subscribes on the server in one way or another. Each mode that subscribes has its own. */
 export interface Subscriber {
   /** Subscribes, or renews the same subscription. Answers when it ends, `null` for never. */
   subscribe(

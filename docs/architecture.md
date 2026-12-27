@@ -9,8 +9,10 @@ The words used here are defined in [terms](terms.md) (in Japanese).
 ```mermaid
 flowchart TB
   Server["MCP Events server"] -->|native delivery| Native["Events-capable agent"]
-  Server -->|poll result, push or webhook| Pipe["Pipe · standalone client"]
-  Pipe -->|result, iterator or verified delivery| App["Application"]
+  Server -->|poll result or push| Pipe["Pipe · standalone client"]
+  Pipe -->|result or iterator| App["Application"]
+  Server -->|webhook| Receiver["Tools webhook receiver"]
+  Receiver -->|verified event| App
   Other["Other event source"] --> App
   App -->|consume directly| Consumer["Application logic"]
   App -->|optional keep| Core["Core event keeper"]
@@ -26,7 +28,7 @@ Arrows show data flow and calls. The application connects the packages. [Pipe](.
 | --- | --- |
 | Application | Verify credentials, bind the transport, authorize reads, choose recipients and notify them |
 | Pipe | Create SDK clients and execute Events operations |
-| Tools | Offer Events operations as MCP tools, receive webhooks and verify them |
+| Tools | Offer Events operations as MCP tools, subscribe for users whose agent cannot, receive webhooks and verify them |
 | MCP server | Resolve the principal, enforce event access and manage delivery and replay |
 | Core, with its read tool | Save payloads, issue references and expose lookup by ID |
 | Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
@@ -80,7 +82,7 @@ sequenceDiagram
   participant E as MCP server via injected fetch
   A->>P: poll(params)
   P->>E: events/list on a fresh SDK client
-  E-->>P: Current descriptors
+  E-->>P: Current event types
   P->>P: Build parameter headers
   P->>E: events/poll
   E-->>P: Events, cursor and replay status
@@ -88,7 +90,7 @@ sequenceDiagram
   P-->>A: Poll result
 ```
 
-Pass the cursor back on the next call. A missing or null cursor starts from now. Check `truncated` and `hasMore`. Pipe caches neither descriptors nor cursors. If listing fails, it closes the client without polling. No store or notification channel is required.
+Pass the cursor back on the next call. A missing or null cursor starts from now. Check `truncated` and `hasMore`. Pipe caches neither event types nor cursors. If listing fails, it closes the client without polling. No store or notification channel is required.
 
 ### Continuing subscription
 
@@ -97,7 +99,7 @@ sequenceDiagram
   participant A as Application
   participant P as Pipe
   participant E as MCP server via injected fetch
-  A->>P: push(params)
+  A->>P: subscribePush(params)
   P->>E: SDK push subscription
   E-->>P: Active stream
   P-->>A: Async iterator and cancel handle
@@ -110,7 +112,7 @@ sequenceDiagram
   P->>P: Close dedicated client
 ```
 
-The iterator is available before the first event. Each push call opens its own client. The application consumes the iterator, handles gaps and cancels on shutdown, expiry or revocation. A caller can also break out of iteration. For signed POST delivery, see the [webhook sequence](../packages/pipe/README.md#webhook-without-a-listener).
+The iterator is available before the first event. Each call opens its own client. The application consumes the iterator, handles gaps and cancels on shutdown, expiry or revocation. A caller can also break out of iteration. For signed POST delivery, see the [webhook sequence](../packages/pipe/README.md#webhook-without-a-listener).
 
 ## Lifetime and failures
 

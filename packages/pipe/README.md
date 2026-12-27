@@ -21,7 +21,7 @@ function createPipe(authInfo: AuthInfo): EventPipe {
 Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/tests/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
 
 - list(params) and poll(params) close their clients on return.
-- push(params, signal?) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
+- subscribePush(params, signal?) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
 
 The caller manages identity expiry and decides what to store or deliver. This package has no core or tools dependency.
 
@@ -29,17 +29,17 @@ The caller manages identity expiry and decides what to store or deliver. This pa
 
 The pipe keeps no cache or cursor across calls. The application owns the shared EventsExtension and the SDK manages its leases and replay buffers. Callers pass the cursor back when polling. Only a live push subscription needs a long-lived client.
 
-Each poll opens one temporary client, calls `events/list` with the caller’s identity, builds parameter headers from the current descriptor and arguments, then sends `events/poll` once. An earlier list or check has no effect. If listing fails, the pipe stops before polling. A poll error goes straight to the caller.
+Each poll opens one temporary client, calls `events/list` with the caller’s identity, builds parameter headers from the current event type and arguments, then sends `events/poll` once. An earlier list or check has no effect. If listing fails, the pipe stops before polling. A poll error goes straight to the caller.
 
 This costs a full listing on each poll, including for events without parameter headers. Local handlers keep requests in process. Large registries still incur serialization and schema processing costs.
 
 ## Check a connection
 
-Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. `eventCount` includes all descriptors returned across pages by the SDK for this caller. An empty registry is a successful check. Connection and listing errors reject the promise.
+Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. `eventTypeCount` counts every event type this caller can see, across all pages. An empty registry is a successful check. Connection and listing errors reject the promise.
 
 ```ts
 const pipe = createPipe(authInfo)
-const { protocolEra, eventCount } = await pipe.checkConnection()
+const { protocolEra, eventTypeCount } = await pipe.checkConnection()
 ```
 
 The check confirms discovery and listing only. Exercise a real subscription to verify delivery. A normal poll needs no prior check.
@@ -61,8 +61,8 @@ flowchart TB
   App["Caller"] -->|method call| Client
   subgraph Pipe["Standalone Pipe"]
     Client["Events client"] --> Transport["Streamable HTTP transport"]
-    Receiver["Webhook receiver"]
   end
+  Receiver["Webhook receiver (from Tools)"]
   Transport -->|Request| F["Injected fetch"]
   F -->|in-process or HTTP| MCP["MCP Events server"]
   MCP -->|signed POST| Receiver
@@ -78,7 +78,7 @@ const stream = await pipe.subscribePush({ name: 'todo.created' })
 for await (const event of stream) await consume(event)
 ```
 
-Each call owns an independent client. Migrate earlier `pipe.subscribe(params, signal)` calls to `pipe.subscribePush(params, signal)`. The caller owns cancellation, credential expiry and any restart policy. A dropped stream is reopened through the same fetch callback. If the server answers that with `401`, the loop throws `UnauthorizedError` and the stream ends, so refresh credentials inside the callback to keep it open. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
+Each call owns an independent client. The caller owns cancellation, credential expiry and any restart policy. A dropped stream is reopened through the same fetch callback. If the server answers that with `401`, the loop throws `UnauthorizedError` and the stream ends, so refresh credentials inside the callback to keep it open. A Durable Object can persist subscription parameters and a safe cursor, then reopen with fresh credentials if the source supports replay. An in-process stream cannot migrate between isolates. Arrange for events to reach the same extension as the live stream. WebSocket hibernation does not persist this iterator.
 
 ### Webhook without a listener
 
@@ -136,7 +136,7 @@ const pipe = createEventPipe({
 })
 const target = { name: 'todo.created', arguments: {} }
 const grant = await pipe.subscribeWebhook(target, { url, secret: await secrets.forUrl(url) })
-// Before grant.refreshBefore, call webhook again with the same identity,
+// Before grant.refreshBefore, call subscribeWebhook again with the same identity,
 // target and URL, supplying the latest processed cursor for replay.
 // To remove this subscription:
 await pipe.unsubscribeWebhook(target, url)
@@ -221,4 +221,4 @@ A store pays off when the subscriber and the receiver belong to different partie
 
 The server's own `webhookStore` still holds each subscription's secret, since it signs with it. Protect that store like credentials. The SDK deletes the record when the subscription ends.
 
-To receive webhooks in an application that must not know the master secret, generate and store a secret per subscription instead. The [SDK guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/clients/events.md) shows how, and `pipe.webhook` and `withVerifiedWebhook` accept those too.
+To receive webhooks in an application that must not know the master secret, generate and store a secret per subscription instead. The [SDK guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/v2.6.0/docs/clients/events.md) shows how, and `pipe.subscribeWebhook` and `withVerifiedWebhook` accept those too.

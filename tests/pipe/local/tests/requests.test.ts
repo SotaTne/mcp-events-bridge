@@ -22,9 +22,9 @@ function observe() {
   return { createPipe, pipe: createPipe(auth), methods, close, network }
 }
 
-it('check: プロトコルとイベント数を返す', async () => {
+it('check: プロトコルと、イベントの種類の数を返す', async () => {
   const { pipe } = observe()
-  expect(await pipe.checkConnection()).toEqual({ protocolEra: 'modern', eventCount: 2 })
+  expect(await pipe.checkConnection()).toEqual({ protocolEra: 'modern', eventTypeCount: 2 })
 })
 
 it('check: 検出と一覧取得だけを実行する', async () => {

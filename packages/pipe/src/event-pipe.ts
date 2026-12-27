@@ -39,8 +39,8 @@ class Pipe implements EventPipe {
 
   checkConnection(): Promise<ConnectionCheck> {
     return this.#withClient(async ({ client, events }) => {
-      const { events: descriptors } = await events.list()
-      return { protocolEra: client.getProtocolEra(), eventCount: descriptors.length }
+      const { events: eventTypes } = await events.list()
+      return { protocolEra: client.getProtocolEra(), eventTypeCount: eventTypes.length }
     })
   }
 

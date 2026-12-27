@@ -113,7 +113,7 @@ export type PollParams = Pick<
 >
 
 export interface ListOperations {
-  /** The event types the caller can use, with the deliveries this bridge offers for each. */
+  /** The event types the caller can use, with the modes this bridge offers for each. */
   list: (authInfo: AuthInfo | undefined) => Promise<Pick<ListEventsResult, 'events'>>
 }
 
