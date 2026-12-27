@@ -11,20 +11,13 @@ import type {
   SubscriptionTarget,
 } from '../types'
 
-/** Lasts until it ends, however often its connection is replaced. */
 interface Subscription {
+  readonly key: string
   readonly principal: string
   readonly target: SubscriptionTarget
-  /** Where a connection that replaces this one goes on from. */
-  cursor: string | null
-  connection: PushConnection
-}
-
-/** What renewing replaces. */
-interface PushConnection {
   readonly stream: PushStream
-  /** When the credentials it was opened with end. `null` means never. */
-  readonly expiresAt: Date | null
+  /** All that renewing changes. The stream stays open, and uses these when it reconnects. */
+  authInfo: AuthInfo | undefined
 }
 
 type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
@@ -37,68 +30,51 @@ export function createPushSubscriber({
   reportEnd,
   onError,
 }: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
-  // A subscription is here from when its first connection is open until it ends.
+  // A subscription is here from when its stream is open until it ends.
   const subscriptions = new Map<string, Subscription>()
   const inTurn = createTurns()
 
-  /** Call it in the subscription's turn. */
   async function endSubscription(key: string, cause: EndCause): Promise<void> {
-    const { principal, target, connection } = subscriptions.get(key)!
+    const subscription = subscriptions.get(key)
+    if (!subscription) return
     subscriptions.delete(key)
+    const { principal, target, stream } = subscription
     reportEnd({ principal, ...target, ...cause })
-    await connection.stream.cancel().catch(onError)
+    await stream.cancel().catch(onError)
   }
 
-  /** Does nothing when the connection has been replaced: the subscription goes on without it. */
-  function endWithConnection(key: string, connection: PushConnection, cause: EndCause) {
-    return inTurn(key, async () => {
-      if (subscriptions.get(key)?.connection === connection) await endSubscription(key, cause)
-    })
-  }
-
-  async function openConnection(
+  async function start(
     key: string,
+    principal: string,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
-  ): Promise<PushConnection> {
-    const expiresAt = authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000)
-    let connection: PushConnection | undefined
+  ): Promise<Subscription> {
+    const target = { name: params.name, arguments: params.arguments }
+    const starting = { key, principal, target, authInfo }
     // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
-    const fetchUntilExpired: typeof fetch = async (request, caller) => {
-      if (isPast(expiresAt)) {
-        if (connection) void endWithConnection(key, connection, { reason: 'expired' })
-        throw new Error('The credentials have expired')
+    const fetchUntilExpired = async (request: Request) => {
+      if (isExpired(starting.authInfo)) {
+        void endSubscription(key, { reason: 'expired' })
+        throw credentialsExpired()
       }
-      return fetch(request, caller)
+      return fetch(request, starting.authInfo)
     }
     const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, authInfo)
     const stream = await pipe.subscribePush({ ...params, onGap: () => reportGap(params.name) })
-    connection = { stream, expiresAt }
-    return connection
+    return Object.assign(starting, { stream })
   }
 
-  async function deliverEvents(key: string, connection: PushConnection): Promise<void> {
-    /** The subscription that should get the event, if this is still its connection. */
-    async function receiverOf(cursor: string | null): Promise<Subscription | undefined> {
-      const subscription = subscriptions.get(key)
-      if (subscription?.connection !== connection) return undefined
-      if (isPast(connection.expiresAt)) {
-        await endSubscription(key, { reason: 'expired' })
-        return undefined
-      }
-      subscription.cursor = cursor
-      return subscription
-    }
-
+  async function deliverEvents(subscription: Subscription): Promise<void> {
+    const { key, principal, stream } = subscription
     try {
-      for await (const event of connection.stream) {
-        // While the subscription is renewed, the event waits. The new connection brings it too.
-        const receiver = await inTurn(key, () => receiverOf(event.cursor ?? null))
-        if (!receiver) return
-        await deliver(receiver.principal, event).catch(onError)
+      for await (const event of stream) {
+        if (isExpired(subscription.authInfo)) {
+          return void endSubscription(key, { reason: 'expired' })
+        }
+        await deliver(principal, event).catch(onError)
       }
     } catch (error) {
-      await endWithConnection(key, connection, { reason: 'terminated', error: error as Error })
+      void endSubscription(key, { reason: 'terminated', error: error as Error })
     }
   }
 
@@ -107,23 +83,17 @@ export function createPushSubscriber({
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null }> {
-    const target = { name: params.name, arguments: params.arguments }
-    const key = subscriptionKey(principal, target)
+    const key = subscriptionKey(principal, params)
     return inTurn(key, async () => {
       const current = subscriptions.get(key)
-      const cursor = params.cursor ?? current?.cursor ?? null
-      const connection = await openConnection(key, { ...params, cursor }, authInfo)
-      const replaced = current?.connection
-      const { cursor: startedFrom } = connection.stream
       if (current) {
-        current.connection = connection
-        current.cursor = startedFrom
+        renew(current, params, authInfo)
       } else {
-        subscriptions.set(key, { principal, target, connection, cursor: startedFrom })
+        const subscription = await start(key, principal, params, authInfo)
+        subscriptions.set(key, subscription)
+        void deliverEvents(subscription)
       }
-      void deliverEvents(key, connection)
-      await replaced?.stream.cancel().catch(onError)
-      return { expiresAt: connection.expiresAt }
+      return { expiresAt: expiryOf(authInfo) }
     })
   }
 
@@ -139,9 +109,29 @@ export function createPushSubscriber({
   return { subscribe, unsubscribe }
 }
 
-function isPast(time: Date | null): boolean {
-  return time !== null && time.getTime() <= Date.now()
+function renew(
+  subscription: Subscription,
+  { cursor, maxAgeMs }: SubscribeParams,
+  authInfo: AuthInfo | undefined,
+): void {
+  if ((cursor ?? maxAgeMs ?? null) !== null) {
+    throw new Error('Already subscribed. Unsubscribe first to set cursor or maxAgeMs')
+  }
+  if (isExpired(authInfo)) throw credentialsExpired()
+  subscription.authInfo = authInfo
 }
+
+/** When the credentials end. `null` means never. */
+function expiryOf(authInfo: AuthInfo | undefined): Date | null {
+  return authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000)
+}
+
+function isExpired(authInfo: AuthInfo | undefined): boolean {
+  const expiry = expiryOf(authInfo)
+  return expiry !== null && expiry.getTime() <= Date.now()
+}
+
+const credentialsExpired = () => new Error('The credentials have expired')
 
 /** Runs what has the same key one after another, whether or not the one before succeeded. */
 function createTurns() {

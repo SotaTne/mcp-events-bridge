@@ -37,6 +37,29 @@ it('本人のイベントだけを保存して id を知らせ、解除すると
   await expect(bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
 })
 
+it.each<[string, (app: ReturnType<typeof createPushApp>) => unknown]>([
+  ['解除', () => {}],
+  ['サーバーが終わらせてから解除', ({ terminate }) => terminate()],
+])('通知の途中で%sして購読し直すと、前の残りは知らせず、新しい分は届く', async (_, before) => {
+  let release = () => {}
+  const blocked = new Promise<void>((resolve) => (release = resolve))
+  const notify = vi.fn(() => blocked)
+  const app = createPushApp({ notify })
+  await app.bridge.subscribe(target, alice)
+  for (const title of ['1', '2']) await app.emit('alice', title)
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(1))
+  await before(app)
+  await settle()
+  await app.bridge.unsubscribe(target, alice)
+  await app.bridge.subscribe(target, alice)
+  release()
+  await settle()
+  expect(notify).toHaveBeenCalledTimes(1)
+  await app.emit('alice', '3')
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(2))
+  expect(app.ends).toMatchObject([{ reason: 'unsubscribed' }])
+})
+
 it('他人の購読は解除できず、他人のイベントは読めない', async () => {
   const { bridge, emit, notified } = createPushApp()
   await bridge.subscribe(target, alice)
@@ -47,7 +70,7 @@ it('他人の購読は解除できず、他人のイベントは読めない', a
 })
 
 describe('同じ内容で購読し直す', () => {
-  it('引数の順番が違っても置き換わり、通知は 1 回だけ。終わりとは知らせない', async () => {
+  it('引数の順番が違っても同じ購読で、通知は 1 回だけ。終わりとは知らせない', async () => {
     const { bridge, emit, titlesOf, ends, open } = createPushApp()
     const subscribe = (args: Record<string, unknown>) =>
       bridge.subscribe({ name: 'todo.created', arguments: args }, alice)
@@ -81,56 +104,41 @@ describe('同じ内容で購読し直す', () => {
     expect(titles).toEqual(['1', '2', '3', '4'].map((title) => ({ owner: 'alice', title })))
   })
 
-  it.each([
-    ['通信できない', alice, 'network down'],
-    ['認証がもう切れている', { ...alice, expiresAt: 0 }, 'expired'],
-  ])('失敗しても、前の購読は続く: %s', async (_, authInfo, message) => {
-    const { bridge, emit, setBeforeRequest, titlesOf, ends } = createPushApp()
-    await bridge.subscribe(target, alice)
-    setBeforeRequest(async () => {
-      throw new Error('network down')
+  it('接続を開き直さず、つなぎ直すときに新しい認証を使う', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    const { bridge, emit, disconnect, requests, titlesOf, ends } = createPushApp()
+    await bridge.subscribe(target, inOneHour)
+    const sent = requests.length
+    const inTwoHours = { ...alice, token: 'renewed', expiresAt: now / 1000 + 7200 }
+    expect(await bridge.subscribe(target, inTwoHours)).toEqual({
+      name: 'todo.created',
+      refreshBefore: '2026-01-01T02:00:00.000Z',
     })
-    await expect(bridge.subscribe(target, authInfo)).rejects.toThrow(message)
-    await emit('alice', '失敗の後')
-    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['失敗の後']))
+    expect(requests).toHaveLength(sent)
+
+    vi.setSystemTime(now + 3600_000)
+    await emit('alice', '前の期限の後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toHaveLength(1))
+    disconnect()
+    await emit('alice', '切れている間')
+    await vi.waitFor(
+      async () => expect(await titlesOf(alice)).toEqual(['前の期限の後', '切れている間']),
+      3000,
+    )
+    expect(new Set(requests.slice(sent).map(({ token }) => token))).toEqual(new Set(['renewed']))
     expect(ends).toEqual([])
   })
 
-  it.each<[string, () => void]>([
-    ['成功', () => {}],
-    [
-      '失敗',
-      () => {
-        throw new Error('network down')
-      },
-    ],
-  ])('途中で起きたイベントは、%sしても 1 回だけ知らせる', async (_, finish) => {
-    const { bridge, emit, setBeforeRequest, titlesOf } = createPushApp()
+  it.each([
+    ['期限切れの認証', target, { ...alice, expiresAt: 0 }, 'expired'],
+    ['始める位置', { ...target, cursor: 'x' }, alice, 'Unsubscribe first'],
+    ['古いものを飛ばす設定', { ...target, maxAgeMs: 1 }, alice, 'Unsubscribe first'],
+  ])('%sは断り、前の購読は続く', async (_, params, authInfo, message) => {
+    const { bridge, emit, titlesOf, ends } = createPushApp()
     await bridge.subscribe(target, alice)
-    let release = () => {}
-    const held = new Promise<void>((resolve) => (release = resolve))
-    setBeforeRequest(() => held.then(finish))
-    const renewal = Promise.allSettled([bridge.subscribe(target, alice)])
-    await emit('alice', '途中')
-    await settle()
-    release()
-    await renewal
-    await emit('alice', '後')
-    await settle()
-    expect(await titlesOf(alice)).toEqual(['途中', '後'])
-  })
-
-  it('途中で古い接続が切られても、新しい接続が開けば続く', async () => {
-    const { bridge, emit, terminate, setBeforeRequest, titlesOf, ends } = createPushApp()
-    await bridge.subscribe(target, alice)
-    setBeforeRequest(async () => {
-      setBeforeRequest(async () => {})
-      await terminate()
-      await settle()
-    })
-    await bridge.subscribe(target, alice)
-    await emit('alice', '更新の後')
-    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['更新の後']))
+    await expect(bridge.subscribe(params, authInfo)).rejects.toThrow(message)
+    await emit('alice', '断った後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['断った後']))
     expect(ends).toEqual([])
   })
 
