@@ -104,6 +104,7 @@ function assembleSubscriptionOperations(
     onNotifyFail,
     onSubscriptionEnd,
     webhookMasterSecret,
+    cursorStore,
   }: BridgePipeOptions & Partial<SubscriptionOptions & WebhookOptions>,
 ): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
   // The types already ask for these. This is for callers without them.
@@ -125,6 +126,7 @@ function assembleSubscriptionOperations(
       onError,
       ...delivery,
       masterSecret: webhookMasterSecret!,
+      cursorStore,
     })
     return {
       ...createSubscriptionOperations({ principalOf, keeper, subscriber }),

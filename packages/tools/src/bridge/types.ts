@@ -105,6 +105,19 @@ export interface WebhookOptions {
    * with the old one until they are renewed.
    */
   webhookMasterSecret: string
+  /**
+   * Remembers how far each subscription got, so events from while the server was down or the
+   * subscription had lapsed can still come. Default: nothing is remembered, and those events
+   * are lost.
+   */
+  cursorStore?: CursorStore
+}
+
+/** One cursor per subscription, under a key the bridge makes. */
+export interface CursorStore {
+  get(key: string): Promise<string | null>
+  put(key: string, cursor: string): Promise<void>
+  delete(key: string): Promise<void>
 }
 
 export type PollParams = Pick<
@@ -128,7 +141,10 @@ export interface SubscriptionTarget {
 }
 
 export interface SubscribeParams extends SubscriptionTarget {
-  /** Starts from this position. Without it, the subscription starts from now. */
+  /**
+   * Starts from this position, or from now with `null`. Without it, a subscription starts from
+   * where the `cursorStore` says it got to, or from now.
+   */
   cursor?: string | null | undefined
   maxAgeMs?: number | undefined
 }

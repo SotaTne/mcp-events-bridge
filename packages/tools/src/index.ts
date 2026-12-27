@@ -1,6 +1,7 @@
 export { createEventsBridge } from './bridge/events-bridge'
 export type {
   BridgeMode,
+  CursorStore,
   EventsBridge,
   EventsBridgeOptions,
   ReadOperations,
