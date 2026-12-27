@@ -6,6 +6,8 @@ import type { OptionsForEveryMode, SubscriptionEnd, SubscriptionOptions } from '
 export interface EventDelivery {
   /** Rejects only when the event could not be kept, since sending it again helps only then. */
   deliver: (principal: string, event: EventOccurrence) => Promise<void>
+  /** Some events of this type may have been missed. */
+  reportGap: (eventTypeName: string) => void
   reportEnd: (end: SubscriptionEnd) => void
 }
 
@@ -33,6 +35,9 @@ export function createEventDelivery({
         const tellApplication = async () => onNotifyFail(error as Error, { principal, ref })
         await tellApplication().catch(onError)
       }
+    },
+    reportGap(eventTypeName) {
+      onError(new Error(`Some ${eventTypeName} events may have been missed`))
     },
     reportEnd(end) {
       if (onSubscriptionEnd) {

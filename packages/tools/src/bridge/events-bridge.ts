@@ -1,6 +1,5 @@
 import { createMemoryStore } from '@mcp-events-bridge/core'
-import { createEventPipe } from '@mcp-events-bridge/pipe'
-import type { AuthInfo } from '@modelcontextprotocol/server'
+import { createCallerPipe } from './caller-pipe'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import { createPushSubscriber } from './push/push-subscriber'
@@ -61,10 +60,6 @@ export function createEventsBridge({
     ...(modes.some((mode) => mode !== 'poll') &&
       assembleSubscriptionOperations(modes, { ...pipeOptions, ...subscriptionOptions })),
   }
-}
-
-function createCallerPipe({ fetch, onError }: BridgePipeOptions, authInfo: AuthInfo | undefined) {
-  return createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
 }
 
 function createListOperations(
