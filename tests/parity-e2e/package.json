@@ -1,5 +1,5 @@
 {
-  "name": "parity-tests",
+  "name": "parity-e2e-tests",
   "private": true,
   "type": "module",
   "scripts": {

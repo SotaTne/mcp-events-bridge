@@ -385,7 +385,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
 
-  tests/parity:
+  tests/parity-e2e:
     devDependencies:
       '@mcp-events-polyfill/tools':
         specifier: workspace:*
