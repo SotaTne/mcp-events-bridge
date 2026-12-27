@@ -2,7 +2,7 @@ import { createEventKeeper, type EventStore, type StoredEvent } from '@mcp-event
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
-import { READ_TOOL_DESCRIPTION, registerReadTool } from '../src/index'
+import { READ_TOOL_DESCRIPTION, registerReadTool } from './register-read-tool'
 
 async function connectPair(server: McpServer) {
   const client = new Client({ name: 'test-client', version: '0.0.1' })
@@ -16,7 +16,7 @@ async function connectPair(server: McpServer) {
   }
 }
 
-describe('@mcp-events-bridge/tools', () => {
+describe('registerReadTool', () => {
   it('registers the read tool with read-only annotations and returns content + structuredContent', async () => {
     const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })

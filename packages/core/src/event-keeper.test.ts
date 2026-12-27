@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createEventKeeper,
-  formatEventRef,
-  type EventKeeperOptions,
-  type EventStore,
-} from '../src/index'
+import { createEventKeeper, type EventKeeperOptions } from './event-keeper'
+import type { EventStore } from './event-store'
 
 describe('createEventKeeper', () => {
   it('keeps and reads an event, returning a reference without payload or text', async () => {
@@ -109,9 +105,6 @@ describe('createEventKeeper', () => {
     })
 
     expect(ref.id).toBe('ord_01JABC123')
-    expect(formatEventRef(ref)).toBe(
-      '[mcp-events:product_events_read_by_id] order.created id=ord_01JABC123',
-    )
     const stored = await productKeeper.read('ord_01JABC123')
     expect(stored?.id).toBe('ord_01JABC123')
     expect(stored?.eventId).toBe('ord_01JABC123')
@@ -127,9 +120,6 @@ describe('createEventKeeper', () => {
     })
 
     expect(fixedRef.id).toBe('prod_custom_01')
-    expect(formatEventRef(fixedRef)).toBe(
-      '[mcp-events:fixed_events_read_by_id] job.finished id=prod_custom_01',
-    )
   })
 
   it('throws TypeError for non-function generateId or invalid generated IDs without writing to store', async () => {

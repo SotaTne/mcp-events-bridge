@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { subscriptionKey } from '../src/bridge/subscription-key'
+import { subscriptionKey } from './subscription-key'
 
 const name = 'todo.created'
 const key = (args?: Record<string, unknown>) => subscriptionKey('alice', { name, arguments: args })

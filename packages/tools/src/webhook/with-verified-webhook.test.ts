@@ -3,7 +3,7 @@ import {
   WEBHOOK_SUBSCRIPTION_ID_HEADER,
 } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
-import { withVerifiedWebhook } from '../src/webhook/with-verified-webhook'
+import { withVerifiedWebhook } from './with-verified-webhook'
 
 // These tests read as usage: they go through the SDK's verification rather than
 // mocking it, so a failure may come from there.

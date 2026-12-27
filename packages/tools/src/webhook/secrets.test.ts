@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { deriveWebhookSecrets } from '../src/index'
+import { deriveWebhookSecrets } from './secrets'
 
 // Subscribing and receiving with these secrets is covered in tests/webhook.
 
