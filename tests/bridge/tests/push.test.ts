@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createPushApp } from '../app/push'
 import { authOf } from '../app/server'
 
+// 1 件ずつの扱いや断り方は packages/tools/src/bridge の単体テストで、ここではつないだ動きを確かめる。
+
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice = authOf('alice')
 const mallory = authOf('mallory')
@@ -42,37 +44,6 @@ it('他人の購読は解除できず、他人のイベントは読めない', a
   await emit('alice', '届く')
   await vi.waitFor(() => expect(notified).toHaveLength(1))
   expect(await bridge.read(notified[0]!.id, mallory)).toBeNull()
-})
-
-it('誰かわからない呼び出しと、参照に書けないイベント名は断る', async () => {
-  const { bridge } = createPushApp()
-  await expect(bridge.subscribe(target, undefined)).rejects.toThrow('identify')
-  await expect(bridge.read('evt_1', undefined)).rejects.toThrow('identify')
-  await expect(bridge.subscribe({ name: 'todo created' }, alice)).rejects.toThrow(
-    'Invalid event name',
-  )
-})
-
-describe('principalOf: 利用者を調べてから答える', () => {
-  it('購読、読み取り、解除のどれも、答えを待って本人として扱う', async () => {
-    const { bridge, emit, notified } = createPushApp({
-      principalOf: async (authInfo) => authInfo?.clientId,
-    })
-    await bridge.subscribe(target, alice)
-    await emit('alice', '自分のタスク')
-    await vi.waitFor(() => expect(notified).toMatchObject([{ principal: 'alice' }]))
-    expect(await bridge.read(notified[0]!.id, alice)).not.toBeNull()
-    expect(await bridge.read(notified[0]!.id, mallory)).toBeNull()
-    await expect(bridge.subscribe(target, undefined)).rejects.toThrow('identify')
-    await bridge.unsubscribe(target, alice)
-  })
-
-  it('調べるのに失敗したら、その失敗で断り、購読を始めない', async () => {
-    const failure = new Error('database down')
-    const { bridge, open } = createPushApp({ principalOf: () => Promise.reject(failure) })
-    await expect(bridge.subscribe(target, alice)).rejects.toBe(failure)
-    expect(open.size).toBe(0)
-  })
 })
 
 describe('同じ内容で購読し直す', () => {
@@ -134,26 +105,10 @@ describe('1 件の失敗。次のイベントは届き、購読は終わらな�
     expect(errors).toEqual([])
   })
 
-  it('onNotifyFail を省略すると、通知の失敗は onError に届く', async () => {
-    const notify = vi.fn().mockRejectedValueOnce(failure)
-    const { errors } = await emitTwo({ notify }, notify)
-    expect(errors).toEqual([failure])
-  })
-
-  it('onNotifyFail も失敗すると、その失敗が onError に届く', async () => {
-    const notify = vi.fn().mockRejectedValueOnce(failure)
-    const retryFailure = new Error('queue down')
-    const onNotifyFail = vi.fn().mockRejectedValueOnce(retryFailure)
-    const { errors } = await emitTwo({ notify, onNotifyFail }, notify)
-    expect(errors).toEqual([retryFailure])
-  })
-
-  it('保存の失敗は onError に届く。渡せる ref がないので onNotifyFail は呼ばない', async () => {
+  it('保存の失敗は onError に届く', async () => {
     const put = vi.fn().mockRejectedValueOnce(failure)
-    const onNotifyFail = vi.fn()
-    const { errors } = await emitTwo({ store: { put, get: async () => null }, onNotifyFail }, put)
+    const { errors } = await emitTwo({ store: { put, get: async () => null } }, put)
     expect(errors).toEqual([failure])
-    expect(onNotifyFail).not.toHaveBeenCalled()
   })
 })
 
@@ -205,13 +160,6 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
     await bridge.subscribe(target, alice)
     await expect(bridge.subscribe(target, { ...alice, expiresAt: 0 })).rejects.toThrow('expired')
     expect(ends).toEqual([{ ...ended, reason: 'expired' }])
-  })
-
-  it('省略すると、サーバーが終わらせた理由は onError に届く', async () => {
-    const { bridge, terminate, errors } = createPushApp({ onSubscriptionEnd: undefined })
-    await bridge.subscribe(target, alice)
-    await terminate()
-    await vi.waitFor(() => expect(errors).toMatchObject([{ message: 'revoked' }]))
   })
 
   it('始められなかった購読では呼ばない', async () => {
