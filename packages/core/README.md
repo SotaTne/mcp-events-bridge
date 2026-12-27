@@ -11,7 +11,7 @@ interface Event<T = unknown> {
 }
 
 interface StoredEvent<T = unknown> extends Event<T> {
-  id: string
+  refId: string // the ID in its EventRef, not the server's eventId
   receivedAt: string
 }
 

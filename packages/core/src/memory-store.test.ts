@@ -7,7 +7,7 @@ describe('createMemoryStore', () => {
     const store = createMemoryStore()
     const data = { repo: 'owner/repo', tags: ['a'] }
     await store.put('evt_1', {
-      id: 'evt_1',
+      refId: 'evt_1',
       name: 'github.push',
       data,
       receivedAt: '2026-12-14T00:00:00Z',
@@ -27,7 +27,7 @@ describe('createMemoryStore', () => {
 
     const store = createMemoryStore({ maxEntries: 2 })
     const makeStored = (id: string): StoredEvent => ({
-      id,
+      refId: id,
       name: 'test.event',
       data: { id },
       receivedAt: '2026-12-14T00:00:00Z',

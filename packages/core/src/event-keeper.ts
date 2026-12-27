@@ -36,11 +36,11 @@ export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
     async keep<T = unknown>(event: Event<T>): Promise<EventRef> {
       assertValidEventName(event.name)
 
-      const id = generateId(event)
-      assertValidRefId(id)
+      const refId = generateId(event)
+      assertValidRefId(refId)
 
       const stored: StoredEvent<T> = {
-        id,
+        refId,
         name: event.name,
         data: event.data,
         receivedAt: new Date().toISOString(),
@@ -48,10 +48,10 @@ export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
         ...(event.timestamp !== undefined ? { timestamp: event.timestamp } : {}),
       }
 
-      await store.put(id, stored)
+      await store.put(refId, stored)
 
       return {
-        id,
+        id: refId,
         name: event.name,
         tool: toolName,
       }
