@@ -5,7 +5,7 @@ import {
   registerEventsTools,
   type SubscriptionEnd,
   type SubscriptionOptions,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 import { connectAgent } from './server'
 

@@ -1,4 +1,4 @@
-import { deriveWebhookSecrets } from '@mcp-events-bridge/tools'
+import { deriveWebhookSecrets } from '@mcp-events-polyfill/tools'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authOf } from '../app/server'
 import { createWebhookApp } from '../app/webhook'

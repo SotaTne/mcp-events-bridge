@@ -1,10 +1,10 @@
-# @mcp-events-bridge/pipe
+# @mcp-events-polyfill/pipe
 
 Private workspace package for the [internal Events connection](../../docs/architecture.md). Bind one Pipe per verified identity. Creating a Pipe opens no connection.
 
 ```ts
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
-import { createEventPipe, type EventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe, type EventPipe } from '@mcp-events-polyfill/pipe'
 
 const mcpHandler = createMcpHandler(() =>
   new McpServer({ name: 'example', version: '1' }, { extensions: [events] })
@@ -50,7 +50,7 @@ The check confirms discovery and listing only. Exercise a real subscription to v
 
 - Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [event-pipe.ts](src/event-pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event-type.ts](src/find-event-type.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
-- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-bridge/tools](../tools/README.md#webhook-router).
+- [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-polyfill/tools](../tools/README.md#webhook-router).
 
 ## Standalone delivery
 
@@ -82,7 +82,7 @@ Each call owns an independent client. The caller owns cancellation, credential e
 
 ### Webhook without a listener
 
-The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookRouter` and `createWebhookSender` from `@mcp-events-bridge/tools` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
+The client creates a subscription through the same injected fetch used for poll and push. Delivery arrives separately. In this example the server uses `createWebhookRouter` and `createWebhookSender` from `@mcp-events-polyfill/tools` to call the receiver in process. A deployed HTTP route can invoke the same receiver.
 
 ```mermaid
 sequenceDiagram
@@ -107,10 +107,10 @@ Verification challenges and rejected requests return SDK responses without calli
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import {
   createWebhookRouter, deriveWebhookSecrets, createWebhookSender, withVerifiedWebhook,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 
 const url = 'https://pipe.invalid/hooks'
 const secrets = deriveWebhookSecrets(masterSecret)

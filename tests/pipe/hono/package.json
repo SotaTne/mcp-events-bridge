@@ -8,8 +8,8 @@
   },
   "devDependencies": {
     "@hono/node-server": "2.1.13",
-    "@mcp-events-bridge/pipe": "workspace:*",
-    "@mcp-events-bridge/typescript-config": "workspace:*",
+    "@mcp-events-polyfill/pipe": "workspace:*",
+    "@mcp-events-polyfill/typescript-config": "workspace:*",
     "@modelcontextprotocol/server": "~2.6.0",
     "@types/node": "^24.19.5",
     "hono": "4.13.27",

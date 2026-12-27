@@ -6,7 +6,7 @@ import {
   type McpHttpHandler,
 } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventsBridge, registerEventsTools } from '@mcp-events-bridge/tools'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: 'test', scopes: [] })

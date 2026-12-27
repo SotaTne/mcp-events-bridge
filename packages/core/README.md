@@ -1,4 +1,4 @@
-# @mcp-events-bridge/core
+# @mcp-events-polyfill/core
 
 Store an event and return a reference without sending a notification.
 

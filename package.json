@@ -1,5 +1,5 @@
 {
-  "name": "mcp-events-bridge-monorepo",
+  "name": "mcp-events-polyfill-monorepo",
   "private": true,
   "type": "module",
   "scripts": {

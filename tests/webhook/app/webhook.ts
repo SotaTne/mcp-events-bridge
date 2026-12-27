@@ -11,7 +11,7 @@ import {
   createWebhookSender,
   withVerifiedWebhook,
   type VerifiedWebhook,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 
 export const url = 'https://pipe.invalid/hooks'
 const secrets = deriveWebhookSecrets('a-master-secret-of-32-characters')

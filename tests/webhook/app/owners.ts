@@ -8,7 +8,7 @@ import {
   deriveWebhookSecrets,
   createWebhookSender,
   withVerifiedWebhook,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 import { createPipeFactory } from './client'
 

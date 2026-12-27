@@ -1,4 +1,4 @@
-import { createMemoryStore } from '@mcp-events-bridge/core'
+import { createMemoryStore } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { expect, it, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'

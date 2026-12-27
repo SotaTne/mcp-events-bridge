@@ -206,10 +206,10 @@ importers:
 
   examples/hono:
     dependencies:
-      '@mcp-events-bridge/core':
+      '@mcp-events-polyfill/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@mcp-events-bridge/tools':
+      '@mcp-events-polyfill/tools':
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/client':
@@ -225,7 +225,7 @@ importers:
         specifier: ^4.13.27
         version: 4.13.27
     devDependencies:
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       typescript:
@@ -234,10 +234,10 @@ importers:
 
   examples/minimal:
     dependencies:
-      '@mcp-events-bridge/core':
+      '@mcp-events-polyfill/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@mcp-events-bridge/tools':
+      '@mcp-events-polyfill/tools':
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/client':
@@ -247,7 +247,7 @@ importers:
         specifier: ~2.6.0
         version: 2.6.0
     devDependencies:
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       typescript:
@@ -256,7 +256,7 @@ importers:
 
   packages/core:
     devDependencies:
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       publint:
@@ -281,7 +281,7 @@ importers:
         specifier: ~2.6.0
         version: 2.6.0
     devDependencies:
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@modelcontextprotocol/server':
@@ -296,17 +296,17 @@ importers:
 
   packages/tools:
     dependencies:
-      '@mcp-events-bridge/core':
+      '@mcp-events-polyfill/core':
         specifier: workspace:*
         version: link:../core
       '@modelcontextprotocol/core':
         specifier: ~2.6.0
         version: 2.6.0
     devDependencies:
-      '@mcp-events-bridge/pipe':
+      '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../pipe
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       '@modelcontextprotocol/client':
@@ -332,10 +332,10 @@ importers:
 
   tests/bridge:
     devDependencies:
-      '@mcp-events-bridge/tools':
+      '@mcp-events-polyfill/tools':
         specifier: workspace:*
         version: link:../../packages/tools
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@modelcontextprotocol/client':
@@ -356,10 +356,10 @@ importers:
 
   tests/integration:
     dependencies:
-      '@mcp-events-bridge/core':
+      '@mcp-events-polyfill/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@mcp-events-bridge/tools':
+      '@mcp-events-polyfill/tools':
         specifier: workspace:*
         version: link:../../packages/tools
       '@modelcontextprotocol/client':
@@ -375,7 +375,7 @@ importers:
         specifier: ^4.13.27
         version: 4.13.27
     devDependencies:
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       typescript:
@@ -390,10 +390,10 @@ importers:
       '@hono/node-server':
         specifier: 2.1.13
         version: 2.1.13(hono@4.13.27)
-      '@mcp-events-bridge/pipe':
+      '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../../packages/pipe
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../../packages/typescript-config
       '@modelcontextprotocol/server':
@@ -417,10 +417,10 @@ importers:
 
   tests/pipe/local:
     devDependencies:
-      '@mcp-events-bridge/pipe':
+      '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../../packages/pipe
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../../packages/typescript-config
       '@modelcontextprotocol/client':
@@ -447,10 +447,10 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261217.1
         version: 5.20261217.1
-      '@mcp-events-bridge/pipe':
+      '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../../packages/pipe
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../../packages/typescript-config
       '@modelcontextprotocol/server':
@@ -468,13 +468,13 @@ importers:
 
   tests/webhook:
     devDependencies:
-      '@mcp-events-bridge/pipe':
+      '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../packages/pipe
-      '@mcp-events-bridge/tools':
+      '@mcp-events-polyfill/tools':
         specifier: workspace:*
         version: link:../../packages/tools
-      '@mcp-events-bridge/typescript-config':
+      '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@modelcontextprotocol/client':

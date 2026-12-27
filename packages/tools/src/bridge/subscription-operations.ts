@@ -1,4 +1,4 @@
-import { assertValidEventName } from '@mcp-events-bridge/core'
+import { assertValidEventName } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
 import type {

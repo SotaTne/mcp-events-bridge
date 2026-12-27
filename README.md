@@ -1,8 +1,8 @@
-# mcp-events-bridge
+# mcp-events-polyfill
 
 English | [日本語](./README-ja.md)
 
-Give agents that support MCP tools—even without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support—a way to read event payloads by ID. Your app sends a short reference through a channel the agent can read.
+Let agents without [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) support use events through ordinary MCP tools. You add it on the server side. The agent needs no change, only the ability to call MCP tools. Your app tells the agent about an event with a short reference, through a channel the agent can read, and the agent reads the payload by its ID.
 
 [Architecture and sequence diagrams](docs/architecture.md)
 
@@ -10,22 +10,22 @@ Use [Pipe](packages/pipe/README.md) directly for SDK 2.6.x polling, push and web
 
 ## Philosophy
 
-Ideally, this library should not need to exist. Prefer native MCP Events delivery when it works. Opt in for individual recipients and remove the bridge when they no longer need it. The application decides when to use it.
+Ideally, this library should not need to exist. Prefer native MCP Events delivery when it works. Opt in for individual recipients and remove the polyfill when they no longer need it. The application decides when to use it.
 
 ## Installation
 
-Planned commands after release, for apps already using the TypeScript MCP server SDK. Install only `@mcp-events-bridge/core` where you keep events without an MCP server.
+Planned commands after release, for apps already using the TypeScript MCP server SDK. Install only `@mcp-events-polyfill/core` where you keep events without an MCP server.
 
 ```sh
-pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/client@~2.6.0
+pnpm add @mcp-events-polyfill/core @mcp-events-polyfill/tools @modelcontextprotocol/client@~2.6.0
 ```
 
 ## Quick start
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createEventKeeper, formatEventRef } from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+import { createEventKeeper, formatEventRef } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
 const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })

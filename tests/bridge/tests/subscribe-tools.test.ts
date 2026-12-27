@@ -1,4 +1,4 @@
-import { createEventsBridge, createEventsToolDefinitions } from '@mcp-events-bridge/tools'
+import { createEventsBridge, createEventsToolDefinitions } from '@mcp-events-polyfill/tools'
 import { expect, it, vi } from 'vitest'
 import { createPushApp } from '../app/push'
 

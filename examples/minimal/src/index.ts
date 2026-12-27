@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server'
-import { createEventKeeper, formatEventRef } from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+import { createEventKeeper, formatEventRef } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 async function main() {
   const server = new McpServer({ name: 'minimal-example', version: '0.0.1' })

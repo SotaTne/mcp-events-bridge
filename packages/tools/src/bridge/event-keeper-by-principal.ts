@@ -4,7 +4,7 @@ import {
   type EventRef,
   type EventStore,
   type StoredEvent,
-} from '@mcp-events-bridge/core'
+} from '@mcp-events-polyfill/core'
 
 /** The tool an agent reads a stored event with. References name it. */
 export const READ_TOOL_NAME = 'events_read_by_id'

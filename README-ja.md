@@ -1,8 +1,8 @@
-# mcp-events-bridge
+# mcp-events-polyfill
 
 [English](./README.md) | 日本語
 
-[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応でも、MCPツールを使えるエージェントがIDを指定してイベント本文を読めるようにします。アプリはエージェントが読める通知先に、短い参照だけを送ります。
+[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応のエージェントでも、普通のMCPツールとしてイベントを使えるようにします。入れるのはサーバー側です。エージェントは変えなくてよく、MCPツールを使えれば足ります。アプリはエージェントが読める通知先に短い参照だけを送り、エージェントはそのIDでイベント本文を読みます。
 
 [構成図と処理の流れ](docs/architecture.md)
 
@@ -10,22 +10,22 @@ SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から�
 
 ## 設計思想
 
-理想は、このライブラリが必要なくなることです。標準のMCP Eventsで足りるなら、そのまま使ってください。必要な相手にだけBridgeを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
+理想は、このライブラリが必要なくなることです。標準のMCP Eventsで足りるなら、そのまま使ってください。必要な相手にだけこのpolyfillを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
 
 ## インストール
 
-公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-bridge/core` だけを追加します。
+公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-polyfill/core` だけを追加します。
 
 ```sh
-pnpm add @mcp-events-bridge/core @mcp-events-bridge/tools @modelcontextprotocol/client@~2.6.0
+pnpm add @mcp-events-polyfill/core @mcp-events-polyfill/tools @modelcontextprotocol/client@~2.6.0
 ```
 
 ## 使い方
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createEventKeeper, formatEventRef } from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+import { createEventKeeper, formatEventRef } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
 const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })

@@ -8,7 +8,7 @@ Run `pnpm --filter 'pipe-*-tests' test` from the repository root. Each suite imp
 | [hono](hono/tests/http.test.ts) | Hono on a Node.js loopback HTTP server | `pnpm --filter pipe-hono-tests test` |
 | [workers](workers/README.md) | Durable Objects in local workerd | `pnpm --filter pipe-workers-tests test` |
 
-Unit tests live beside the [Pipe source](../../packages/pipe/src/). Run them with `pnpm --filter @mcp-events-bridge/pipe test`. Webhooks, from subscription to receipt, are in [tests/webhook](../webhook/README.md).
+Unit tests live beside the [Pipe source](../../packages/pipe/src/). Run them with `pnpm --filter @mcp-events-polyfill/pipe test`. Webhooks, from subscription to receipt, are in [tests/webhook](../webhook/README.md).
 
 ## Reading a suite
 
