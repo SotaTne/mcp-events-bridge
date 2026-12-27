@@ -1,3 +1,5 @@
+import * as messages from '../messages.ts'
+
 /** Each requirement by its ID, as written in the source. */
 export type Requirements = Map<string, string>
 
@@ -9,8 +11,7 @@ export function parseRequirements(text: string, prefixes: string[]): Requirement
       prefixes.some((prefix) => id.startsWith(prefix)),
     ),
   )
-  if (requirements.size === 0)
-    throw new Error(`No requirements start with ${prefixes.join(' or ')}`)
+  if (requirements.size === 0) throw new Error(messages.noneFound(prefixes))
   return requirements
 }
 
@@ -19,8 +20,8 @@ export function findChanges(before: Requirements, after: Requirements): string[]
   const removed = [...before.keys()].filter((id) => !after.has(id))
   const changed = [...after].filter(([id, body]) => before.has(id) && before.get(id) !== body)
   return [
-    ...added.map((id) => `増えた: ${id}`),
-    ...removed.map((id) => `消えた: ${id}`),
-    ...changed.map(([id]) => `変わった: ${id}`),
+    ...added.map(messages.added),
+    ...removed.map(messages.removed),
+    ...changed.map(([id]) => messages.changed(id)),
   ]
 }

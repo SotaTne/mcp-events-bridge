@@ -22,14 +22,13 @@ compare(
 
 compare(
   '再起動の後も、購読し直さずに届く',
-  { modes: ['webhook'], official: ['typescript:events:store:restart'] },
+  { modes: ['webhook'], meets: ['typescript:events:store:restart'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
     await agent.subscribe('todo.created')
     server.stop()
-    await wait(5)
-    server.start()
+    await server.start()
     await server.create('再起動の後')
     expect(await titlesUntil(agent, '再起動の後')).toEqual(['再起動の後'])
     await eventually(() => expect(agent.missed()).toBe(1))
@@ -46,8 +45,7 @@ compare(
     server.setNetworkDown(true)
     await server.create('届かない')
     server.stop()
-    await wait(5)
-    server.start()
+    await server.start()
     server.setNetworkDown(false)
     await agent.renew()
     await eventually(() => expect(agent.missed()).toBe(1))
@@ -76,7 +74,7 @@ compare(
 
 compare(
   '止まっていた間の分が、更新で届く',
-  { modes: ['webhook'], official: ['typescript:events:store:restart'] },
+  { modes: ['webhook'], meets: ['typescript:events:store:restart'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
@@ -85,7 +83,7 @@ compare(
     await titlesUntil(agent, '止まる前')
     server.stop()
     server.complete('止まっていた間')
-    server.start()
+    await server.start()
     await agent.renew()
     expect(await titlesUntil(agent, '止まっていた間')).toEqual(['止まる前', '止まっていた間'])
     expect(agent.missed()).toBe(0)
@@ -94,12 +92,12 @@ compare(
 
 compare(
   '2 台目で更新、受信、解除ができる',
-  { modes: ['webhook'], official: ['typescript:events:store:replicas', 'events:webhook:identity'] },
+  { modes: ['webhook'], meets: ['typescript:events:store:replicas', 'events:webhook:identity'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
     await agent.subscribe('todo.viewed')
-    server.start()
+    await server.start()
     await agent.renew()
     await server.view('2 台目から')
     expect(await titlesUntil(agent, '2 台目から')).toEqual(['2 台目から'])
@@ -111,7 +109,7 @@ compare(
 
 compare(
   '期限の前に更新すれば、期限を過ぎても届く',
-  { modes: ['webhook'], official: ['events:webhook:ttl', 'events:webhook:refresh'] },
+  { modes: ['webhook'], meets: ['events:webhook:ttl', 'events:webhook:refresh'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)

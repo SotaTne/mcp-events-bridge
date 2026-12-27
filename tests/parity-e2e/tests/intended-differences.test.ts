@@ -9,7 +9,7 @@ compare(
   '一覧の届き方: polyfill は、自分が使える方式だけを見せる',
   {
     modes: ['poll', 'push', 'webhook'],
-    official: ['events:list:descriptors', 'events:list:delivery'],
+    meets: ['events:list:descriptors', 'events:list:delivery'],
   },
   async ({ mode, who, connect }) => {
     const listed = await (await connect(startServer({ mode }))).list()
@@ -23,7 +23,7 @@ compare(
 
 compare(
   '同じイベントが 2 回出たとき: polyfill は、届いたものを覚えていないので 2 回届ける',
-  { modes: ['poll', 'webhook'], official: ['events:client:dedupe'] },
+  { modes: ['poll', 'webhook'], meets: ['events:client:dedupe'] },
   async ({ mode, who, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -43,7 +43,6 @@ compare(
   async ({ mode, who, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
-    const attempts = () => server.requests.filter((method) => method === 'events/subscribe')
     /** 標準は自分で頼み直すので、それを待つ。 */
     async function askTwice(ask: () => Promise<void>, attemptsSoFar: number) {
       server.failNext()
@@ -52,7 +51,7 @@ compare(
         await ask()
       } else {
         await ask()
-        await eventually(() => expect(attempts()).toHaveLength(attemptsSoFar))
+        await eventually(() => expect(server.requestCount('events/subscribe')).toBe(attemptsSoFar))
         await wait(50)
       }
     }
@@ -66,7 +65,7 @@ compare(
 
 compare(
   '更新を頼まないまま期限を過ぎたとき: polyfill は、自分では更新しないので止まる',
-  { modes: ['webhook'], official: ['events:webhook:ttl', 'events:webhook:refresh'] },
+  { modes: ['webhook'], meets: ['events:webhook:ttl', 'events:webhook:refresh'] },
   async ({ mode, who, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 1000 })
     const agent = await connect(server)
@@ -128,7 +127,7 @@ compare(
     await titlesUntil(agent, '変わる前')
     server.stop()
     server.changeSchema()
-    server.start()
+    await server.start()
     await agent.renew()
     if (who === 'polyfill') {
       await eventually(() => expect(agent.ended()).toBe('The schema changed'))
@@ -146,14 +145,13 @@ compare(
     const server = startServer({ mode })
     const agent = await connect(server)
     await agent.subscribe('todo.created')
-    const connections = () => server.requests.filter((method) => method === 'events/stream')
     server.stop()
-    server.start()
+    await server.start()
     if (who === 'polyfill') {
       await server.create('再起動の後')
       expect(await agent.events()).toEqual([])
       await agent.subscribe('todo.created')
-    } else await eventually(() => expect(connections()).toHaveLength(2))
+    } else await eventually(() => expect(server.requestCount('events/stream')).toBe(2))
     await wait(50)
     await server.create('その後')
     expect(await titlesUntil(agent, 'その後')).toEqual(['その後'])

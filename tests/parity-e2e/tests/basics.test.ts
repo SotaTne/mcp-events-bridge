@@ -7,7 +7,7 @@ compare(
   '購読した後のイベントだけが届く',
   {
     modes: ['poll', 'push', 'webhook'],
-    official: ['events:poll:bootstrap', 'events:cursor:absent-is-null', 'events:push:delivery'],
+    meets: ['events:poll:bootstrap', 'events:cursor:absent-is-null', 'events:push:delivery'],
   },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
@@ -37,7 +37,7 @@ compare(
 
 compare(
   '解除すると止まる',
-  { modes: ['push', 'webhook'], official: ['events:push:cancel', 'events:webhook:unsubscribe'] },
+  { modes: ['push', 'webhook'], meets: ['events:push:cancel', 'events:webhook:unsubscribe'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -52,7 +52,7 @@ compare(
 
 compare(
   '同じイベントが 2 回出ても、1 回だけ届く',
-  { modes: ['push'], official: ['events:client:dedupe'] },
+  { modes: ['push'], meets: ['events:client:dedupe'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -79,7 +79,7 @@ compare(
 
 compare(
   '条件をヘッダーにも写す種類を、日本語や記号でも使える',
-  { modes: ['poll', 'push', 'webhook'], official: ['events:mcp-param'] },
+  { modes: ['poll', 'push', 'webhook'], meets: ['events:mcp-param'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)

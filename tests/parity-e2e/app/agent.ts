@@ -4,7 +4,6 @@ export interface TodoEvent {
   name: string
   eventId: string
   title: string
-  _meta?: unknown
 }
 
 export interface SubscribeOptions {

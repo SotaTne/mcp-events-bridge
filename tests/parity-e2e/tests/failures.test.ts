@@ -11,8 +11,7 @@ compare(
     const agent = await connect(server)
     server.failNext()
     await agent.subscribe('todo.created')
-    const attempts = () => server.requests.filter((method) => /stream|subscribe/.test(method))
-    await eventually(() => expect(attempts()).toHaveLength(2))
+    await eventually(() => expect(server.requestCount('events/stream')).toBe(2))
     await wait(50)
     await server.create('牛乳')
     expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
@@ -35,7 +34,7 @@ compare(
 
 compare(
   '権限を取り消されると、理由とともに終わる',
-  { modes: ['push', 'webhook'], official: ['events:push:terminated', 'events:webhook:terminated'] },
+  { modes: ['push', 'webhook'], meets: ['events:push:terminated', 'events:webhook:terminated'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -51,7 +50,7 @@ compare(
   '存在しない種類や間違った条件は、理由とともに断られる',
   {
     modes: ['poll', 'push', 'webhook'],
-    official: ['events:poll:errors', 'typescript:events:errors'],
+    meets: ['events:poll:errors', 'typescript:events:errors'],
   },
   async ({ mode, connect }) => {
     const agent = await connect(startServer({ mode }))
@@ -99,7 +98,7 @@ compare(
 
 compare(
   '使えない相手に頼むと、理由とともに断られる',
-  { modes: ['poll', 'push', 'webhook'], official: ['events:client:gating'] },
+  { modes: ['poll', 'push', 'webhook'], meets: ['events:client:gating'] },
   async ({ mode, connect }) => {
     const agent = await connect(startServer({ mode }))
     await expect(agent.subscribe('todo.elsewhere')).rejects.toThrow(/deliver/)

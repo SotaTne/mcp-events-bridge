@@ -6,7 +6,7 @@ import { connectStandardAgent } from '../app/standard-agent'
 const agents = { standard: connectStandardAgent, polyfill: connectPolyfillAgent }
 
 /** What a scene is here for: the official requirements it shows to be met, or a reason of its own. */
-type Basis = { official: string[] } | { because: string }
+type Basis = { meets: string[] } | { because: string }
 
 declare module 'vitest' {
   interface TaskMeta {

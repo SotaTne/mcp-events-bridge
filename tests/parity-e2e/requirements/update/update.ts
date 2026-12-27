@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { source, type Source } from '../config.ts'
+import * as messages from '../messages.ts'
 import { findChanges, parseRequirements } from './parse-requirements.ts'
 
 // Takes the official list again, from the source written in config.ts, and says what changed.
@@ -9,7 +10,7 @@ const snapshotFile = new URL('../official.json', import.meta.url)
 async function fetchRequirements({ repository, commit, path, prefixes }: Source) {
   const url = `https://raw.githubusercontent.com/${repository}/${commit}/${path}`
   const response = await fetch(url)
-  if (!response.ok) throw new Error(`${response.status} ${url}`)
+  if (!response.ok) throw new Error(messages.fetchFailed(response.status, url))
   return parseRequirements(await response.text(), prefixes)
 }
 
@@ -18,5 +19,5 @@ const [before, after] = await Promise.all([previous.source, source].map(fetchReq
 const snapshot = { source, ids: [...after!.keys()] }
 await writeFile(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`)
 
-console.log(`${after!.size} 個 (${source.repository} ${source.commit})`)
+console.log(messages.fetched(after!.size, `${source.repository}@${source.commit}`))
 for (const change of findChanges(before!, after!)) console.log(change)

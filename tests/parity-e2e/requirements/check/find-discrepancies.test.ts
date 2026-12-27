@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import * as messages from '../messages'
 import { findDiscrepancies } from './find-discrepancies'
 
 const source = { repository: 'a/b', commit: 'abc', path: 'requirements.ts', prefixes: ['events:'] }
@@ -7,9 +8,9 @@ const source = { repository: 'a/b', commit: 'abc', path: 'requirements.ts', pref
 it('漏れや食い違いを、すべて報告する', () => {
   const discrepancies = findDiscrepancies({
     source: { ...source, commit: 'def' },
-    snapshot: {
+    official: {
       source,
-      ids: ['tested', 'left out', 'only skipped', 'forgotten', 'both', 'no reason'],
+      ids: ['tested', 'left out', 'partly skipped', 'forgotten', 'both', 'no reason'],
     },
     untested: {
       'left out': 'SDK が確かめる',
@@ -17,23 +18,24 @@ it('漏れや食い違いを、すべて報告する', () => {
       both: '要らない',
       'no reason': ' ',
     },
-    scenes: [
-      { title: '要件がある', official: ['tested', 'both'], ran: true },
-      { title: '理由がある', because: '届かないと困る', ran: true },
-      { title: '飛ばされた', official: ['only skipped'], ran: false },
-      { title: '根拠がない', because: '', ran: true },
-      { title: '書き間違い', official: ['typo'], ran: true },
+    runs: [
+      { title: '要件がある', meets: ['tested', 'both'], skipped: false },
+      { title: '理由がある', because: '届かないと困る', skipped: false },
+      { title: '一部だけ飛ばされた', meets: ['partly skipped'], skipped: true },
+      { title: '一部だけ飛ばされた', meets: ['partly skipped'], skipped: false },
+      { title: '根拠がない', because: '', skipped: false },
+      { title: '書き間違い', meets: ['typo'], skipped: false },
     ],
   })
   expect(discrepancies).toEqual([
-    '公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください',
-    '「飛ばされた」: 実行されていません',
-    '「根拠がない」: 公式の要件も、ある理由も書いてありません',
-    '「書き間違い」: typo は公式の一覧にありません',
-    'only skipped: テストも、入れない理由もありません',
-    'forgotten: テストも、入れない理由もありません',
-    'gone: 入れないと書いてありますが、公式の一覧にありません',
-    'both: テストがあるのに、入れないと書いてあります',
-    'no reason: 入れない理由が空です',
+    messages.outdated(),
+    messages.notRun('一部だけ飛ばされた'),
+    messages.noBasis('根拠がない'),
+    messages.unknownId('typo', '書き間違い'),
+    messages.notTested('partly skipped'),
+    messages.notTested('forgotten'),
+    messages.unknownId('gone', 'config.ts'),
+    messages.testedAfterAll('both'),
+    messages.emptyReason('no reason'),
   ])
 })
