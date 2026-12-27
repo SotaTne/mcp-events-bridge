@@ -6,12 +6,14 @@
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint && markdownlint-cli2",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
+    "markdownlint-cli2": "^0.25.0",
+    "markdownlint-rule-relative-links": "^5.1.4",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.1.2000"

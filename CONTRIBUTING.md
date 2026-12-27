@@ -4,7 +4,7 @@ Run `pnpm install`, then `pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm lint
 
 Read the [design principles](docs/principles.md) and [terms](docs/terms.md) (in Japanese), [architecture](docs/architecture.md) and [security guidance](docs/security.md). Describe the use case and how an application can remove the change later. Keep package-specific API details in that package's README.
 
-Update the English and Japanese root READMEs together, including roadmap changes. Check links and keep examples aligned across languages.
+Update the English and Japanese root READMEs together, including roadmap changes. Keep examples aligned across languages. `pnpm lint` checks relative links, and the [design principles](docs/principles.md) that a rule can check.
 
 ## Tests
 
