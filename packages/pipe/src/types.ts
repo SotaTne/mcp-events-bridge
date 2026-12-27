@@ -17,8 +17,8 @@ export interface PipeOptions {
 
 export interface ConnectionCheck {
   protocolEra: ProtocolEra | undefined
-  /** Number of visible event descriptors across all pages. */
-  eventCount: number
+  /** How many event types the caller can see, across all pages. */
+  eventTypeCount: number
 }
 
 export type PushParams = Omit<SubscribeOptions, 'delivery'>
