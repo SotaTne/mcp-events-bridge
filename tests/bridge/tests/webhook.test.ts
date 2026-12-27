@@ -8,6 +8,15 @@ import { createWebhookApp } from '../app/webhook'
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice = authOf('alice')
 
+function createCursorStore() {
+  const cursors = new Map<string, string>()
+  return {
+    get: vi.fn(async (key: string) => cursors.get(key) ?? null),
+    put: vi.fn(async (key: string, cursor: string) => void cursors.set(key, cursor)),
+    delete: vi.fn(async (key: string) => void cursors.delete(key)),
+  }
+}
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -112,6 +121,123 @@ it('保存に失敗すると、サーバーが送り直す', async () => {
   expect(errors).toEqual([failure])
 })
 
+describe('cursorStore: どこまで届いたかを覚え、サーバーが止まっていた間の分も受け取る', () => {
+  const subscription = { name: 'todo.completed' }
+
+  const letSubscriptionsLapse = () =>
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3_600_000 })
+
+  /** alice が購読しているサーバー。止めて起動し直せる。 */
+  async function subscribeAlice(cursorStore = createCursorStore()) {
+    const app = createWebhookApp({ cursorStore })
+    let process = app.startProcess()
+    await process.bridge.subscribe(subscription, alice)
+    return {
+      ...app,
+      process,
+      /** 止まっている間に 1 件起き、起動し直してから alice が更新する。 */
+      async restart({ meanwhile, ...params }: { meanwhile: string; cursor?: null }) {
+        process.stop()
+        app.completed.push(meanwhile)
+        process = app.startProcess()
+        await process.bridge.subscribe({ ...subscription, ...params }, alice)
+      },
+      /** ここまでに届いたもの。`last` が届くまで待つ。 */
+      async titlesUntil(last: string) {
+        const titles = () => Array.from(app.kept.values(), ({ data }) => data.title)
+        await vi.waitFor(() => expect(titles()).toContain(last))
+        return titles()
+      },
+    }
+  }
+
+  it('止まっていた間の分が 1 回ずつ届く', async () => {
+    const { restart, titlesUntil, errors } = await subscribeAlice()
+    await restart({ meanwhile: '1' })
+    expect(await titlesUntil('1')).toEqual(['1'])
+    await restart({ meanwhile: '2' })
+    expect(await titlesUntil('2')).toEqual(['1', '2'])
+    expect(errors).toEqual([])
+  })
+
+  it('期限が切れた後、今からと頼めば、覚えた位置からは始めない', async () => {
+    const { restart, completed, titlesUntil } = await subscribeAlice()
+    letSubscriptionsLapse()
+    await restart({ meanwhile: '切れていた間', cursor: null })
+    completed.push('その後')
+    expect(await titlesUntil('その後')).toEqual(['その後'])
+  })
+
+  type Process = Awaited<ReturnType<typeof subscribeAlice>>['process']
+  it.each<[string, (process: Process) => Promise<void>]>([
+    ['本人が解除した', ({ bridge }) => bridge.unsubscribe(subscription, alice)],
+    ['サーバーが終わらせた', ({ terminate }) => terminate()],
+    [
+      '期限が切れた後に本人が解除した',
+      async ({ bridge }) => {
+        letSubscriptionsLapse()
+        await expect(bridge.unsubscribe(subscription, alice)).rejects.toThrow('Not subscribed')
+      },
+    ],
+  ])('終わった購読の続きからは始めない: %s', async (_, end) => {
+    const { process, restart, completed, titlesUntil } = await subscribeAlice()
+    await end(process)
+    await restart({ meanwhile: '終わった後' })
+    completed.push('また購読した後')
+    expect(await titlesUntil('また購読した後')).toEqual(['また購読した後'])
+  })
+
+  it('位置を読めなければ、取りこぼしたまま続けずに断る', async () => {
+    const cursorStore = createCursorStore()
+    cursorStore.get.mockRejectedValue(new Error('down'))
+    await expect(subscribeAlice(cursorStore)).rejects.toThrow('down')
+  })
+
+  it('位置を書けなくても、イベントは 1 回で受け取り、onError に伝える', async () => {
+    const cursorStore = createCursorStore()
+    const { completed, titlesUntil, errors } = await subscribeAlice(cursorStore)
+    const failure = new Error('down')
+    cursorStore.put.mockRejectedValue(failure)
+    completed.push('1')
+    await titlesUntil('1')
+    completed.push('2')
+    expect(await titlesUntil('2')).toEqual(['1', '2'])
+    expect(errors).toContain(failure)
+  })
+
+  it('位置を消せなくても、解除でき、onError に伝える', async () => {
+    const cursorStore = createCursorStore()
+    const { process, ends, errors } = await subscribeAlice(cursorStore)
+    const failure = new Error('down')
+    cursorStore.delete.mockRejectedValue(failure)
+    await process.bridge.unsubscribe(subscription, alice)
+    expect(ends).toMatchObject([{ reason: 'unsubscribed' }])
+    expect(errors).toEqual([failure])
+  })
+})
+
+describe('頼んだ位置からの分がもうないとき', () => {
+  const missed = { message: 'Some todo.completed events may have been missed' }
+
+  it('onError に伝える', async () => {
+    const { startProcess, errors } = createWebhookApp()
+    await startProcess().bridge.subscribe({ name: 'todo.completed', cursor: 'unknown' }, alice)
+    expect(errors).toMatchObject([missed])
+  })
+
+  it('位置を頼んでいなければ、更新のたびに繰り返し伝えることはしない', async () => {
+    const store = { put: () => Promise.reject(new Error('down')), get: async () => null }
+    const { startProcess, completed, errors } = createWebhookApp({ store })
+    const { bridge, settled } = startProcess()
+    completed.push('届けられない')
+    await bridge.subscribe({ name: 'todo.completed', cursor: '0' }, alice)
+    await settled()
+    await bridge.subscribe({ name: 'todo.completed' }, alice)
+    await bridge.subscribe({ name: 'todo.completed' }, alice)
+    expect(errors).not.toContainEqual(expect.objectContaining(missed))
+  })
+})
+
 /** Signs as a server does by the Standard Webhooks specification. */
 async function sign(secret: string, text: string): Promise<string> {
   const bytes = Uint8Array.from(atob(secret.slice('whsec_'.length)), (c) => c.charCodeAt(0))
@@ -124,7 +250,8 @@ async function sign(secret: string, text: string): Promise<string> {
 describe('Bridge の URL に直接届いたもの', () => {
   /** alice の URL に届く webhook。署名の鍵だけを選べる。 */
   async function postToAlice(body: object, secretOf: (url: string) => Promise<string>) {
-    const app = createWebhookApp()
+    const cursorStore = createCursorStore()
+    const app = createWebhookApp({ cursorStore })
     const { bridge, send } = app.startProcess()
     await bridge.subscribe(target, alice)
     const { url, headers } = app.sent[0]!
@@ -144,7 +271,7 @@ describe('Bridge の URL に直接届いたもの', () => {
       trusted: false,
       signal: new AbortController().signal,
     })
-    return { ...app, outcome }
+    return { ...app, cursorStore, outcome }
   }
   const terminated = { type: 'terminated', error: { code: -32012, message: 'forged' } }
 
@@ -155,11 +282,13 @@ describe('Bridge の URL に直接届いたもの', () => {
     expect(ends).toEqual([])
   })
 
-  it('取りこぼしの知らせは onError に届く', async () => {
+  it('取りこぼしの知らせは onError に届き、次はその続きから始まる', async () => {
     const secrets = deriveWebhookSecrets('a-master-secret-of-32-characters')
-    const { outcome, errors } = await postToAlice({ type: 'gap', cursor: null }, secrets.forUrl)
+    const gap = { type: 'gap', cursor: '9' }
+    const { outcome, errors, cursorStore } = await postToAlice(gap, secrets.forUrl)
     expect(outcome).toMatchObject({ status: 204 })
     expect(errors).toMatchObject([{ message: 'Some todo.created events may have been missed' }])
+    expect(cursorStore.put).toHaveBeenLastCalledWith(expect.any(String), '9')
   })
 })
 

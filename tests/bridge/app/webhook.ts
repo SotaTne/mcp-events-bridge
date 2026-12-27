@@ -10,15 +10,18 @@ import {
   createEventsBridge,
   type SubscriptionEnd,
   type SubscriptionOptions,
+  type WebhookOptions,
 } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 const principalOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId
 
 /** What outlives a process: the server's subscriptions, the kept events, and what the app was told. */
-export function createWebhookApp(options: Partial<SubscriptionOptions> = {}) {
+export function createWebhookApp(options: Partial<SubscriptionOptions & WebhookOptions> = {}) {
   const webhookStore = new InMemoryWebhookSubscriptionStore()
   const kept = new Map()
+  /** The titles of the todos completed so far. The server looks here, so nothing is lost with it. */
+  const completed: string[] = []
   const store = {
     put: async (id: string, event: unknown) => void kept.set(id, event),
     get: async (id: string) => kept.get(id) ?? null,
@@ -31,6 +34,7 @@ export function createWebhookApp(options: Partial<SubscriptionOptions> = {}) {
 
   /** A server and its bridge, made anew. It shares nothing in memory with the others. */
   function startProcess({ passthrough }: { passthrough?: WebhookSender } = {}) {
+    let stopped = false
     const bridge = createEventsBridge({
       modes: ['webhook'],
       fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
@@ -50,6 +54,7 @@ export function createWebhookApp(options: Partial<SubscriptionOptions> = {}) {
       webhookTtlMs: 600_000,
       webhookStore,
       webhookRetryDelaysMs: [1],
+      checkIntervalMs: 1,
       webhookSender(request) {
         sent.push(request)
         return send(request)
@@ -62,23 +67,44 @@ export function createWebhookApp(options: Partial<SubscriptionOptions> = {}) {
       payloadSchema: z.object({ owner: z.string(), title: z.string() }),
       match: (ctx, event) => ctx.principal === event.data.owner,
     })
+    const completion = events.registerEvent('todo.completed', {
+      payloadSchema: z.object({ title: z.string() }),
+      check(_ctx, _args, cursor) {
+        if (stopped) return new Promise(() => {})
+        const from = cursor === null ? completed.length : Number(cursor)
+        return {
+          events: completed.slice(from).map((title) => ({
+            eventId: title,
+            timestamp: '2026-01-01T00:00:00Z',
+            data: { title },
+          })),
+          cursor: String(completed.length),
+          truncated: Number.isNaN(from),
+        }
+      },
+    })
     const mcpHandler = createMcpHandler(
       () => new McpServer({ name: 'todo', version: '1' }, { extensions: [events] }),
     )
     return {
       bridge,
       send,
+      /** Every delivery started so far is made. */
+      settled: () => events.settled(),
       /** Something happens, and every delivery it causes is made. */
       async emit(owner: string, title: string) {
         await todo.emit({ data: { owner, title } })
         await events.settled()
       },
+      /** Stops looking for completed todos. */
+      stop: () => void (stopped = true),
       async terminate() {
-        await todo.terminate(new EventsError('forbidden', 'revoked'))
+        const revoked = new EventsError('forbidden', 'revoked')
+        await Promise.all([todo.terminate(revoked), completion.terminate(revoked)])
         await events.settled()
       },
     }
   }
 
-  return { startProcess, notified, ends, errors, sent }
+  return { startProcess, completed, kept, notified, ends, errors, sent }
 }

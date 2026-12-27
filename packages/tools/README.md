@@ -169,11 +169,11 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 
 Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
-`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
+`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
 ### Subscribe by webhook
 
-With `webhook`, the server remembers the subscriptions and the bridge remembers nothing. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Two things are added: a master secret, and the sender that hands this bridge its webhooks.
+With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Two things are added: a master secret, and the sender that hands this bridge its webhooks.
 
 ```ts
 const bridge = createEventsBridge({
@@ -206,5 +206,35 @@ const events = new EventsExtension({
 The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. The URL takes 2,048 characters, so very long arguments are refused.
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
+
+#### Remember how far each subscription got
+
+The server remembers the subscriptions, but not how far each one got after it restarts. MCP Events leaves that to the client. So without a `cursorStore`, events from while the server was down, or while the subscription had lapsed, are lost, and `onError` may not hear of it. Pass one to pick up where the subscription left off:
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['webhook'],
+  // and the options above
+  cursorStore: {
+    get: (key) => redis.get(key),
+    put: async (key, cursor) => void (await redis.set(key, cursor, { EX: 30 * 24 * 60 * 60 })),
+    delete: async (key) => void (await redis.del(key)),
+  },
+})
+```
+
+The bridge writes to it after every event, and forgets the subscription when it is unsubscribed or terminated. Not when it lapses: subscribing again then brings everything since. How long you keep an entry limits how far back that goes.
+
+Whether it helps depends on how the server defines the event type:
+
+| Event type | Events from while the server was down |
+| --- | --- |
+| With `check` | They come |
+| `emitOnly` | They are gone with the server's memory. `onError` is told that some may have been missed, sometimes when none were |
+| `emitOnly` with `replay: false` | They are gone, and nobody is told. A `cursorStore` changes nothing |
+
+An event can then come twice. Its `eventId` is the same both times. Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
+
+Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onError` is told.
 
 `modes` takes either `push` or `webhook` for now, not both.
