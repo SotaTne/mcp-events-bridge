@@ -6,7 +6,7 @@
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/check-links.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
