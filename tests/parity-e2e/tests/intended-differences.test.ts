@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { compare, eventually, titlesUntil, wait } from '../app/compare'
+import { compare } from '../requirements/compare'
+import { eventually, titlesUntil, wait } from './waiting'
 
 // 標準とわざと違うところ。ここにないのに違えば、直すべき誤りとして扱う。
 

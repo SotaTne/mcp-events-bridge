@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { compare, titlesUntil } from '../app/compare'
+import { compare } from '../requirements/compare'
+import { titlesUntil } from './waiting'
 
 compare(
   '購読した後のイベントだけが届く',

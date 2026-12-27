@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { compare, eventually, titlesUntil, wait } from '../app/compare'
+import { compare } from '../requirements/compare'
+import { eventually, titlesUntil, wait } from './waiting'
 
 compare(
   '接続が切れても、つなぎ直して続きが届く',

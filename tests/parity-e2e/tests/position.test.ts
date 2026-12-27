@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { compare, eventually, titlesUntil } from '../app/compare'
+import { compare } from '../requirements/compare'
+import { eventually, titlesUntil } from './waiting'
 
 compare(
   '渡した位置の続きから届く',

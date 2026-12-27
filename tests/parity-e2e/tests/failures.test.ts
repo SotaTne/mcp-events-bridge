@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { compare, eventually, titlesUntil, wait } from '../app/compare'
+import { compare } from '../requirements/compare'
+import { eventually, titlesUntil, wait } from './waiting'
 
 compare(
   '最初の購読で 503 が返っても、購読できる',
