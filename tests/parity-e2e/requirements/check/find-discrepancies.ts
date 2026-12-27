@@ -1,4 +1,4 @@
-import type { Source } from './parse-requirements.ts'
+import type { Source } from '../config'
 
 export interface Scene {
   title: string
@@ -33,9 +33,7 @@ export function findDiscrepancies({ source, snapshot, untested, scenes }: Record
   return [
     ...(JSON.stringify(source) === JSON.stringify(snapshot.source)
       ? []
-      : [
-          '公式の一覧が今の設定と合いません。pnpm --filter parity-e2e-tests update-official で取り直してください',
-        ]),
+      : ['公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください']),
     ...scenes.flatMap(({ title, official = [], because, ran }) => [
       ...(ran ? [] : [`「${title}」: 実行されていません`]),
       ...(official.length === 0 && isBlank(because)

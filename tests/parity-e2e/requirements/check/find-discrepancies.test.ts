@@ -63,22 +63,22 @@ it.each<[string, Partial<Records>, string]>([
   [
     'リポジトリを変えたのに、一覧を取り直していない',
     { source: { ...source, repository: 'c/d' } },
-    '公式の一覧が今の設定と合いません。pnpm --filter parity-e2e-tests update-official で取り直してください',
+    '公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください',
   ],
   [
     'commit を変えたのに、一覧を取り直していない',
     { source: { ...source, commit: 'def' } },
-    '公式の一覧が今の設定と合いません。pnpm --filter parity-e2e-tests update-official で取り直してください',
+    '公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください',
   ],
   [
     'ファイルの場所を変えたのに、一覧を取り直していない',
     { source: { ...source, path: 'other.ts' } },
-    '公式の一覧が今の設定と合いません。pnpm --filter parity-e2e-tests update-official で取り直してください',
+    '公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください',
   ],
   [
     'id のプレフィックスを変えたのに、一覧を取り直していない',
     { source: { ...source, prefixes: ['tools:'] } },
-    '公式の一覧が今の設定と合いません。pnpm --filter parity-e2e-tests update-official で取り直してください',
+    '公式の一覧が今の設定と合いません。pnpm requirements:update で取り直してください',
   ],
 ])('%s', (_, change, message) => {
   expect(findDiscrepancies({ ...settled, ...change })).toEqual([message])

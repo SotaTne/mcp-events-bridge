@@ -1,11 +1,3 @@
-/** Where the requirements are written, and which of them to read. */
-export interface Source {
-  repository: string
-  commit: string
-  path: string
-  prefixes: string[]
-}
-
 /** Each requirement by its ID, as written in the source. */
 export type Requirements = Map<string, string>
 

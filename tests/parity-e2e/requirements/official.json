@@ -3,7 +3,10 @@
     "repository": "modelcontextprotocol/typescript-sdk",
     "commit": "fae78de4b96fac9a5999e8dbbaf089750e60461f",
     "path": "test/e2e/requirements.ts",
-    "prefixes": ["events:", "typescript:events:"]
+    "prefixes": [
+      "events:",
+      "typescript:events:"
+    ]
   },
   "ids": [
     "events:capability:declared",

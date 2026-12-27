@@ -1,6 +1,6 @@
 {
   "extends": "@mcp-events-polyfill/typescript-config/base.json",
-  "include": ["app/**/*.ts", "official/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
+  "include": ["app/**/*.ts", "requirements/**/*.ts", "tests/**/*.ts", "vitest.config.ts"],
   "compilerOptions": {
     "types": ["node"],
     "resolveJsonModule": true,

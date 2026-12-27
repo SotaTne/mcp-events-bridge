@@ -1,6 +1,12 @@
-import type { Source } from './parse-requirements.ts'
+/** Where the requirements are written, and which of them to read. */
+export interface Source {
+  repository: string
+  commit: string
+  path: string
+  prefixes: string[]
+}
 
-/** The official requirements the tests are compared with. After a change: `pnpm --filter parity-e2e-tests update-official`. */
+/** The official requirements the tests are compared with. After a change: `pnpm requirements:update`. */
 export const source: Source = {
   repository: 'modelcontextprotocol/typescript-sdk',
   /** The 2.6.0 release, the version the tests run with. Change both together. */

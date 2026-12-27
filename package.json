@@ -5,6 +5,8 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
+    "requirements:check": "pnpm --filter parity-e2e-tests requirements:check",
+    "requirements:update": "pnpm --filter parity-e2e-tests requirements:update",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "oxlint && markdownlint-cli2",
     "format": "oxfmt",

@@ -1,10 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { source } from './config.ts'
-import { findChanges, parseRequirements, type Source } from './parse-requirements.ts'
+import { source, type Source } from '../config.ts'
+import { findChanges, parseRequirements } from './parse-requirements.ts'
 
 // Takes the official list again, from the source written in config.ts, and says what changed.
 
-const snapshotFile = new URL('requirements.json', import.meta.url)
+const snapshotFile = new URL('../official.json', import.meta.url)
 
 async function fetchRequirements({ repository, commit, path, prefixes }: Source) {
   const url = `https://raw.githubusercontent.com/${repository}/${commit}/${path}`
