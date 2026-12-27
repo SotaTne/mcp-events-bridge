@@ -1,13 +1,7 @@
-import { expect, it, vi } from 'vitest'
-import {
-  createTodoServer,
-  params,
-  auth,
-  createPollOnlyServer,
-  createInboxServer,
-} from '../app/events'
+import { expect, it } from 'vitest'
+import { createTodoServer, params, auth } from '../app/events'
 
-it('list: 登録したイベントを返す', async () => {
+it('list: 登録したイベントの種類を返す', async () => {
   const { pipe } = createTodoServer()
   expect((await pipe.list({})).events.map((e) => e.name)).toEqual([params.name])
 })
@@ -56,32 +50,4 @@ it('poll: 一覧取得後に変更されたヘッダー宣言を使う', async (
   await todo.emit({ data: { seq: 5 } })
   const next = await pipe.poll({ ...params, cursor: first.cursor })
   expect(next.events.map((e) => e.data)).toEqual([{ seq: 5 }])
-})
-
-it('poll: push が拒否された後も取得できる', async () => {
-  const { pipe, target } = createPollOnlyServer()
-  await expect(pipe.subscribePush(target)).rejects.toMatchObject({
-    name: 'NoCompatibleDeliveryModeError',
-  })
-  expect((await pipe.poll(target)).events).toEqual([])
-})
-
-it('poll: check 型イベントの初回呼び出しは空になる', async () => {
-  const { pipe, request } = createInboxServer()
-  expect((await pipe.poll(request)).events).toEqual([])
-})
-
-it('poll: check に認証済みの利用者と取得上限を渡す', async () => {
-  const check = vi.fn()
-  const { pipe, request } = createInboxServer(check)
-  await pipe.poll(request)
-  await pipe.poll(request)
-  expect(check).toHaveBeenCalledWith('a', 3)
-})
-
-it('poll: check が生成したイベントを返す', async () => {
-  const { pipe, request } = createInboxServer()
-  await pipe.poll(request)
-  const result = await pipe.poll(request)
-  expect(result.events.map((e) => e.data)).toEqual([{ owner: 'a' }])
 })

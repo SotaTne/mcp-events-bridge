@@ -1,21 +1,19 @@
-import { describe, expect, it } from 'vitest'
-import {
-  buildMcpParamHeaders,
-  encodeParamHeaders,
-  scanXMcpHeaderDeclarations,
-} from './param-headers'
+import { expect, it } from 'vitest'
+import { encodeParamHeaders } from './param-headers'
 
 const field = { 'x-mcp-header': 'Key', type: 'string' }
-const declarations = scanXMcpHeaderDeclarations({
-  properties: { item: { properties: { key: field } }, ignored: { items: field } },
-})
+const eventType = {
+  inputSchema: {
+    properties: { item: { properties: { key: field } }, ignored: { items: field } },
+  },
+}
 const headersFor = (key: unknown) =>
-  buildMcpParamHeaders(declarations, { item: { key }, other: 'private' })
+  encodeParamHeaders(eventType, { item: { key }, ignored: ['private'], other: 'private' })
 
 it('follows property paths only and ignores inherited or absent values', () => {
-  expect(declarations).toEqual([{ path: ['item', 'key'], headerName: 'Key' }])
-  expect(buildMcpParamHeaders(declarations, { item: Object.create({ key: 'secret' }) })).toEqual({})
-  expect(buildMcpParamHeaders(declarations)).toEqual({})
+  expect(headersFor('own')).toEqual({ 'Mcp-Param-Key': 'own' })
+  expect(encodeParamHeaders(eventType, { item: Object.create({ key: 'secret' }) })).toEqual({})
+  expect(encodeParamHeaders(eventType)).toEqual({})
 })
 // The SDK builds these headers for its own requests but does not export the code.
 // The cases follow its tests, so both sides encode a value the same way:
@@ -54,21 +52,6 @@ it('omits non-primitives and numbers that cannot round-trip', () => {
     expect(headersFor(value)).toEqual({})
 })
 
-describe('encodeParamHeaders', () => {
-  const event = {
-    inputSchema: {
-      type: 'object',
-      properties: { key: { type: 'string', 'x-mcp-header': 'Repository' } },
-    },
-  }
-
-  it('対象イベントが宣言した引数だけをヘッダーに含める', () => {
-    expect(encodeParamHeaders(event, { key: 'repo', private: 'secret' })).toEqual({
-      'Mcp-Param-Repository': 'repo',
-    })
-  })
-
-  it('イベントが見つからなければヘッダーを付けない', () => {
-    expect(encodeParamHeaders(undefined, { key: 'repo' })).toEqual({})
-  })
+it('イベントの種類が見つからなければヘッダーを付けない', () => {
+  expect(encodeParamHeaders(undefined, { key: 'repo' })).toEqual({})
 })

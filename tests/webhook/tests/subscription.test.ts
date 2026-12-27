@@ -1,14 +1,14 @@
 import { generateWebhookSecret } from '@modelcontextprotocol/client/ext/events'
 import { EventsError } from '@modelcontextprotocol/server/ext/events'
 import { expect, it } from 'vitest'
-import { createWebhookApp, options, target, url, auth } from '../app/webhook'
+import { createWebhookApp, destination, target, url, auth } from '../app/webhook'
 
 async function subscribePair() {
   const app = createWebhookApp()
   const { pipe } = app.createServer()
   const [a, b] = await Promise.all([
-    pipe(auth('a')).subscribeWebhook(target, options),
-    pipe(auth('b')).subscribeWebhook(target, options),
+    pipe(auth('a')).subscribeWebhook(target, destination),
+    pipe(auth('b')).subscribeWebhook(target, destination),
   ])
   return { ...app, a, b }
 }
@@ -49,8 +49,8 @@ async function renew() {
   const app = createWebhookApp()
   const { pipe, todo, events } = app.createServer()
   const client = pipe(auth('a'))
-  const first = await client.subscribeWebhook(target, options)
-  const next = await client.subscribeWebhook({ ...target, cursor: first.cursor }, options)
+  const first = await client.subscribeWebhook(target, destination)
+  const next = await client.subscribeWebhook({ ...target, cursor: first.cursor }, destination)
   return { ...app, todo, events, first, next }
 }
 
@@ -78,7 +78,7 @@ it('terminate: サーバーの購読を削除する', async () => {
 
 it('webhook: 受信先を検証できなければ購読に失敗する', async () => {
   const { createServer } = createWebhookApp()
-  const unattached = { ...options, url: 'https://unattached.invalid/hooks' }
+  const unattached = { ...destination, url: 'https://unattached.invalid/hooks' }
   await expect(
     createServer().pipe(auth('a')).subscribeWebhook(target, unattached),
   ).rejects.toThrow()

@@ -46,7 +46,7 @@ it.each(waysToCall)('%s: 一覧で見つけ、poll で自分のイベントだ�
   const app = createToolsApp()
   const call = await connect(app, 'alice')
 
-  // 使えない届け方と、poll できないイベントは一覧に出さない。
+  // 使えない届き方と、poll できない種類は一覧に出さない。
   expect(await call('events_list', {})).toEqual({
     events: [expect.objectContaining({ name: 'todo.created', delivery: ['poll'] })],
   })
@@ -83,8 +83,8 @@ it('maxAgeMs: 古いイベントを飛ばし、取りこぼしがあることを
 })
 
 it.each([
-  ['存在しないイベント', { name: 'missing' }],
-  ['イベントに合わない引数', { name: 'todo.created', arguments: { project: 1 } }],
+  ['存在しないイベントの種類', { name: 'missing' }],
+  ['イベントの種類に合わない引数', { name: 'todo.created', arguments: { project: 1 } }],
   ['ツールにない引数', { ...target, authInfo: authOf('alice') }],
 ])('エージェントには失敗を理由つきで返す: %s', async (_, args) => {
   const agent = await createToolsApp().connectAgent('mallory')

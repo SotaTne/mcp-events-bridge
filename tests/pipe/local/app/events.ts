@@ -41,21 +41,6 @@ export function createPollOnlyServer() {
   const target = { name: 'poll.only' }
   return { pipe, target }
 }
-export function createInboxServer(
-  check: (user: string | null, limit: number | undefined) => void = () => {},
-) {
-  const events = byClientId()
-  events.registerEvent('inbox.changed', {
-    payloadSchema: z.object({ owner: z.string() }),
-    check(ctx) {
-      check(ctx.principal, ctx.maxEvents)
-      return { cursor: null, events: [{ eventId: 'e1', data: { owner: ctx.principal! } }] }
-    },
-  })
-  const pipe = createPipeFactory(events)(auth)
-  const request = { name: 'inbox.changed', maxEvents: 3 }
-  return { pipe, request }
-}
 export function createOwnedTodoServer() {
   const events = byClientId()
   const todo = events.registerEvent('todo.created', {

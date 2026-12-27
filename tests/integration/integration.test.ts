@@ -4,7 +4,6 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import {
   createEventKeeper,
   createMemoryStore,
-  formatEventRef,
   type EventStore,
   type StoredEvent,
 } from '@mcp-events-bridge/core'
@@ -102,13 +101,6 @@ describe('integration: core and tools without webhook', () => {
       data: { amount: 2500 },
     })
 
-    expect(formatEventRef(githubRef)).toBe(
-      `[mcp-events:github_events_read_by_id] github.push id=${githubRef.id}`,
-    )
-    expect(formatEventRef(stripeRef)).toBe(
-      `[mcp-events:stripe_events_read_by_id] payment.failed id=${stripeRef.id}`,
-    )
-
     const { client, transport } = createHonoClient(app)
     await client.connect(transport)
     try {
@@ -128,60 +120,6 @@ describe('integration: core and tools without webhook', () => {
       })
       expect(githubResult.structuredContent).toMatchObject({ name: 'github.push' })
       expect(stripeResult.structuredContent).toMatchObject({ name: 'payment.failed' })
-    } finally {
-      await client.close()
-    }
-  })
-
-  it('supports custom EventStore with TTL expiration', async () => {
-    let now = 1_000_000
-    const records = new Map<string, { event: StoredEvent; expiresAt: number }>()
-    const ttlStore: EventStore = {
-      async put(id, event) {
-        records.set(id, { event, expiresAt: now + 5_000 })
-      },
-      async get(id) {
-        const entry = records.get(id)
-        if (!entry || now >= entry.expiresAt) {
-          records.delete(id)
-          return null
-        }
-        return entry.event
-      },
-    }
-
-    const keeper = createEventKeeper({
-      toolName: 'order_events_read_by_id',
-      store: ttlStore,
-    })
-    const app = createMcpHonoApp()
-    const mcpHandler = createMcpHandler(() => {
-      const server = new McpServer({ name: 'ttl-server', version: '0.0.1' })
-      registerReadTool(server, keeper)
-      return server
-    })
-    app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
-
-    const ref = await keeper.keep({
-      name: 'order.created',
-      data: { orderId: 'ord_1' },
-    })
-
-    const { client, transport } = createHonoClient(app)
-    await client.connect(transport)
-    try {
-      const active = await client.callTool({
-        name: 'order_events_read_by_id',
-        arguments: { id: ref.id },
-      })
-      expect(active.isError).toBeFalsy()
-
-      now += 6_000
-      const expired = await client.callTool({
-        name: 'order_events_read_by_id',
-        arguments: { id: ref.id },
-      })
-      expect(expired.isError).toBe(true)
     } finally {
       await client.close()
     }

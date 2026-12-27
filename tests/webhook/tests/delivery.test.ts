@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
-import { createWebhookApp, options, target, url, auth } from '../app/webhook'
+import { createWebhookApp, destination, target, url, auth } from '../app/webhook'
 
 async function signedEvent() {
   const { createServer, requests, accepted, receive } = createWebhookApp()
   const { pipe, todo, events } = createServer()
-  await pipe(auth('a')).subscribeWebhook(target, options)
+  await pipe(auth('a')).subscribeWebhook(target, destination)
   await todo.emit({ data: { owner: 'a' } })
   await events.settled()
   const { headers, body } = requests.at(-1)!

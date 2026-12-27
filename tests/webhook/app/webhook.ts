@@ -15,7 +15,7 @@ import {
 
 export const url = 'https://pipe.invalid/hooks'
 const secrets = deriveWebhookSecrets('a-master-secret-of-32-characters')
-export const options = { url, secret: await secrets.forUrl(url) }
+export const destination = { url, secret: await secrets.forUrl(url) }
 export const target = { name: 'todo.created', arguments: { project: '仕事' } }
 export const auth = (id: string) => ({ clientId: 'muse', token: 'test', scopes: [], extra: { id } })
 
