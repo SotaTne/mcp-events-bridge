@@ -24,7 +24,8 @@ export function createOwnersApp() {
 
   const receive = (request: Request, owner: string) =>
     withVerifiedWebhook(request, secrets.forRequest(request), (verified) => {
-      if (verified.kind === 'event') received.push(`${owner} < ${verified.event.data.owner}`)
+      if (verified.kind === 'event')
+        received.push(`${owner} < ${String(verified.event.data.owner)}`)
     })
   const router = createWebhookRouter()
   router.attach(':owner.pipe.invalid', (request, { params }) => receive(request, params.owner!))
