@@ -1,5 +1,6 @@
-import { createEventPipe, type PushStream } from '@mcp-events-bridge/pipe'
+import type { PushStream } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
 import type { Subscriber } from '../subscription-operations'
@@ -31,6 +32,7 @@ type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
 export function createPushSubscriber({
   fetch,
   deliver,
+  reportGap,
   reportEnd,
   onError,
 }: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
@@ -50,21 +52,19 @@ export function createPushSubscriber({
   }
 
   function openStream(subscription: Subscription, params: SubscribeParams): Promise<PushStream> {
-    const pipe = createEventPipe({
-      async fetch(request) {
-        // Pipe reopens a dropped stream by itself, and would retry these credentials forever.
-        if (isExpired(subscription)) {
-          void endSubscription(subscription, { reason: 'expired' })
-          throw new Error('The credentials have expired')
-        }
-        return fetch(request, subscription.authInfo)
-      },
-      onError,
-    })
+    // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
+    const fetchUntilExpired: typeof fetch = async (request, authInfo) => {
+      if (isExpired(subscription)) {
+        void endSubscription(subscription, { reason: 'expired' })
+        throw new Error('The credentials have expired')
+      }
+      return fetch(request, authInfo)
+    }
+    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, subscription.authInfo)
     return pipe.subscribePush({
       ...params,
       cursor: subscription.cursor,
-      onGap: () => onError(new Error(`Some ${params.name} events may have been missed`)),
+      onGap: () => reportGap(params.name),
     })
   }
 

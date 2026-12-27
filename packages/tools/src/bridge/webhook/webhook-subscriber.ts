@@ -1,4 +1,3 @@
-import { createEventPipe } from '@mcp-events-bridge/pipe'
 import { ProtocolError } from '@modelcontextprotocol/client'
 import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
@@ -6,6 +5,7 @@ import { createWebhookRouter } from '../../webhook/router'
 import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
+import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'
 import type { Subscriber } from '../subscription-operations'
 import type {
@@ -29,16 +29,14 @@ export function createWebhookSubscriber({
   fetch,
   masterSecret,
   deliver,
+  reportGap,
   reportEnd,
   onError,
 }: WebhookSubscriberOptions): Subscriber & WebhookOperations {
+  const pipeOptions = { fetch, onError }
   const secrets = deriveWebhookSecrets(masterSecret)
   const router = createWebhookRouter()
   router.attach(WEBHOOK_URL_HOSTS, receive)
-
-  function createCallerPipe(authInfo: AuthInfo | undefined) {
-    return createEventPipe({ fetch: (request) => fetch(request, authInfo), onError })
-  }
 
   function receive(request: Request): Promise<Response> {
     return withVerifiedWebhook(request, secrets.forRequest(request), async (verified) => {
@@ -51,7 +49,7 @@ export function createWebhookSubscriber({
           throw error // The server sends the event again.
         }
       } else if (verified.kind === 'gap') {
-        onError(new Error(`Some ${target.name} events may have been missed`))
+        reportGap(target.name)
       } else {
         reportEnd({ principal, ...target, reason: 'terminated', error: verified.error })
       }
@@ -65,7 +63,7 @@ export function createWebhookSubscriber({
   ): Promise<{ expiresAt: Date | null }> {
     const url = await webhookUrlOf(principal, params)
     const secret = await secrets.forUrl(url)
-    const pipe = createCallerPipe(authInfo)
+    const pipe = createCallerPipe(pipeOptions, authInfo)
     const { refreshBefore } = await pipe.subscribeWebhook(params, { url, secret })
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
   }
@@ -77,7 +75,7 @@ export function createWebhookSubscriber({
   ): Promise<boolean> {
     const url = await webhookUrlOf(principal, target)
     try {
-      await createCallerPipe(authInfo).unsubscribeWebhook(target, url)
+      await createCallerPipe(pipeOptions, authInfo).unsubscribeWebhook(target, url)
     } catch (error) {
       if (isNotFound(error)) return false
       throw error

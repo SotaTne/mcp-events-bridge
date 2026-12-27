@@ -81,6 +81,14 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
   })
 })
 
+it('reportGap: 取りこぼしたかもしれないことを onError に伝える', () => {
+  const { reportGap, onError } = setUp()
+  reportGap('todo.created')
+  expect(onError.mock.calls).toMatchObject([
+    [{ message: 'Some todo.created events may have been missed' }],
+  ])
+})
+
 describe('reportEnd: 購読の終わりを伝える', () => {
   const terminated: SubscriptionEnd = {
     principal: 'alice',
