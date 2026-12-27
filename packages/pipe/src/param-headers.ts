@@ -14,7 +14,7 @@ export function encodeParamHeaders(
 }
 
 // The SDK validates x-mcp-header declarations during list() (SEP-2243).
-export function scanXMcpHeaderDeclarations(schema: unknown): HeaderDeclaration[] {
+function scanXMcpHeaderDeclarations(schema: unknown): HeaderDeclaration[] {
   const declarations: HeaderDeclaration[] = []
 
   function visit(node: unknown, path: string[]): void {
@@ -35,7 +35,7 @@ export function scanXMcpHeaderDeclarations(schema: unknown): HeaderDeclaration[]
   return declarations
 }
 
-export function buildMcpParamHeaders(
+function buildMcpParamHeaders(
   declarations: readonly HeaderDeclaration[],
   args?: Record<string, unknown>,
 ): ParamHeaders {

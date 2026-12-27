@@ -57,7 +57,7 @@ it('自分に届いた署名付きの webhook を他人の URL に送り直し�
 
 it('他人の URL を指定して解除しても、相手の購読は残る', async () => {
   const { mallory, emitForEach, received, url } = await aliceSubscribed()
-  await mallory.unsubscribeWebhook(target, url).catch(() => {})
+  await expect(mallory.unsubscribeWebhook(target, url)).rejects.toThrow('not found')
   await emitForEach('alice')
   expect(received).toEqual(['alice < alice'])
 })

@@ -2,24 +2,24 @@ import type { EventsClientExtension } from '@modelcontextprotocol/client/ext/eve
 import { expect, it, vi } from 'vitest'
 import { findEventType } from './find-event-type'
 
-function event(name: string) {
+function eventType(name: string) {
   return { name, delivery: ['poll' as const], inputSchema: {}, payloadSchema: { type: 'object' } }
 }
 
-it('一覧から名前の一致するイベントを返す', async () => {
+it('一覧から名前の一致する種類を返す', async () => {
   const list = vi.fn<EventsClientExtension['list']>().mockResolvedValue({
-    events: [event('issues.closed'), event('issues')],
+    events: [eventType('issues.closed'), eventType('issues')],
   })
-  expect(await findEventType({ list }, 'issues')).toEqual(event('issues'))
+  expect(await findEventType({ list }, 'issues')).toEqual(eventType('issues'))
   expect(list).toHaveBeenCalledOnce()
 })
 
-it('呼ぶたびに一覧を取り直し、消えたイベントは返さない', async () => {
+it('呼ぶたびに一覧を取り直し、消えた種類は返さない', async () => {
   const list = vi
     .fn<EventsClientExtension['list']>()
-    .mockResolvedValueOnce({ events: [event('issues')] })
+    .mockResolvedValueOnce({ events: [eventType('issues')] })
     .mockResolvedValueOnce({ events: [] })
-  expect(await findEventType({ list }, 'issues')).toEqual(event('issues'))
+  expect(await findEventType({ list }, 'issues')).toEqual(eventType('issues'))
   expect(await findEventType({ list }, 'issues')).toBeUndefined()
   expect(list).toHaveBeenCalledTimes(2)
 })

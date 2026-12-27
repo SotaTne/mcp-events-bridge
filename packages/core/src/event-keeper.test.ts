@@ -40,6 +40,15 @@ describe('createEventKeeper', () => {
     await expect(keeper.read('evt_missing')).resolves.toBeNull()
   })
 
+  it('asks the store on every read, so an event the store let expire is gone', async () => {
+    const keeper = createEventKeeper({
+      toolName: 'order_events_read_by_id',
+      store: { put: async () => {}, get: async () => null },
+    })
+    const { id } = await keeper.keep({ name: 'order.created', data: {} })
+    await expect(keeper.read(id)).resolves.toBeNull()
+  })
+
   it('propagates store write errors and returns no EventRef on put failure', async () => {
     const failingStore: EventStore = {
       async put() {
