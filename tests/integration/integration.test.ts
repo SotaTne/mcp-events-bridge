@@ -6,8 +6,8 @@ import {
   createMemoryStore,
   type EventStore,
   type StoredEvent,
-} from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 import { describe, expect, it } from 'vitest'
 
 function createHonoClient(

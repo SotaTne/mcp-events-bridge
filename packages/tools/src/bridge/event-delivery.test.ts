@@ -1,4 +1,4 @@
-import { createMemoryStore } from '@mcp-events-bridge/core'
+import { createMemoryStore } from '@mcp-events-polyfill/core'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'

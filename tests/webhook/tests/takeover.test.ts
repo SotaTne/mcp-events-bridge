@@ -1,5 +1,5 @@
 import { generateWebhookSecret } from '@modelcontextprotocol/client/ext/events'
-import { deriveWebhookSecrets, type DerivedWebhookSecrets } from '@mcp-events-bridge/tools'
+import { deriveWebhookSecrets, type DerivedWebhookSecrets } from '@mcp-events-polyfill/tools'
 import { expect, it } from 'vitest'
 import { createOwnersApp, target, urlOf } from '../app/owners'
 

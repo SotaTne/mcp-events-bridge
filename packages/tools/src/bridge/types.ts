@@ -1,4 +1,4 @@
-import type { EventRef, EventStore, StoredEvent } from '@mcp-events-bridge/core'
+import type { EventRef, EventStore, StoredEvent } from '@mcp-events-polyfill/core'
 import type {
   ListEventsResult,
   PollEventsRequestParams,

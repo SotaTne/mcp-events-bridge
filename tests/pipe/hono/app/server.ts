@@ -4,7 +4,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { Hono } from 'hono'
 import { z } from 'zod/v4'
-import { createEventPipe, type EventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe, type EventPipe } from '@mcp-events-polyfill/pipe'
 
 export const target = { name: 'issue.created' }
 

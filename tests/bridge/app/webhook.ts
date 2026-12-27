@@ -10,7 +10,7 @@ import {
   createEventsBridge,
   type SubscriptionEnd,
   type SubscriptionOptions,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 const principalOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId

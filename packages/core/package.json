@@ -1,11 +1,11 @@
 {
-  "name": "@mcp-events-bridge/core",
+  "name": "@mcp-events-polyfill/core",
   "version": "0.0.1",
-  "description": "Core event storage, reference generation, and formatting for mcp-events-bridge",
+  "description": "Core event storage, reference generation, and formatting for mcp-events-polyfill",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SotaTne/mcp-events-bridge.git",
+    "url": "git+https://github.com/SotaTne/mcp-events-polyfill.git",
     "directory": "packages/core"
   },
   "files": [
@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@mcp-events-bridge/typescript-config": "workspace:*",
+    "@mcp-events-polyfill/typescript-config": "workspace:*",
     "publint": "^0.3.25",
     "tsdown": "^0.23.10",
     "typescript": "^7.0.2",

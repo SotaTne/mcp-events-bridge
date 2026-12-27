@@ -1,4 +1,4 @@
-import { createEventKeeper } from '@mcp-events-bridge/core'
+import { createEventKeeper } from '@mcp-events-polyfill/core'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'

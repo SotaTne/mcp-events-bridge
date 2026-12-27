@@ -6,8 +6,8 @@ import {
   formatEventRef,
   type EventStore,
   type StoredEvent,
-} from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 // Single-tenant example: one shared store across per-request McpServer instances.
 export function createApp(store: EventStore = createMemoryStore()) {

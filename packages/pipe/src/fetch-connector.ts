@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import type { Connector } from './connection'
 
-const clientInfo = { name: 'mcp-events-bridge', version: '0.0.1' }
+const clientInfo = { name: 'mcp-events-polyfill', version: '0.0.1' }
 // Requests never leave the process by this URL: the fetch callback routes them.
 const endpoint = new URL('https://bridge.invalid/mcp')
 

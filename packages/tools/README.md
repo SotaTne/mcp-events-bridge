@@ -1,12 +1,12 @@
-# @mcp-events-bridge/tools
+# @mcp-events-polyfill/tools
 
 ## Read only by ID
 
 Add an ordinary MCP tool to an existing server.
 
 ```ts
-import { createEventKeeper } from '@mcp-events-bridge/core'
-import { registerReadTool } from '@mcp-events-bridge/tools'
+import { createEventKeeper } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 const keeper = createEventKeeper({ store, toolName: 'github_events_read_by_id' })
 registerReadTool(server, keeper)
@@ -24,7 +24,7 @@ Deliver webhooks to receivers in the same process, with no network. Pass the sen
 
 ```ts
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createWebhookRouter, createWebhookSender } from '@mcp-events-bridge/tools'
+import { createWebhookRouter, createWebhookSender } from '@mcp-events-polyfill/tools'
 
 const router = createWebhookRouter()
 const events = new EventsExtension({
@@ -75,7 +75,7 @@ Let an agent that does not support MCP Events list, poll and subscribe to them w
 ```ts
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createEventsBridge, registerEventsTools } from '@mcp-events-bridge/tools'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
 
 const events = new EventsExtension({ getPrincipal })
 // Register event types on events, including who may see each event.

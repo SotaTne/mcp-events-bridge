@@ -1,11 +1,11 @@
 {
-  "name": "@mcp-events-bridge/tools",
+  "name": "@mcp-events-polyfill/tools",
   "version": "0.0.1",
   "description": "MCP tools for reading stored events and for listing, polling and subscribing to MCP Events",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/SotaTne/mcp-events-bridge.git",
+    "url": "git+https://github.com/SotaTne/mcp-events-polyfill.git",
     "directory": "packages/tools"
   },
   "files": [
@@ -30,12 +30,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mcp-events-bridge/core": "workspace:*",
+    "@mcp-events-polyfill/core": "workspace:*",
     "@modelcontextprotocol/core": "~2.6.0"
   },
   "devDependencies": {
-    "@mcp-events-bridge/pipe": "workspace:*",
-    "@mcp-events-bridge/typescript-config": "workspace:*",
+    "@mcp-events-polyfill/pipe": "workspace:*",
+    "@mcp-events-polyfill/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "~2.6.0",
     "@modelcontextprotocol/server": "~2.6.0",
     "publint": "^0.3.25",

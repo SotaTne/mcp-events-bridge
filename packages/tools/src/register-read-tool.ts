@@ -1,4 +1,4 @@
-import type { EventKeeper } from '@mcp-events-bridge/core'
+import type { EventKeeper } from '@mcp-events-polyfill/core'
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server'
 import { UNTRUSTED_DATA_WARNING } from './untrusted-data'
 

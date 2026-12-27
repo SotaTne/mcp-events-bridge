@@ -1,4 +1,4 @@
-import { createEventPipe, type EventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe, type EventPipe } from '@mcp-events-polyfill/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { OptionsForEveryMode } from './types'
 

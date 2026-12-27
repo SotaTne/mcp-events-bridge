@@ -1,4 +1,4 @@
-import { createEventPipe } from '@mcp-events-bridge/pipe'
+import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'

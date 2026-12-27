@@ -82,7 +82,7 @@
                 "message": "Only events-bridge.ts knows how events are delivered."
               },
               {
-                "group": ["@mcp-events-bridge/pipe"],
+                "group": ["@mcp-events-polyfill/pipe"],
                 "message": "Pipe is private, so users of the published types could not resolve it."
               }
             ]

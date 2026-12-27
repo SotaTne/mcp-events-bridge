@@ -1,4 +1,4 @@
-import type { PushStream } from '@mcp-events-bridge/pipe'
+import type { PushStream } from '@mcp-events-polyfill/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'

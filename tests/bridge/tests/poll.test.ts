@@ -2,7 +2,7 @@ import {
   createEventsBridge,
   createEventsToolDefinitions,
   type PollParams,
-} from '@mcp-events-bridge/tools'
+} from '@mcp-events-polyfill/tools'
 import { expect, it } from 'vitest'
 import { authOf, createToolsApp } from '../app/server'
 
