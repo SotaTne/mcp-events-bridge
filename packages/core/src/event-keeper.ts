@@ -46,6 +46,7 @@ export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
         receivedAt: new Date().toISOString(),
         ...(event.eventId !== undefined ? { eventId: event.eventId } : {}),
         ...(event.timestamp !== undefined ? { timestamp: event.timestamp } : {}),
+        ...(event._meta !== undefined ? { _meta: event._meta } : {}),
       }
 
       await store.put(refId, stored)

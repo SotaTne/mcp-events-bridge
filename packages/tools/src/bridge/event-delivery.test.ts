@@ -9,7 +9,7 @@ const event = {
   name: 'todo.created',
   timestamp: '2026-01-01T00:00:00Z',
   data: { title: '牛乳を買う' },
-  cursor: null,
+  _meta: { 'example.com/trace': 'abc' },
 }
 const failure = new Error('down')
 const nextFailure = new Error('queue down')
@@ -29,12 +29,12 @@ function setUp(options: Options = {}) {
 }
 
 describe('deliver: 届いたイベントを預けて、知らせる', () => {
-  it('知らせた ref で、本人が中身を読める', async () => {
+  it('知らせた ref で、本人がサーバーの送った内容を全部読める', async () => {
     const { keeper, notify, deliver } = setUp()
     await deliver('alice', event)
     const [ref, context] = notify.mock.calls[0]!
     expect(context).toEqual({ principal: 'alice' })
-    expect(await keeper.read('alice', ref.id)).toMatchObject({ data: { title: '牛乳を買う' } })
+    expect(await keeper.read('alice', ref.id)).toMatchObject(event)
   })
 
   it('預けられなければ、もう一度送ってもらえるように失敗を返し、誰にも知らせない', async () => {

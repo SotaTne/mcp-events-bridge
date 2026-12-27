@@ -9,7 +9,7 @@ import {
 import { PROJECT, type TodoServer } from './server'
 
 interface PolledPage {
-  events: { name: string; eventId: string; data: { title: string } }[]
+  events: { name: string; eventId: string; data: { title: string }; _meta?: unknown }[]
   cursor: string | null
   hasMore?: boolean
   truncated?: boolean
@@ -36,10 +36,11 @@ export async function connectPolyfillAgent(
   }
 
   const received: TodoEvent[] = []
-  const toEvent = ({ name, eventId, data }: PolledPage['events'][number]): TodoEvent => ({
+  const toEvent = ({ name, eventId, data, _meta }: PolledPage['events'][number]): TodoEvent => ({
     name,
     eventId,
     title: data.title,
+    ...(_meta !== undefined && { _meta }),
   })
   const targets = new Map<string, { name: string; arguments: { project: string } }>()
 

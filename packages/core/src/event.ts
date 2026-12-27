@@ -3,6 +3,8 @@ export interface Event<T = unknown> {
   data: T
   eventId?: string
   timestamp?: string
+  /** What the server says about the event beside its data. */
+  _meta?: Record<string, unknown>
 }
 
 export interface StoredEvent<T = unknown> extends Event<T> {
