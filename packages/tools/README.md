@@ -141,7 +141,7 @@ await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
 
-Subscribing again with the same name and arguments replaces the subscription, goes on from where it was and takes the new credentials. Do so before `refreshBefore` to keep it. That is when the caller's credentials end, or `null` when they have no `expiresAt`.
+Subscribing again with the same name and arguments renews the subscription: it goes on from where it was, with the new credentials. With `push` the connection stays open and uses them when it reconnects. The server is not asked again until then, so have it `terminate` the subscription of a user who loses access. If renewing fails, the call rejects and the subscription goes on as it was. Do so before `refreshBefore` to keep it. That is when the caller's credentials end, or `null` when they have no `expiresAt`.
 
 `onNotifyFail` and `onSubscriptionEnd` are both optional, and tell you different things:
 
@@ -163,13 +163,13 @@ The bridge does not retry a notification. It waits for `onNotifyFail` before the
 | `expired` | Only with `push`. The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
 | `terminated` | The server ended the subscription or refused to go on. `error` says why |
 
-Reconnecting after a dropped connection is not an end, and neither is subscribing again.
+Reconnecting after a dropped connection is not an end, and neither is subscribing again, even when that fails.
 
 **Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
 
 Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
-`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. To start elsewhere, call `bridge.subscribe` with a `cursor`.
+`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
 ### Subscribe by webhook
 

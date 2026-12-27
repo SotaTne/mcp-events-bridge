@@ -37,6 +37,29 @@ it('本人のイベントだけを保存して id を知らせ、解除すると
   await expect(bridge.unsubscribe(target, alice)).rejects.toThrow('Not subscribed')
 })
 
+it.each<[string, (app: ReturnType<typeof createPushApp>) => unknown]>([
+  ['解除', () => {}],
+  ['サーバーが終わらせてから解除', ({ terminate }) => terminate()],
+])('通知の途中で%sして購読し直すと、前の残りは知らせず、新しい分は届く', async (_, before) => {
+  let release = () => {}
+  const blocked = new Promise<void>((resolve) => (release = resolve))
+  const notify = vi.fn(() => blocked)
+  const app = createPushApp({ notify })
+  await app.bridge.subscribe(target, alice)
+  for (const title of ['1', '2']) await app.emit('alice', title)
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(1))
+  await before(app)
+  await settle()
+  await app.bridge.unsubscribe(target, alice)
+  await app.bridge.subscribe(target, alice)
+  release()
+  await settle()
+  expect(notify).toHaveBeenCalledTimes(1)
+  await app.emit('alice', '3')
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(2))
+  expect(app.ends).toMatchObject([{ reason: 'unsubscribed' }])
+})
+
 it('他人の購読は解除できず、他人のイベントは読めない', async () => {
   const { bridge, emit, notified } = createPushApp()
   await bridge.subscribe(target, alice)
@@ -47,7 +70,7 @@ it('他人の購読は解除できず、他人のイベントは読めない', a
 })
 
 describe('同じ内容で購読し直す', () => {
-  it('引数の順番が違っても置き換わり、通知は 1 回だけ。終わりとは知らせない', async () => {
+  it('引数の順番が違っても同じ購読で、通知は 1 回だけ。終わりとは知らせない', async () => {
     const { bridge, emit, titlesOf, ends, open } = createPushApp()
     const subscribe = (args: Record<string, unknown>) =>
       bridge.subscribe({ name: 'todo.created', arguments: args }, alice)
@@ -79,6 +102,61 @@ describe('同じ内容で購読し直す', () => {
     await vi.waitFor(() => expect(titles).toHaveLength(4))
     await settle()
     expect(titles).toEqual(['1', '2', '3', '4'].map((title) => ({ owner: 'alice', title })))
+  })
+
+  it('接続を開き直さず、つなぎ直すときに新しい認証を使う', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    const { bridge, emit, disconnect, requests, titlesOf, ends } = createPushApp()
+    await bridge.subscribe(target, inOneHour)
+    const sent = requests.length
+    const inTwoHours = { ...alice, token: 'renewed', expiresAt: now / 1000 + 7200 }
+    expect(await bridge.subscribe(target, inTwoHours)).toEqual({
+      name: 'todo.created',
+      refreshBefore: '2026-01-01T02:00:00.000Z',
+    })
+    expect(requests).toHaveLength(sent)
+
+    vi.setSystemTime(now + 3600_000)
+    await emit('alice', '前の期限の後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toHaveLength(1))
+    disconnect()
+    await emit('alice', '切れている間')
+    await vi.waitFor(
+      async () => expect(await titlesOf(alice)).toEqual(['前の期限の後', '切れている間']),
+      3000,
+    )
+    expect(new Set(requests.slice(sent).map(({ token }) => token))).toEqual(new Set(['renewed']))
+    expect(ends).toEqual([])
+  })
+
+  it.each([
+    ['期限切れの認証', target, { ...alice, expiresAt: 0 }, 'expired'],
+    ['始める位置', { ...target, cursor: 'x' }, alice, 'Unsubscribe first'],
+    ['古いものを飛ばす設定', { ...target, maxAgeMs: 1 }, alice, 'Unsubscribe first'],
+  ])('%sは断り、前の購読は続く', async (_, params, authInfo, message) => {
+    const { bridge, emit, titlesOf, ends } = createPushApp()
+    await bridge.subscribe(target, alice)
+    await expect(bridge.subscribe(params, authInfo)).rejects.toThrow(message)
+    await emit('alice', '断った後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['断った後']))
+    expect(ends).toEqual([])
+  })
+
+  it('同時に頼んでも、どちらも成功し、購読は 1 つ', async () => {
+    const { bridge, emit, titlesOf, ends, open } = createPushApp()
+    await Promise.all([bridge.subscribe(target, alice), bridge.subscribe(target, alice)])
+    await vi.waitFor(() => expect(open.size).toBe(1))
+    await emit('alice', '1 回')
+    await settle()
+    expect(await titlesOf(alice)).toEqual(['1 回'])
+    expect(ends).toEqual([])
+  })
+
+  it('始めている途中に解除を頼むと、始まってから解除する', async () => {
+    const { bridge, ends, open } = createPushApp()
+    await Promise.all([bridge.subscribe(target, alice), bridge.unsubscribe(target, alice)])
+    await vi.waitFor(() => expect(open.size).toBe(0))
+    expect(ends).toMatchObject([{ principal: 'alice', reason: 'unsubscribed' }])
   })
 })
 
@@ -153,13 +231,6 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
     await settle()
     expect(app.notified).toEqual([])
     expect(app.requests).toHaveLength(sent)
-  })
-
-  it('購読し直しに失敗すると、前の購読が終わったと知らせる', async () => {
-    const { bridge, ends } = createPushApp()
-    await bridge.subscribe(target, alice)
-    await expect(bridge.subscribe(target, { ...alice, expiresAt: 0 })).rejects.toThrow('expired')
-    expect(ends).toEqual([{ ...ended, reason: 'expired' }])
   })
 
   it('始められなかった購読では呼ばない', async () => {

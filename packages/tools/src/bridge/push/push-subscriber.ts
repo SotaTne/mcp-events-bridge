@@ -15,15 +15,9 @@ interface Subscription {
   readonly key: string
   readonly principal: string
   readonly target: SubscriptionTarget
-  readonly authInfo: AuthInfo | undefined
-  /** When the credentials end, and the subscription with them. `null` means never. */
-  readonly expiresAt: Date | null
-  /** Until then there is no end to report: the caller learns that the start failed. */
-  started: boolean
-  /** Missing while it is being opened. */
-  stream?: PushStream
-  /** Where a stream that replaces this one goes on from. */
-  cursor: string | null | undefined
+  readonly stream: PushStream
+  /** All that renewing changes. The stream stays open, and uses these when it reconnects. */
+  authInfo: AuthInfo | undefined
 }
 
 type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
@@ -36,101 +30,121 @@ export function createPushSubscriber({
   reportEnd,
   onError,
 }: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
-  // A subscription lasts while the map holds it.
+  // A subscription is here from when its stream is open until it ends.
   const subscriptions = new Map<string, Subscription>()
+  const inTurn = createTurns()
 
-  function isActive(subscription: Subscription): boolean {
-    return subscriptions.get(subscription.key) === subscription
+  async function endSubscription(key: string, cause: EndCause): Promise<void> {
+    const subscription = subscriptions.get(key)
+    if (!subscription) return
+    subscriptions.delete(key)
+    const { principal, target, stream } = subscription
+    reportEnd({ principal, ...target, ...cause })
+    await stream.cancel().catch(onError)
   }
 
-  async function endSubscription(subscription: Subscription, cause: EndCause): Promise<void> {
-    if (!isActive(subscription)) return
-    subscriptions.delete(subscription.key)
-    const { principal, target, started, stream } = subscription
-    if (started) reportEnd({ principal, ...target, ...cause })
-    await stream?.cancel().catch(onError)
-  }
-
-  function openStream(subscription: Subscription, params: SubscribeParams): Promise<PushStream> {
-    // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
-    const fetchUntilExpired: typeof fetch = async (request, authInfo) => {
-      if (isExpired(subscription)) {
-        void endSubscription(subscription, { reason: 'expired' })
-        throw new Error('The credentials have expired')
-      }
-      return fetch(request, authInfo)
-    }
-    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, subscription.authInfo)
-    return pipe.subscribePush({
-      ...params,
-      cursor: subscription.cursor,
-      onGap: () => reportGap(params.name),
-    })
-  }
-
-  async function deliverEvents(subscription: Subscription, stream: PushStream): Promise<void> {
-    try {
-      for await (const event of stream) {
-        if (isExpired(subscription)) {
-          void endSubscription(subscription, { reason: 'expired' })
-        }
-        if (!isActive(subscription)) return
-        subscription.cursor = event.cursor
-        await deliver(subscription.principal, event).catch(onError)
-      }
-    } catch (error) {
-      void endSubscription(subscription, { reason: 'terminated', error: error as Error })
-    }
-  }
-
-  async function subscribe(
+  async function start(
+    key: string,
     principal: string,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
-  ): Promise<Pick<Subscription, 'expiresAt'>> {
+  ): Promise<Subscription> {
     const target = { name: params.name, arguments: params.arguments }
-    const key = subscriptionKey(principal, target)
-    const previous = subscriptions.get(key)
-    const subscription: Subscription = {
-      key,
-      principal,
-      target,
-      authInfo,
-      expiresAt: authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000),
-      started: previous !== undefined,
-      cursor: params.cursor ?? previous?.cursor ?? null,
+    const starting = { key, principal, target, authInfo }
+    // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
+    const fetchUntilExpired = async (request: Request) => {
+      if (isExpired(starting.authInfo)) {
+        void endSubscription(key, { reason: 'expired' })
+        throw credentialsExpired()
+      }
+      return fetch(request, starting.authInfo)
     }
-    subscriptions.set(key, subscription)
-
-    let stream: PushStream
-    try {
-      await previous?.stream?.cancel()
-      stream = await openStream(subscription, params)
-    } catch (error) {
-      void endSubscription(subscription, { reason: 'terminated', error: error as Error })
-      throw error
-    }
-    if (!isActive(subscription)) {
-      await stream.cancel()
-      throw new Error('The subscription was replaced or ended while it was being made')
-    }
-    subscription.started = true
-    subscription.stream = stream
-    subscription.cursor = stream.cursor
-    void deliverEvents(subscription, stream)
-    return { expiresAt: subscription.expiresAt }
+    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, authInfo)
+    const stream = await pipe.subscribePush({ ...params, onGap: () => reportGap(params.name) })
+    return Object.assign(starting, { stream })
   }
 
-  async function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
-    const subscription = subscriptions.get(subscriptionKey(principal, target))
-    if (!subscription) return false
-    await endSubscription(subscription, { reason: 'unsubscribed' })
-    return true
+  async function deliverEvents(subscription: Subscription): Promise<void> {
+    const { key, principal, stream } = subscription
+    try {
+      for await (const event of stream) {
+        if (isExpired(subscription.authInfo)) {
+          return void endSubscription(key, { reason: 'expired' })
+        }
+        await deliver(principal, event).catch(onError)
+      }
+    } catch (error) {
+      void endSubscription(key, { reason: 'terminated', error: error as Error })
+    }
+  }
+
+  function subscribe(
+    principal: string,
+    params: SubscribeParams,
+    authInfo: AuthInfo | undefined,
+  ): Promise<{ expiresAt: Date | null }> {
+    const key = subscriptionKey(principal, params)
+    return inTurn(key, async () => {
+      const current = subscriptions.get(key)
+      if (current) {
+        renew(current, params, authInfo)
+      } else {
+        const subscription = await start(key, principal, params, authInfo)
+        subscriptions.set(key, subscription)
+        void deliverEvents(subscription)
+      }
+      return { expiresAt: expiryOf(authInfo) }
+    })
+  }
+
+  function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
+    const key = subscriptionKey(principal, target)
+    return inTurn(key, async () => {
+      if (!subscriptions.has(key)) return false
+      await endSubscription(key, { reason: 'unsubscribed' })
+      return true
+    })
   }
 
   return { subscribe, unsubscribe }
 }
 
-function isExpired({ expiresAt }: Subscription): boolean {
-  return expiresAt !== null && expiresAt.getTime() <= Date.now()
+function renew(
+  subscription: Subscription,
+  { cursor, maxAgeMs }: SubscribeParams,
+  authInfo: AuthInfo | undefined,
+): void {
+  if ((cursor ?? maxAgeMs ?? null) !== null) {
+    throw new Error('Already subscribed. Unsubscribe first to set cursor or maxAgeMs')
+  }
+  if (isExpired(authInfo)) throw credentialsExpired()
+  subscription.authInfo = authInfo
+}
+
+/** When the credentials end. `null` means never. */
+function expiryOf(authInfo: AuthInfo | undefined): Date | null {
+  return authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000)
+}
+
+function isExpired(authInfo: AuthInfo | undefined): boolean {
+  const expiry = expiryOf(authInfo)
+  return expiry !== null && expiry.getTime() <= Date.now()
+}
+
+const credentialsExpired = () => new Error('The credentials have expired')
+
+/** Runs what has the same key one after another, whether or not the one before succeeded. */
+function createTurns() {
+  const lastTurns = new Map<string, Promise<unknown>>()
+
+  return async function inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const turn = (lastTurns.get(key) ?? Promise.resolve()).then(run)
+    const settled = Promise.allSettled([turn])
+    lastTurns.set(key, settled)
+    try {
+      return await turn
+    } finally {
+      if (lastTurns.get(key) === settled) lastTurns.delete(key)
+    }
+  }
 }
