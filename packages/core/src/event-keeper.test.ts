@@ -23,8 +23,8 @@ describe('createEventKeeper', () => {
 
     const stored = await keeper.read(ref.id)
     expect(stored).not.toBeNull()
-    expect(stored?.id).toBe(ref.id)
-    expect(stored?.id).not.toBe('delivery_456')
+    expect(stored?.refId).toBe(ref.id)
+    expect(stored?.refId).not.toBe('delivery_456')
     expect(stored?.eventId).toBe('delivery_456')
     expect(stored?.name).toBe('github.push')
     expect(stored?.timestamp).toBe('2026-12-14T00:00:00Z')
@@ -115,7 +115,7 @@ describe('createEventKeeper', () => {
 
     expect(ref.id).toBe('ord_01JABC123')
     const stored = await productKeeper.read('ord_01JABC123')
-    expect(stored?.id).toBe('ord_01JABC123')
+    expect(stored?.refId).toBe('ord_01JABC123')
     expect(stored?.eventId).toBe('ord_01JABC123')
 
     const fixedKeeper = createEventKeeper({

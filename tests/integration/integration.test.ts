@@ -63,7 +63,7 @@ describe('integration: core and tools without webhook', () => {
       })
       expect(res1.isError).toBeFalsy()
       expect(res1.structuredContent).toMatchObject({
-        id: ref.id,
+        refId: ref.id,
         name: 'github.push',
         data: { repo: 'example/repo', ref: 'refs/heads/main' },
       })
@@ -177,7 +177,7 @@ describe('integration: core and tools without webhook', () => {
         arguments: { id: refA.id },
       })
       expect(okA.isError).toBeFalsy()
-      expect(okA.structuredContent).toMatchObject({ id: refA.id })
+      expect(okA.structuredContent).toMatchObject({ refId: refA.id })
 
       const deniedB = await clientB.client.callTool({
         name: 'tenant_events_read_by_id',

@@ -6,6 +6,7 @@ export interface Event<T = unknown> {
 }
 
 export interface StoredEvent<T = unknown> extends Event<T> {
-  id: string
+  /** The ID of the reference this event is read by. `eventId` is the server's ID for the event. */
+  refId: string
   receivedAt: string
 }

@@ -47,7 +47,7 @@ describe('registerReadTool', () => {
       })
       expect(first.isError).toBeFalsy()
       expect(first.structuredContent).toMatchObject({
-        id: ref.id,
+        refId: ref.id,
         name: 'github.push',
         eventId: 'delivery_1',
         data: { repo: 'example/repo', ref: 'refs/heads/main' },
