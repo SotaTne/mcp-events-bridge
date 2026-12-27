@@ -32,6 +32,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
   })
 
   let connection = new AbortController()
+  let beforeRequest = async () => {}
   const requests: Request[] = []
   const notified: { id: string; principal: string }[] = []
   const ends: SubscriptionEnd[] = []
@@ -39,6 +40,7 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
   const bridge = createEventsBridge({
     modes: ['push'],
     async fetch(request, authInfo) {
+      await beforeRequest()
       requests.push(request)
       const response = await mcpHandler.fetch(request, { authInfo })
       const body = response.body?.pipeThrough(new TransformStream(), { signal: connection.signal })
@@ -65,6 +67,10 @@ export function createPushApp(options: Partial<SubscriptionOptions> = {}) {
     requests,
     emit: (owner: string, title: string) => todo.emit({ data: { owner, title } }),
     terminate: () => todo.terminate(new EventsError('forbidden', 'revoked')),
+    /** Runs before each request from now on. The request fails when it does. */
+    setBeforeRequest(run: () => Promise<void>) {
+      beforeRequest = run
+    },
     /** Breaks every open connection. New ones work. */
     disconnect() {
       connection.abort()

@@ -80,6 +80,76 @@ describe('同じ内容で購読し直す', () => {
     await settle()
     expect(titles).toEqual(['1', '2', '3', '4'].map((title) => ({ owner: 'alice', title })))
   })
+
+  it.each([
+    ['通信できない', alice, 'network down'],
+    ['認証がもう切れている', { ...alice, expiresAt: 0 }, 'expired'],
+  ])('失敗しても、前の購読は続く: %s', async (_, authInfo, message) => {
+    const { bridge, emit, setBeforeRequest, titlesOf, ends } = createPushApp()
+    await bridge.subscribe(target, alice)
+    setBeforeRequest(async () => {
+      throw new Error('network down')
+    })
+    await expect(bridge.subscribe(target, authInfo)).rejects.toThrow(message)
+    await emit('alice', '失敗の後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['失敗の後']))
+    expect(ends).toEqual([])
+  })
+
+  it.each<[string, () => void]>([
+    ['成功', () => {}],
+    [
+      '失敗',
+      () => {
+        throw new Error('network down')
+      },
+    ],
+  ])('途中で起きたイベントは、%sしても 1 回だけ知らせる', async (_, finish) => {
+    const { bridge, emit, setBeforeRequest, titlesOf } = createPushApp()
+    await bridge.subscribe(target, alice)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    setBeforeRequest(() => held.then(finish))
+    const renewal = Promise.allSettled([bridge.subscribe(target, alice)])
+    await emit('alice', '途中')
+    await settle()
+    release()
+    await renewal
+    await emit('alice', '後')
+    await settle()
+    expect(await titlesOf(alice)).toEqual(['途中', '後'])
+  })
+
+  it('途中で古い接続が切られても、新しい接続が開けば続く', async () => {
+    const { bridge, emit, terminate, setBeforeRequest, titlesOf, ends } = createPushApp()
+    await bridge.subscribe(target, alice)
+    setBeforeRequest(async () => {
+      setBeforeRequest(async () => {})
+      await terminate()
+      await settle()
+    })
+    await bridge.subscribe(target, alice)
+    await emit('alice', '更新の後')
+    await vi.waitFor(async () => expect(await titlesOf(alice)).toEqual(['更新の後']))
+    expect(ends).toEqual([])
+  })
+
+  it('同時に頼んでも、どちらも成功し、購読は 1 つ', async () => {
+    const { bridge, emit, titlesOf, ends, open } = createPushApp()
+    await Promise.all([bridge.subscribe(target, alice), bridge.subscribe(target, alice)])
+    await vi.waitFor(() => expect(open.size).toBe(1))
+    await emit('alice', '1 回')
+    await settle()
+    expect(await titlesOf(alice)).toEqual(['1 回'])
+    expect(ends).toEqual([])
+  })
+
+  it('始めている途中に解除を頼むと、始まってから解除する', async () => {
+    const { bridge, ends, open } = createPushApp()
+    await Promise.all([bridge.subscribe(target, alice), bridge.unsubscribe(target, alice)])
+    await vi.waitFor(() => expect(open.size).toBe(0))
+    expect(ends).toMatchObject([{ principal: 'alice', reason: 'unsubscribed' }])
+  })
 })
 
 describe('1 件の失敗。次のイベントは届き、購読は終わらない', () => {
@@ -153,13 +223,6 @@ describe('onSubscriptionEnd: 購読の終わり。もう届かない', () => {
     await settle()
     expect(app.notified).toEqual([])
     expect(app.requests).toHaveLength(sent)
-  })
-
-  it('購読し直しに失敗すると、前の購読が終わったと知らせる', async () => {
-    const { bridge, ends } = createPushApp()
-    await bridge.subscribe(target, alice)
-    await expect(bridge.subscribe(target, { ...alice, expiresAt: 0 })).rejects.toThrow('expired')
-    expect(ends).toEqual([{ ...ended, reason: 'expired' }])
   })
 
   it('始められなかった購読では呼ばない', async () => {

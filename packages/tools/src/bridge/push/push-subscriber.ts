@@ -11,19 +11,20 @@ import type {
   SubscriptionTarget,
 } from '../types'
 
+/** Lasts until it ends, however often its connection is replaced. */
 interface Subscription {
-  readonly key: string
   readonly principal: string
   readonly target: SubscriptionTarget
-  readonly authInfo: AuthInfo | undefined
-  /** When the credentials end, and the subscription with them. `null` means never. */
+  /** Where a connection that replaces this one goes on from. */
+  cursor: string | null
+  connection: PushConnection
+}
+
+/** What renewing replaces. */
+interface PushConnection {
+  readonly stream: PushStream
+  /** When the credentials it was opened with end. `null` means never. */
   readonly expiresAt: Date | null
-  /** Until then there is no end to report: the caller learns that the start failed. */
-  started: boolean
-  /** Missing while it is being opened. */
-  stream?: PushStream
-  /** Where a stream that replaces this one goes on from. */
-  cursor: string | null | undefined
 }
 
 type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
@@ -36,101 +37,124 @@ export function createPushSubscriber({
   reportEnd,
   onError,
 }: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
-  // A subscription lasts while the map holds it.
+  // A subscription is here from when its first connection is open until it ends.
   const subscriptions = new Map<string, Subscription>()
+  const inTurn = createTurns()
 
-  function isActive(subscription: Subscription): boolean {
-    return subscriptions.get(subscription.key) === subscription
+  /** Call it in the subscription's turn. */
+  async function endSubscription(key: string, cause: EndCause): Promise<void> {
+    const { principal, target, connection } = subscriptions.get(key)!
+    subscriptions.delete(key)
+    reportEnd({ principal, ...target, ...cause })
+    await connection.stream.cancel().catch(onError)
   }
 
-  async function endSubscription(subscription: Subscription, cause: EndCause): Promise<void> {
-    if (!isActive(subscription)) return
-    subscriptions.delete(subscription.key)
-    const { principal, target, started, stream } = subscription
-    if (started) reportEnd({ principal, ...target, ...cause })
-    await stream?.cancel().catch(onError)
-  }
-
-  function openStream(subscription: Subscription, params: SubscribeParams): Promise<PushStream> {
-    // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
-    const fetchUntilExpired: typeof fetch = async (request, authInfo) => {
-      if (isExpired(subscription)) {
-        void endSubscription(subscription, { reason: 'expired' })
-        throw new Error('The credentials have expired')
-      }
-      return fetch(request, authInfo)
-    }
-    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, subscription.authInfo)
-    return pipe.subscribePush({
-      ...params,
-      cursor: subscription.cursor,
-      onGap: () => reportGap(params.name),
+  /** Does nothing when the connection has been replaced: the subscription goes on without it. */
+  function endWithConnection(key: string, connection: PushConnection, cause: EndCause) {
+    return inTurn(key, async () => {
+      if (subscriptions.get(key)?.connection === connection) await endSubscription(key, cause)
     })
   }
 
-  async function deliverEvents(subscription: Subscription, stream: PushStream): Promise<void> {
+  async function openConnection(
+    key: string,
+    params: SubscribeParams,
+    authInfo: AuthInfo | undefined,
+  ): Promise<PushConnection> {
+    const expiresAt = authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000)
+    let connection: PushConnection | undefined
+    // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
+    const fetchUntilExpired: typeof fetch = async (request, caller) => {
+      if (isPast(expiresAt)) {
+        if (connection) void endWithConnection(key, connection, { reason: 'expired' })
+        throw new Error('The credentials have expired')
+      }
+      return fetch(request, caller)
+    }
+    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, authInfo)
+    const stream = await pipe.subscribePush({ ...params, onGap: () => reportGap(params.name) })
+    connection = { stream, expiresAt }
+    return connection
+  }
+
+  async function deliverEvents(key: string, connection: PushConnection): Promise<void> {
+    /** The subscription that should get the event, if this is still its connection. */
+    async function receiverOf(cursor: string | null): Promise<Subscription | undefined> {
+      const subscription = subscriptions.get(key)
+      if (subscription?.connection !== connection) return undefined
+      if (isPast(connection.expiresAt)) {
+        await endSubscription(key, { reason: 'expired' })
+        return undefined
+      }
+      subscription.cursor = cursor
+      return subscription
+    }
+
     try {
-      for await (const event of stream) {
-        if (isExpired(subscription)) {
-          void endSubscription(subscription, { reason: 'expired' })
-        }
-        if (!isActive(subscription)) return
-        subscription.cursor = event.cursor
-        await deliver(subscription.principal, event).catch(onError)
+      for await (const event of connection.stream) {
+        // While the subscription is renewed, the event waits. The new connection brings it too.
+        const receiver = await inTurn(key, () => receiverOf(event.cursor ?? null))
+        if (!receiver) return
+        await deliver(receiver.principal, event).catch(onError)
       }
     } catch (error) {
-      void endSubscription(subscription, { reason: 'terminated', error: error as Error })
+      await endWithConnection(key, connection, { reason: 'terminated', error: error as Error })
     }
   }
 
-  async function subscribe(
+  function subscribe(
     principal: string,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
-  ): Promise<Pick<Subscription, 'expiresAt'>> {
+  ): Promise<{ expiresAt: Date | null }> {
     const target = { name: params.name, arguments: params.arguments }
     const key = subscriptionKey(principal, target)
-    const previous = subscriptions.get(key)
-    const subscription: Subscription = {
-      key,
-      principal,
-      target,
-      authInfo,
-      expiresAt: authInfo?.expiresAt === undefined ? null : new Date(authInfo.expiresAt * 1000),
-      started: previous !== undefined,
-      cursor: params.cursor ?? previous?.cursor ?? null,
-    }
-    subscriptions.set(key, subscription)
-
-    let stream: PushStream
-    try {
-      await previous?.stream?.cancel()
-      stream = await openStream(subscription, params)
-    } catch (error) {
-      void endSubscription(subscription, { reason: 'terminated', error: error as Error })
-      throw error
-    }
-    if (!isActive(subscription)) {
-      await stream.cancel()
-      throw new Error('The subscription was replaced or ended while it was being made')
-    }
-    subscription.started = true
-    subscription.stream = stream
-    subscription.cursor = stream.cursor
-    void deliverEvents(subscription, stream)
-    return { expiresAt: subscription.expiresAt }
+    return inTurn(key, async () => {
+      const current = subscriptions.get(key)
+      const cursor = params.cursor ?? current?.cursor ?? null
+      const connection = await openConnection(key, { ...params, cursor }, authInfo)
+      const replaced = current?.connection
+      const { cursor: startedFrom } = connection.stream
+      if (current) {
+        current.connection = connection
+        current.cursor = startedFrom
+      } else {
+        subscriptions.set(key, { principal, target, connection, cursor: startedFrom })
+      }
+      void deliverEvents(key, connection)
+      await replaced?.stream.cancel().catch(onError)
+      return { expiresAt: connection.expiresAt }
+    })
   }
 
-  async function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
-    const subscription = subscriptions.get(subscriptionKey(principal, target))
-    if (!subscription) return false
-    await endSubscription(subscription, { reason: 'unsubscribed' })
-    return true
+  function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
+    const key = subscriptionKey(principal, target)
+    return inTurn(key, async () => {
+      if (!subscriptions.has(key)) return false
+      await endSubscription(key, { reason: 'unsubscribed' })
+      return true
+    })
   }
 
   return { subscribe, unsubscribe }
 }
 
-function isExpired({ expiresAt }: Subscription): boolean {
-  return expiresAt !== null && expiresAt.getTime() <= Date.now()
+function isPast(time: Date | null): boolean {
+  return time !== null && time.getTime() <= Date.now()
+}
+
+/** Runs what has the same key one after another, whether or not the one before succeeded. */
+function createTurns() {
+  const lastTurns = new Map<string, Promise<unknown>>()
+
+  return async function inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const turn = (lastTurns.get(key) ?? Promise.resolve()).then(run)
+    const settled = Promise.allSettled([turn])
+    lastTurns.set(key, settled)
+    try {
+      return await turn
+    } finally {
+      if (lastTurns.get(key) === settled) lastTurns.delete(key)
+    }
+  }
 }
