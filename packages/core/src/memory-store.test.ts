@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createEventKeeper,
-  createMemoryStore,
-  DEFAULT_MAX_ENTRIES,
-  type StoredEvent,
-} from '../src/index'
+import type { StoredEvent } from './event'
+import { createMemoryStore, DEFAULT_MAX_ENTRIES } from './memory-store'
 
 describe('createMemoryStore', () => {
   it('isolates MemoryStore entries from caller mutation', async () => {
-    const keeper = createEventKeeper({ toolName: 'events_read_by_id', store: createMemoryStore() })
+    const store = createMemoryStore()
     const data = { repo: 'owner/repo', tags: ['a'] }
-    const ref = await keeper.keep({ name: 'github.push', data })
+    await store.put('evt_1', {
+      id: 'evt_1',
+      name: 'github.push',
+      data,
+      receivedAt: '2026-12-14T00:00:00Z',
+    })
     data.tags.push('mutated')
 
-    const first = await keeper.read(ref.id)
+    const first = await store.get('evt_1')
     expect(first?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
     ;(first!.data as { tags: string[] }).tags.push('mutated')
 
-    const second = await keeper.read(ref.id)
+    const second = await store.get('evt_1')
     expect(second?.data).toEqual({ repo: 'owner/repo', tags: ['a'] })
   })
 

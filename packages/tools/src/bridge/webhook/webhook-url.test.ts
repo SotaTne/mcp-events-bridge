@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { subscriptionOf, webhookUrlOf } from '../src/bridge/webhook/webhook-url'
+import { subscriptionOf, webhookUrlOf } from './webhook-url'
 
 // サーバーは購読を URL ごと覚えている。ここが変わると、前からある購読を更新も解除もできなくなる。
 // 形を変えるなら v1 は残し、新しい番号を足すこと。

@@ -10,8 +10,7 @@ Update the English and Japanese root READMEs together, including roadmap changes
 
 Place a test by what it exercises:
 
-- **Public API**: put it in the package's `tests/` directory and import only from `../src/index`. These tests describe the package's contract and should survive internal refactoring.
-- **One internal module**: put `name.test.ts` next to `src/name.ts` and import that module directly. Delete the test with the module.
-- **Several packages together**: put it in `tests/integration`.
+- **One module**: put `name.test.ts` next to `src/name.ts` and import that module directly, whether or not the package exports it. Move and delete them together.
+- **What only shows once things are connected**, such as an event reaching a subscriber through a real server: put it in `tests/`, and use the packages the way an application does.
 
-Keep each test file to one feature, such as `tests/memory-store.test.ts`, rather than one file per package. Build output and published files include only what `src/index.ts` reaches, so colocated tests are never published.
+Prefer the first. Build output and published files include only what `src/index.ts` reaches, so tests are never published.
