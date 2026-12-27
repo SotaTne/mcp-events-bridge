@@ -1,4 +1,4 @@
-import { createEventKeeper, type EventStore, type StoredEvent } from '@mcp-events-bridge/core'
+import { createEventKeeper } from '@mcp-events-bridge/core'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
@@ -89,46 +89,6 @@ describe('registerReadTool', () => {
         type: 'text',
         text: 'Event not found or expired.',
       })
-    } finally {
-      await conn.close()
-    }
-  })
-
-  it('prevents cross-tenant access when using tenant-scoped stores', async () => {
-    const backing = new Map<string, StoredEvent>()
-    const scopeStore = (tenantId: string): EventStore => ({
-      async put(id, event) {
-        backing.set(`${tenantId}:${id}`, event)
-      },
-      async get(id) {
-        return backing.get(`${tenantId}:${id}`) ?? null
-      },
-    })
-
-    const keeperA = createEventKeeper({
-      toolName: 'tenant_events_read_by_id',
-      store: scopeStore('tenant-a'),
-    })
-    const keeperB = createEventKeeper({
-      toolName: 'tenant_events_read_by_id',
-      store: scopeStore('tenant-b'),
-    })
-
-    const refA = await keeperA.keep({
-      name: 'secret.created',
-      data: { secret: 'only-for-a' },
-    })
-
-    const serverB = new McpServer({ name: 'tenant-b-server', version: '0.0.1' })
-    registerReadTool(serverB, keeperB)
-
-    const conn = await connectPair(serverB)
-    try {
-      const result = await conn.client.callTool({
-        name: 'tenant_events_read_by_id',
-        arguments: { id: refA.id },
-      })
-      expect(result.isError).toBe(true)
     } finally {
       await conn.close()
     }

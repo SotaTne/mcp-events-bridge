@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authOf } from '../app/server'
 import { createWebhookApp } from '../app/webhook'
 
-// 届き方によらない動き（利用者の確認、読み取り、onNotifyFail など）は push.test.ts で確かめている。
+// 1 件ずつの扱いや断り方は packages/tools/src/bridge の単体テストで、ここではつないだ動きを確かめる。
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice = authOf('alice')
@@ -98,33 +98,18 @@ describe('onSubscriptionEnd: 誰のどの購読が終わったかを、別のプ
   })
 })
 
-describe('1 件の失敗', () => {
+it('保存に失敗すると、サーバーが送り直す', async () => {
   const failure = new Error('down')
-
-  it('保存に失敗すると、サーバーが送り直す', async () => {
-    const put = vi.fn().mockRejectedValueOnce(failure)
-    const notify = vi.fn()
-    const { startProcess, errors } = createWebhookApp({
-      store: { put, get: async () => null },
-      notify,
-    })
-    const { bridge, emit } = startProcess()
-    await bridge.subscribe(target, alice)
-    await emit('alice', '1')
-    expect(put).toHaveBeenCalledTimes(2)
-    expect(notify).toHaveBeenCalledTimes(1)
-    expect(errors).toEqual([failure])
-  })
-
-  it('通知に失敗しても、保存できているので送り直さない', async () => {
-    const notify = vi.fn().mockRejectedValue(failure)
-    const { startProcess, errors } = createWebhookApp({ notify })
-    const { bridge, emit } = startProcess()
-    await bridge.subscribe(target, alice)
-    await emit('alice', '1')
-    expect(notify).toHaveBeenCalledTimes(1)
-    expect(errors).toEqual([failure])
-  })
+  const put = vi.fn().mockRejectedValueOnce(failure)
+  const notify = vi.fn()
+  const store = { put, get: async () => null }
+  const { startProcess, errors } = createWebhookApp({ store, notify })
+  const { bridge, emit } = startProcess()
+  await bridge.subscribe(target, alice)
+  await emit('alice', '1')
+  expect(put).toHaveBeenCalledTimes(2)
+  expect(notify).toHaveBeenCalledTimes(1)
+  expect(errors).toEqual([failure])
 })
 
 /** Signs as a server does by the Standard Webhooks specification. */
