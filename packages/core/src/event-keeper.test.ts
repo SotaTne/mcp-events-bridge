@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Event } from './event'
 import { createEventKeeper, type EventKeeperOptions } from './event-keeper'
 import type { EventStore } from './event-store'
 
@@ -68,24 +69,17 @@ describe('createEventKeeper', () => {
     )
   })
 
-  it('strips extraneous upstream fields such as cursor and _meta when storing', async () => {
+  it('サーバーがイベントについて言ったことは _meta も含めて残し、購読の位置は残さない', async () => {
     const keeper = createEventKeeper({ toolName: 'ticket_events_read_by_id' })
-    const occurrence = {
+    const event = {
       eventId: 'upstream_1',
       name: 'ticket.updated',
       timestamp: '2026-12-14T00:00:00Z',
       data: { status: 'open' },
-      cursor: 'cur_99',
-      _meta: { trace: 'abc' },
+      _meta: { 'example.com/trace': 'abc' },
     }
-
-    const ref = await keeper.keep(occurrence)
-    const stored = await keeper.read(ref.id)
-
-    expect(stored).not.toBeNull()
-    expect('cursor' in stored!).toBe(false)
-    expect('_meta' in stored!).toBe(false)
-    expect(stored?.eventId).toBe('upstream_1')
+    const { id } = await keeper.keep({ ...event, cursor: 'cur_99' } as Event)
+    expect(await keeper.read(id)).toEqual({ ...event, refId: id, receivedAt: expect.any(String) })
   })
 
   it('throws TypeError for missing or invalid toolName and event names', async () => {

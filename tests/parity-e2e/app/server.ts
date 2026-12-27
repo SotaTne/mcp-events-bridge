@@ -26,6 +26,11 @@ interface ServerOptions {
 
 type TodoOptions = Partial<Omit<Todo, 'title'>>
 
+interface EventOptions {
+  eventId?: string
+  _meta?: Record<string, unknown>
+}
+
 /**
  * A todo server that offers MCP Events, with the polyfill installed beside them. Whatever goes
  * wrong is done here, so that it is the same for whoever receives the events.
@@ -139,9 +144,9 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
   }
 
   function emitOn(type: 'created' | 'viewed') {
-    return async (title: string, { eventId, ...todo }: TodoOptions & { eventId?: string } = {}) => {
+    return async (title: string, { eventId, _meta, ...todo }: TodoOptions & EventOptions = {}) => {
       const data = { title, owner: 'alice', project: PROJECT, ...todo }
-      await current[type].emit({ data, ...(eventId && { eventId }) })
+      await current[type].emit({ data, ...(eventId && { eventId }), ...(_meta && { _meta }) })
       await current.events.settled()
     }
   }

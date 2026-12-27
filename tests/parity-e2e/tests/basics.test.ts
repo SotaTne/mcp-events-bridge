@@ -89,3 +89,20 @@ compare(
     expect(await titlesUntil(agent, '届く')).toEqual(['届く'])
   },
 )
+
+compare(
+  'サーバーが付けた _meta も届く',
+  {
+    modes: ['poll', 'push', 'webhook'],
+    because: 'data に入れない情報もある。黙って消えると、なくなったことにも気づけない',
+  },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode })
+    const agent = await connect(server)
+    await agent.subscribe('todo.created')
+    const _meta = { 'example.com/color': '赤' }
+    await server.create('牛乳', { _meta })
+    await titlesUntil(agent, '牛乳')
+    expect(await agent.events()).toMatchObject([{ _meta }])
+  },
+)

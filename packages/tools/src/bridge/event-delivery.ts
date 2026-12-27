@@ -26,8 +26,8 @@ export function createEventDelivery({
   onError,
 }: EventDeliveryOptions): EventDelivery {
   return {
-    async deliver(principal, { name, data, eventId, timestamp }) {
-      const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
+    async deliver(principal, event) {
+      const ref = await keeper.keep(principal, event)
       try {
         await notify(ref, { principal })
       } catch (error) {
