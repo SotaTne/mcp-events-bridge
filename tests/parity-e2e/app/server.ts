@@ -11,7 +11,7 @@ import {
   type BridgeMode,
   type SubscriptionEnd,
 } from '@mcp-events-polyfill/tools'
-import { z } from 'zod/v4'
+import { positionOf, registerTodoEvents, type Completions, type Todo } from './todo-events'
 
 export type Mode = BridgeMode
 export const PROJECT = '仕事'
@@ -24,16 +24,7 @@ interface ServerOptions {
   offersEvents?: boolean
 }
 
-interface Todo {
-  title: string
-  owner: string
-  project: string
-}
-
-type TodoOptions = Partial<Omit<Todo, 'title'>> & {
-  eventId?: string
-  _meta?: Record<string, unknown>
-}
+type TodoOptions = Partial<Omit<Todo, 'title'>>
 
 /**
  * A todo server that offers MCP Events, with the polyfill installed beside them. Whatever goes
@@ -44,7 +35,7 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
   const webhookStore = new InMemoryWebhookSubscriptionStore()
   const stored = new Map()
   const cursors = new Map<string, string>()
-  const completed: (Todo & { at: Date })[] = []
+  const completions: Completions = { todos: [], firstKept: 0, schemaVersion: 1 }
   /** What the polyfill told the application. */
   const told = {
     notified: [] as { id: string; principal: string }[],
@@ -59,8 +50,6 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
   let connection = new AbortController()
   let failures = 0
   let networkIsDown = false
-  let schemaVersion = 1
-  let firstKept = 0
 
   const deliverOverNetwork: WebhookSender = async ({ url, headers, body }) => {
     const receive = receivers.get(new URL(url).origin)
@@ -104,51 +93,11 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
         networkIsDown ? { error: 'connection_refused' } : send(request),
     })
 
-    const inputSchema = z.object({ project: z.string().meta({ 'x-mcp-header': 'Project' }) })
-    const payloadSchema = z.object({ title: z.string(), owner: z.string(), project: z.string() })
-    const isFor = (principal: string | null, wanted: string, { owner, project }: Todo) =>
-      owner === principal && project === wanted
-    const common = { inputSchema, payloadSchema }
-    const emitted = {
-      ...common,
-      emitOnly: true as const,
-      match: (
-        ctx: { principal: string | null },
-        event: { data: Todo },
-        args: { project: string },
-      ) => isFor(ctx.principal, args.project, event.data),
-    }
-    const created = events.registerEvent('todo.created', emitted)
-    const viewed = events.registerEvent('todo.viewed', { ...emitted, replay: false })
-    const completion = events.registerEvent('todo.completed', {
-      ...common,
-      check(ctx, args, cursor) {
-        if (stopped) return new Promise(() => {})
-        if (cursor === null) return { events: [], cursor: `${schemaVersion}:${completed.length}` }
-        const [version, position] = cursor.split(':').map(Number) as [number, number]
-        if (version !== schemaVersion) {
-          throw new EventsError('unsupported', 'The schema changed', { reason: 'schema_changed' })
-        }
-        const from = Math.max(position, firstKept)
-        const to = Math.min(completed.length, from + (ctx.maxEvents ?? completed.length))
-        return {
-          events: completed
-            .slice(from, to)
-            .map(({ at, ...todo }, index) => ({
-              eventId: `completed-${from + index}`,
-              timestamp: at.toISOString(),
-              data: todo,
-            }))
-            .filter(({ data }) => isFor(ctx.principal, args.project, data)),
-          cursor: `${schemaVersion}:${to}`,
-          hasMore: to < completed.length,
-          truncated: position < firstKept,
-        }
-      },
+    const { created, viewed, completed } = registerTodoEvents(events, {
+      mode,
+      completions,
+      isStopped: () => stopped,
     })
-    const elsewhere =
-      mode === 'poll' ? { poll: false as const } : { push: false as const, webhook: false as const }
-    events.registerEvent('todo.elsewhere', { ...emitted, delivery: elsewhere })
 
     const mcpHandler = createMcpHandler(() => {
       const extensions = offersEvents ? [events] : []
@@ -173,7 +122,7 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
     }
 
     const terminateAll = async (error: EventsError) => {
-      await Promise.all([created, viewed, completion].map((type) => type.terminate(error)))
+      await Promise.all([created, viewed, completed].map((type) => type.terminate(error)))
     }
     const stop = () => {
       stopped = true
@@ -190,9 +139,9 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
   }
 
   function emitOn(type: 'created' | 'viewed') {
-    return async (title: string, { eventId, _meta, ...todo }: TodoOptions = {}) => {
+    return async (title: string, { eventId, ...todo }: TodoOptions & { eventId?: string } = {}) => {
       const data = { title, owner: 'alice', project: PROJECT, ...todo }
-      await current[type].emit({ data, ...(eventId && { eventId }), ...(_meta && { _meta }) })
+      await current[type].emit({ data, ...(eventId && { eventId }) })
       await current.events.settled()
     }
   }
@@ -201,7 +150,7 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
     mode,
     told,
     receivers,
-    requests,
+    requestCount: (method: string) => requests.filter((made) => made === method).length,
     /** The network in front of the server. Whoever it is, their credentials must be valid. */
     async fetch(request: Request, authInfo: AuthInfo): Promise<Response> {
       if ((authInfo.expiresAt ?? Infinity) * 1000 <= Date.now()) {
@@ -218,21 +167,28 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
     view: emitOn('viewed'),
     /** The server finds out by looking. What happened stays there when it stops. */
     complete(title: string, { at = new Date(), ...todo }: TodoOptions & { at?: Date } = {}) {
-      completed.push({ title, owner: 'alice', project: PROJECT, at, ...todo })
+      completions.todos.push({ title, owner: 'alice', project: PROJECT, at, ...todo })
     },
+
+    /** The position from which only what comes after the first `count` completed todos is new. */
+    positionAfter: (count: number) => positionOf(completions, count),
 
     /** The next Events requests get a 503. */
     failNext: (count = 1) => void (failures = count),
     dropConnections,
     setNetworkDown: (isDown: boolean) => void (networkIsDown = isDown),
     /** The oldest completed todos are not kept any longer. */
-    forgetCompleted: (count: number) => void (firstKept = count),
+    forgetCompleted: (count: number) => void (completions.firstKept = count),
     /** Positions from before mean nothing any longer. */
-    changeSchema: () => void (schemaVersion += 1),
+    changeSchema: () => void (completions.schemaVersion += 1),
     revoke: () => current.terminateAll(new EventsError('forbidden', 'revoked')),
     stop: () => current.stop(),
     /** Starts a process that shares nothing in memory with the one before. */
-    start: () => void (current = startProcess()),
+    async start() {
+      // The SDK takes a subscription made in the same millisecond for one of the new process.
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      current = startProcess()
+    },
   }
 }
 

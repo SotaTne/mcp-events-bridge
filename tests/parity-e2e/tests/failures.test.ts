@@ -1,25 +1,26 @@
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { eventually, everyWay, titlesUntil, wait, waysOf } from '../app/ways'
+import { compare } from '../requirements/compare'
+import { eventually, titlesUntil, wait } from './waiting'
 
-it.concurrent.each(waysOf('push'))(
-  '最初の購読で 503 が返っても、購読できる: $mode / $who',
+compare(
+  '最初の購読で 503 が返っても、購読できる',
+  { modes: ['push'], because: 'サーバーの一時的なエラーで、購読を始められないと困る' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
     server.failNext()
     await agent.subscribe('todo.created')
-    const attempts = () => server.requests.filter((method) => /stream|subscribe/.test(method))
-    await eventually(() => expect(attempts()).toHaveLength(2))
+    await eventually(() => expect(server.requestCount('events/stream')).toBe(2))
     await wait(50)
     await server.create('牛乳')
     expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
   },
-  10_000,
 )
 
-it.concurrent.each(waysOf('poll', 'push'))(
-  '途中で 503 が返っても、直れば続きが届く: $mode / $who',
+compare(
+  '途中で 503 が返っても、直れば続きが届く',
+  { modes: ['poll', 'push'], because: 'サーバーの一時的なエラーで、購読が黙って止まると困る' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -29,12 +30,11 @@ it.concurrent.each(waysOf('poll', 'push'))(
     await server.create('牛乳')
     expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
   },
-  10_000,
 )
 
-// 公式の要件: events:push:terminated, events:webhook:terminated
-it.concurrent.each(waysOf('push', 'webhook'))(
-  '権限を取り消されると、理由とともに終わる: $mode / $who',
+compare(
+  '権限を取り消されると、理由とともに終わる',
+  { modes: ['push', 'webhook'], meets: ['events:push:terminated', 'events:webhook:terminated'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -46,9 +46,12 @@ it.concurrent.each(waysOf('push', 'webhook'))(
   },
 )
 
-// 公式の要件: events:poll:errors, typescript:events:errors
-it.concurrent.each(everyWay)(
-  '存在しない種類や間違った条件は、理由とともに断られる: $mode / $who',
+compare(
+  '存在しない種類や間違った条件は、理由とともに断られる',
+  {
+    modes: ['poll', 'push', 'webhook'],
+    meets: ['events:poll:errors', 'typescript:events:errors'],
+  },
   async ({ mode, connect }) => {
     const agent = await connect(startServer({ mode }))
     await expect(agent.subscribe('todo.unknown')).rejects.toThrow(/not found|todo\.unknown/)
@@ -57,8 +60,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-it.concurrent.each(waysOf('poll', 'push'))(
-  '認証が切れると、購読が終わったとわかる: $mode / $who',
+compare(
+  '認証が切れると、購読が終わったとわかる',
+  { modes: ['poll', 'push'], because: '届かなくなったと気づけないと、認証をやり直せない' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server, 'alice', { expiresInMs: 2000 })
@@ -70,11 +74,11 @@ it.concurrent.each(waysOf('poll', 'push'))(
       expect(agent.ended()).toBeDefined()
     })
   },
-  10_000,
 )
 
-it.concurrent.each(waysOf('push', 'webhook'))(
-  '種類の定義が変わり、覚えた位置を断られても、今からの分が届く: $mode / $who',
+compare(
+  '種類の定義が変わり、覚えた位置を断られても、今からの分が届く',
+  { modes: ['push', 'webhook'], because: 'サーバーを更新するたびに、購読が止まると困る' },
   async ({ mode, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
@@ -90,11 +94,11 @@ it.concurrent.each(waysOf('push', 'webhook'))(
       expect((await agent.events()).map(({ title }) => title)).toContain('2')
     })
   },
-  15_000,
 )
 
-it.concurrent.each(everyWay)(
-  '使えない相手に頼むと、理由とともに断られる: $mode / $who',
+compare(
+  '使えない相手に頼むと、理由とともに断られる',
+  { modes: ['poll', 'push', 'webhook'], meets: ['events:client:gating'] },
   async ({ mode, connect }) => {
     const agent = await connect(startServer({ mode }))
     await expect(agent.subscribe('todo.elsewhere')).rejects.toThrow(/deliver/)

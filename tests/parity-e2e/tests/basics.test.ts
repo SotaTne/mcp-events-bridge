@@ -1,10 +1,14 @@
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { everyWay, titlesUntil, waysOf } from '../app/ways'
+import { compare } from '../requirements/compare'
+import { titlesUntil } from './waiting'
 
-// 公式の要件: events:poll:bootstrap, events:push:delivery
-it.concurrent.each(everyWay)(
-  '購読した後のイベントだけが届く: $mode / $who',
+compare(
+  '購読した後のイベントだけが届く',
+  {
+    modes: ['poll', 'push', 'webhook'],
+    meets: ['events:poll:bootstrap', 'events:cursor:absent-is-null', 'events:push:delivery'],
+  },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     await server.create('前')
@@ -16,8 +20,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-it.concurrent.each(everyWay)(
-  '条件に合う、本人のイベントだけが届く: $mode / $who',
+compare(
+  '条件に合う、本人のイベントだけが届く',
+  { modes: ['poll', 'push', 'webhook'], because: '他人のイベントが見えると、秘密が漏れる' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const [alice, bob] = await Promise.all([connect(server, 'alice'), connect(server, 'bob')])
@@ -30,9 +35,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-// 公式の要件: events:push:cancel, events:webhook:unsubscribe
-it.concurrent.each(waysOf('push', 'webhook'))(
-  '解除すると止まる: $mode / $who',
+compare(
+  '解除すると止まる',
+  { modes: ['push', 'webhook'], meets: ['events:push:cancel', 'events:webhook:unsubscribe'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -45,9 +50,9 @@ it.concurrent.each(waysOf('push', 'webhook'))(
   },
 )
 
-// 公式の要件: events:client:dedupe
-it.concurrent.each(waysOf('push'))(
-  '同じイベントが 2 回出ても、1 回だけ届く: $mode / $who',
+compare(
+  '同じイベントが 2 回出ても、1 回だけ届く',
+  { modes: ['push'], meets: ['events:client:dedupe'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -59,8 +64,9 @@ it.concurrent.each(waysOf('push'))(
   },
 )
 
-it.concurrent.each(waysOf('push'))(
-  '1 人が 5 つ同時に購読でき、それぞれに届く: $mode / $who',
+compare(
+  '1 人が 5 つ同時に購読でき、それぞれに届く',
+  { modes: ['push'], because: '購読を取り違えると、条件の違うイベントが届く' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -71,9 +77,9 @@ it.concurrent.each(waysOf('push'))(
   },
 )
 
-// 公式の要件: events:mcp-param
-it.concurrent.each(everyWay)(
-  '条件をヘッダーにも写す種類を、日本語や記号でも使える: $mode / $who',
+compare(
+  '条件をヘッダーにも写す種類を、日本語や記号でも使える',
+  { modes: ['poll', 'push', 'webhook'], meets: ['events:mcp-param'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)

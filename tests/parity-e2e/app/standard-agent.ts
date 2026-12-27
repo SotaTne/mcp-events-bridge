@@ -39,8 +39,8 @@ export async function connectStandardAgent(
 
   async function receive(subscription: EventSubscription) {
     try {
-      for await (const { name, eventId, data, _meta } of subscription) {
-        received.push({ name, eventId, title: data.title as string, ...(_meta && { _meta }) })
+      for await (const { name, eventId, data } of subscription) {
+        received.push({ name, eventId, title: data.title as string })
       }
     } catch (error) {
       ended = (error as Error).message
@@ -66,7 +66,7 @@ export async function connectStandardAgent(
     /** The client does so by itself, so there is only to wait for it. */
     async renew() {
       if (server.mode !== 'webhook') return
-      const count = () => server.requests.filter((method) => method === 'events/subscribe').length
+      const count = () => server.requestCount('events/subscribe')
       const before = count()
       await vi.waitUntil(() => count() > before, { timeout: 5000 })
     },

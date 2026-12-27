@@ -1,19 +1,5 @@
 import { expect, vi } from 'vitest'
-import type { Agent } from './agent'
-import { connectPolyfillAgent } from './polyfill-agent'
-import type { Mode } from './server'
-import { connectStandardAgent } from './standard-agent'
-
-const agents = { standard: connectStandardAgent, polyfill: connectPolyfillAgent }
-
-/** The standard way and the polyfill, in each of these modes. For `it.each`, before a title. */
-export function waysOf(...modes: Mode[]) {
-  return modes.flatMap((mode) =>
-    Object.entries(agents).map(([who, connect]) => ({ mode, who, connect })),
-  )
-}
-
-export const everyWay = waysOf('poll', 'push', 'webhook')
+import type { Agent } from '../app/agent'
 
 export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 

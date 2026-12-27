@@ -22,6 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 2 # The commit before, to see what changed.
           persist-credentials: false
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.2.0
@@ -34,3 +35,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - run: pnpm requirements:check
+      # Needs the network, so only when the list or where it comes from may have changed.
+      - run: git diff --quiet HEAD^ -- tests/parity-e2e/requirements || pnpm requirements:update:check
