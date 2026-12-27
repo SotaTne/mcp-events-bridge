@@ -2,7 +2,7 @@ import { canonicalJson } from '../subscription-key'
 import type { SubscriptionTarget } from '../types'
 
 /** Matches the host of every URL made here. */
-export const WEBHOOK_URL_HOSTS = '*.bridge.invalid'
+export const WEBHOOK_URL_HOSTS = '*.mcp-events-polyfill.invalid'
 
 /** The longest callback URL the server accepts. */
 const MAX_URL_LENGTH = 2048
@@ -20,7 +20,7 @@ export async function webhookUrlOf(
   principal: string,
   { name, arguments: args = {} }: SubscriptionTarget,
 ): Promise<string> {
-  const url = new URL(`https://${await hostLabelOf(principal)}.bridge.invalid/v1`)
+  const url = new URL(`https://${await hostLabelOf(principal)}.mcp-events-polyfill.invalid/v1`)
   url.searchParams.set('principal', principal)
   url.searchParams.set('name', name)
   url.searchParams.set('arguments', canonicalJson(args))

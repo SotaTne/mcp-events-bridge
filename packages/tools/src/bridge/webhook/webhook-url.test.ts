@@ -5,7 +5,7 @@ import { subscriptionOf, webhookUrlOf } from './webhook-url'
 // 形を変えるなら v1 は残し、新しい番号を足すこと。
 it('同じ購読には、いつも同じ URL を作る', async () => {
   const url =
-    'https://2bd806c97f0e00af1a1fc3328fa763a9.bridge.invalid/v1?principal=alice&name=todo.created&arguments=%7B%22label%22%3A%22%E6%80%A5%E3%81%8E%22%2C%22project%22%3A%22%E4%BB%95%E4%BA%8B%22%7D'
+    'https://2bd806c97f0e00af1a1fc3328fa763a9.mcp-events-polyfill.invalid/v1?principal=alice&name=todo.created&arguments=%7B%22label%22%3A%22%E6%80%A5%E3%81%8E%22%2C%22project%22%3A%22%E4%BB%95%E4%BA%8B%22%7D'
   const target = { name: 'todo.created', arguments: { project: '仕事', label: '急ぎ' } }
   expect(await webhookUrlOf('alice', target)).toBe(url)
   const reordered = { name: 'todo.created', arguments: { label: '急ぎ', project: '仕事' } }

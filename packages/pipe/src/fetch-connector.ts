@@ -4,7 +4,7 @@ import type { Connector } from './connection'
 
 const clientInfo = { name: 'mcp-events-polyfill', version: '0.0.1' }
 // Requests never leave the process by this URL: the fetch callback routes them.
-const endpoint = new URL('https://bridge.invalid/mcp')
+const endpoint = new URL('https://mcp-events-polyfill.invalid/mcp')
 
 /** Creates a connector whose SDK client sends its requests through the given fetch. */
 export function createFetchConnector(
