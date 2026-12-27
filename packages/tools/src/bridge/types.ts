@@ -114,12 +114,12 @@ export type PollParams = Pick<
 
 export interface ListOperations {
   /** The event types the caller can use, with the deliveries this bridge offers for each. */
-  list(authInfo: AuthInfo | undefined): Promise<Pick<ListEventsResult, 'events'>>
+  list: (authInfo: AuthInfo | undefined) => Promise<Pick<ListEventsResult, 'events'>>
 }
 
 export interface PollOperations {
   /** What happened since the cursor. Without one, polling starts from now. */
-  poll(params: PollParams, authInfo: AuthInfo | undefined): Promise<PollEventsResult>
+  poll: (params: PollParams, authInfo: AuthInfo | undefined) => Promise<PollEventsResult>
 }
 
 export interface SubscriptionTarget {
@@ -141,9 +141,9 @@ export interface SubscribeResult {
 
 export interface SubscribeOperations {
   /** Subscribes the caller, or renews their subscription to the same event type and arguments. */
-  subscribe(params: SubscribeParams, authInfo: AuthInfo | undefined): Promise<SubscribeResult>
+  subscribe: (params: SubscribeParams, authInfo: AuthInfo | undefined) => Promise<SubscribeResult>
   /** @throws {Error} when the caller has no such subscription. */
-  unsubscribe(target: SubscriptionTarget, authInfo: AuthInfo | undefined): Promise<void>
+  unsubscribe: (target: SubscriptionTarget, authInfo: AuthInfo | undefined) => Promise<void>
 }
 
 export interface WebhookOperations {
@@ -152,12 +152,12 @@ export interface WebhookOperations {
    * bridge's subscriptions to the bridge in process. Others go to `passthrough`, or fail as
    * connection_refused without it.
    */
-  createWebhookSender(options?: { passthrough?: WebhookSender | undefined }): WebhookSender
+  createWebhookSender: (options?: { passthrough?: WebhookSender | undefined }) => WebhookSender
 }
 
 export interface ReadOperations {
   /** An event stored for the caller. `null` when there is none, or it is someone else's. */
-  read(id: string, authInfo: AuthInfo | undefined): Promise<StoredEvent | null>
+  read: (id: string, authInfo: AuthInfo | undefined) => Promise<StoredEvent | null>
 }
 
 /**

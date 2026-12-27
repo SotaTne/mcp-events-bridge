@@ -9,10 +9,10 @@ export interface EventsToolDefinition {
   inputSchema: Record<string, unknown>
   annotations: ToolAnnotations
   /** Runs the tool. Check `args` against `inputSchema` first, as tool frameworks do. */
-  execute(
+  execute: (
     args: Record<string, unknown>,
     authInfo: AuthInfo | undefined,
-  ): Promise<Record<string, unknown>>
+  ) => Promise<Record<string, unknown>>
 }
 
 export const readOnlyAnnotations: ToolAnnotations = {

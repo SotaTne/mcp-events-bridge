@@ -1,8 +1,35 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "options": { "typeAware": true },
   "rules": {
-    "import/no-cycle": ["error", { "ignoreTypes": false }]
+    "import/no-cycle": ["error", { "ignoreTypes": false }],
+    "no-empty": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/unbound-method": "error"
   },
+  "overrides": [
+    {
+      "files": ["tests/**", "**/*.test.ts"],
+      "rules": { "typescript/unbound-method": "off" }
+    },
+    {
+      "files": ["packages/tools/src/bridge/*.ts"],
+      "excludeFiles": ["packages/tools/src/bridge/events-bridge.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["./push/*", "./webhook/*"],
+                "message": "Only events-bridge.ts knows how events are delivered."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"]
 }
