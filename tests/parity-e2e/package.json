@@ -3,14 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run --maxConcurrency 30",
-    "typecheck": "tsc --noEmit"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "update-official": "node official/update.ts"
   },
   "devDependencies": {
     "@mcp-events-polyfill/tools": "workspace:*",
     "@mcp-events-polyfill/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "~2.6.0",
     "@modelcontextprotocol/server": "~2.6.0",
+    "@types/node": "^24.19.5",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"

@@ -1,10 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect } from 'vitest'
 import { startServer } from '../app/server'
-import { eventually, everyWay, titlesUntil } from '../app/ways'
+import { compare, eventually, titlesUntil } from '../app/compare'
 
-// 公式の要件: events:poll:replay
-it.concurrent.each(everyWay)(
-  '渡した位置の続きから届く: $mode / $who',
+compare(
+  '渡した位置の続きから届く',
+  { modes: ['poll', 'push', 'webhook'], official: ['events:poll:replay'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     for (const title of ['1', '2', '3']) server.complete(title)
@@ -17,9 +17,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-// 公式の要件: events:poll:has-more
-it.concurrent.each(everyWay)(
-  'たまった分が多くても、全部届く: $mode / $who',
+compare(
+  'たまった分が多くても、全部届く',
+  { modes: ['poll', 'push', 'webhook'], official: ['events:poll:has-more'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const titles = Array.from({ length: 250 }, (_, index) => String(index))
@@ -31,9 +31,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-// 公式の要件: events:cursor:max-age
-it.concurrent.each(everyWay)(
-  '古すぎる分は飛ばし、抜けたと知らせる: $mode / $who',
+compare(
+  '古すぎる分は飛ばし、抜けたと知らせる',
+  { modes: ['poll', 'push', 'webhook'], official: ['events:cursor:max-age'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     server.complete('1 時間前', { at: new Date(Date.now() - 3_600_000) })
@@ -45,9 +45,9 @@ it.concurrent.each(everyWay)(
   },
 )
 
-// 公式の要件: events:poll:truncated
-it.concurrent.each(everyWay)(
-  '渡した位置からの分がもうなければ、抜けたと知らせる: $mode / $who',
+compare(
+  '渡した位置からの分がもうなければ、抜けたと知らせる',
+  { modes: ['poll', 'push', 'webhook'], official: ['events:poll:truncated'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     for (const title of ['1', '2', '3']) server.complete(title)
