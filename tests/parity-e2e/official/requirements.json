@@ -1,7 +1,7 @@
 {
   "source": {
     "repository": "modelcontextprotocol/typescript-sdk",
-    "commit": "09a097deb995baa66467bf044d21b62c1f9a0eef",
+    "commit": "fae78de4b96fac9a5999e8dbbaf089750e60461f",
     "path": "test/e2e/requirements.ts",
     "prefixes": ["events:", "typescript:events:"]
   },
