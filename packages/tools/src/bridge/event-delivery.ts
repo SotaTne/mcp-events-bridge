@@ -5,8 +5,8 @@ import type { OptionsForEveryMode, SubscriptionEnd, SubscriptionOptions } from '
 /** Where a subscriber hands what comes from the server. */
 export interface EventDelivery {
   /** Rejects only when the event could not be kept, since sending it again helps only then. */
-  deliver(principal: string, event: EventOccurrence): Promise<void>
-  reportEnd(end: SubscriptionEnd): void
+  deliver: (principal: string, event: EventOccurrence) => Promise<void>
+  reportEnd: (end: SubscriptionEnd) => void
 }
 
 type EventDeliveryOptions = Pick<
