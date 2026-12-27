@@ -1,0 +1,11 @@
+{
+  "customRules": ["markdownlint-rule-relative-links"],
+  "config": {
+    // Only links are checked. The other rules are about style.
+    "default": false,
+    "MD051": true,
+    "relative-links": true,
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**"],
+}
