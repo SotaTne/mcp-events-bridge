@@ -8,7 +8,7 @@ import type { WebhookRouter } from './router'
 export interface WebhookSenderOptions {
   router: WebhookRouter
   /** Sends the POSTs no attached receiver takes. Without it they fail as connection_refused. */
-  passthrough?: WebhookSender
+  passthrough?: WebhookSender | undefined
 }
 
 /**

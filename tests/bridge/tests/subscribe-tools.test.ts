@@ -9,20 +9,23 @@ it('modes で使えるツールだけが並ぶ', () => {
   const push = { principalOf: () => 'alice', notify() {} }
   const namesOf = (bridge: Parameters<typeof createEventsToolDefinitions>[0]) =>
     createEventsToolDefinitions(bridge).map(({ name }) => name)
-  const pushTools = ['events_subscribe', 'events_unsubscribe', 'events_read_by_id']
+  const webhook = { ...push, webhookMasterSecret: 'a-master-secret-of-32-characters' }
+  const subscriptionTools = ['events_subscribe', 'events_unsubscribe', 'events_read_by_id']
 
   expect(namesOf(createEventsBridge({ modes: ['poll'], fetch }))).toEqual([
     'events_list',
     'events_poll',
   ])
-  expect(namesOf(createEventsBridge({ modes: ['push'], fetch, ...push }))).toEqual([
-    'events_list',
-    ...pushTools,
-  ])
+  for (const bridge of [
+    createEventsBridge({ modes: ['push'], fetch, ...push }),
+    createEventsBridge({ modes: ['webhook'], fetch, ...webhook }),
+  ]) {
+    expect(namesOf(bridge)).toEqual(['events_list', ...subscriptionTools])
+  }
   expect(namesOf(createEventsBridge({ modes: ['poll', 'push'], fetch, ...push }))).toEqual([
     'events_list',
     'events_poll',
-    ...pushTools,
+    ...subscriptionTools,
   ])
 })
 

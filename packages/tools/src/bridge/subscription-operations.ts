@@ -1,47 +1,46 @@
-import { assertValidEventName, createMemoryStore } from '@mcp-events-bridge/core'
-import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
+import { assertValidEventName } from '@mcp-events-bridge/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import {
-  createEventKeeperByPrincipal,
-  type EventKeeperByPrincipal,
-} from './event-keeper-by-principal'
-import { createPushSubscriber } from './push/push-subscriber'
+import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
 import type {
-  OptionsForEveryMode,
   ReadOperations,
   SubscribeOperations,
-  SubscriptionEnd,
+  SubscribeParams,
   SubscriptionOptions,
+  SubscriptionTarget,
 } from './types'
 
-export function createSubscriptionOperations({
-  fetch,
-  onError,
-  principalOf,
-  store = createMemoryStore(),
-  notify,
-  onNotifyFail,
-  onSubscriptionEnd,
-}: Required<OptionsForEveryMode> & Partial<SubscriptionOptions>): SubscribeOperations &
-  ReadOperations {
-  // The types already ask for these. This is for callers without them.
-  if (!principalOf || !notify) {
-    throw new TypeError('The push mode needs principalOf and notify')
-  }
+/** Subscribes on the server in one way or another. Each delivery has its own. */
+export interface Subscriber {
+  /** Subscribes, or renews the same subscription. Answers when it ends, `null` for never. */
+  subscribe(
+    principal: string,
+    params: SubscribeParams,
+    authInfo: AuthInfo | undefined,
+  ): Promise<{ expiresAt: Date | null }>
+  /** False when there is no such subscription. */
+  unsubscribe(
+    principal: string,
+    target: SubscriptionTarget,
+    authInfo: AuthInfo | undefined,
+  ): Promise<boolean>
+}
 
+interface SubscriptionOperationsParts extends Pick<SubscriptionOptions, 'principalOf'> {
+  keeper: EventKeeperByPrincipal
+  subscriber: Subscriber
+}
+
+/** Answers what callers ask for, once it is known who they are. */
+export function createSubscriptionOperations({
+  principalOf,
+  keeper,
+  subscriber,
+}: SubscriptionOperationsParts): SubscribeOperations & ReadOperations {
   const requirePrincipal = async (authInfo: AuthInfo | undefined): Promise<string> => {
     const principal = await principalOf(authInfo)
     if (!principal) throw new Error('This needs a caller the server can identify')
     return principal
   }
-  const keeper = createEventKeeperByPrincipal(store)
-  const subscriber = createPushSubscriber({
-    fetch,
-    onError,
-    deliver: (principal, event) =>
-      keepAndNotify(principal, event, { keeper, notify, onNotifyFail }),
-    reportEnd: (end) => reportEnd(end, { onSubscriptionEnd, onError }),
-  })
 
   return {
     async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo) {
@@ -56,44 +55,10 @@ export function createSubscriptionOperations({
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
       const principal = await requirePrincipal(authInfo)
-      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }))) {
+      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }, authInfo))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
     read: async (id, authInfo) => keeper.read(await requirePrincipal(authInfo), id),
   }
-}
-
-/** Rejects when the event could not be kept, or when nobody takes the failure to notify. */
-async function keepAndNotify(
-  principal: string,
-  { name, data, eventId, timestamp }: EventOccurrence,
-  {
-    keeper,
-    notify,
-    onNotifyFail,
-  }: Pick<SubscriptionOptions, 'notify' | 'onNotifyFail'> & { keeper: EventKeeperByPrincipal },
-): Promise<void> {
-  const ref = await keeper.keep(principal, { name, data, eventId, timestamp })
-  try {
-    await notify(ref, { principal })
-  } catch (error) {
-    if (!onNotifyFail) throw error
-    await onNotifyFail(error as Error, { principal, ref })
-  }
-}
-
-/** Without `onSubscriptionEnd`, only an end with an error is worth reporting. */
-function reportEnd(
-  end: SubscriptionEnd,
-  {
-    onSubscriptionEnd,
-    onError,
-  }: Pick<SubscriptionOptions, 'onSubscriptionEnd'> &
-    Pick<Required<OptionsForEveryMode>, 'onError'>,
-): void {
-  if (onSubscriptionEnd) {
-    const tellApplication = async () => onSubscriptionEnd(end)
-    tellApplication().catch(onError)
-  } else if (end.error) onError(end.error)
 }

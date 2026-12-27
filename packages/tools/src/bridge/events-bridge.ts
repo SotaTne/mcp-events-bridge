@@ -1,5 +1,9 @@
+import { createMemoryStore } from '@mcp-events-bridge/core'
 import { createEventPipe } from '@mcp-events-bridge/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import { createEventDelivery } from './event-delivery'
+import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createPushSubscriber } from './push/push-subscriber'
 import { createSubscriptionOperations } from './subscription-operations'
 import type {
   AnyEventsBridge,
@@ -10,12 +14,18 @@ import type {
   OptionsForEveryMode,
   PollOperations,
   SubscriptionOptions,
+  WebhookOptions,
+  ReadOperations,
+  SubscribeOperations,
+  WebhookOperations,
 } from './types'
+import { createWebhookSubscriber } from './webhook/webhook-subscriber'
 
 type BridgePipeOptions = Required<OptionsForEveryMode>
 
 /** What the overloads have in common. They say which modes need which options. */
-interface AnyEventsBridgeOptions extends OptionsForEveryMode, Partial<SubscriptionOptions> {
+interface AnyEventsBridgeOptions
+  extends OptionsForEveryMode, Partial<SubscriptionOptions & WebhookOptions> {
   modes: readonly BridgeMode[]
 }
 
@@ -34,6 +44,10 @@ export function createEventsBridge(options: EventsBridgeOptions<'push'>): Events
 export function createEventsBridge(
   options: EventsBridgeOptions<'poll' | 'push'>,
 ): EventsBridge<'poll' | 'push'>
+export function createEventsBridge(options: EventsBridgeOptions<'webhook'>): EventsBridge<'webhook'>
+export function createEventsBridge(
+  options: EventsBridgeOptions<'poll' | 'webhook'>,
+): EventsBridge<'poll' | 'webhook'>
 export function createEventsBridge({
   modes,
   fetch,
@@ -44,8 +58,8 @@ export function createEventsBridge({
   return {
     ...createListOperations(pipeOptions, modes),
     ...(modes.includes('poll') && createPollOperations(pipeOptions)),
-    ...(modes.includes('push') &&
-      createSubscriptionOperations({ ...pipeOptions, ...subscriptionOptions })),
+    ...(modes.some((mode) => mode !== 'poll') &&
+      assembleSubscriptionOperations(modes, { ...pipeOptions, ...subscriptionOptions })),
   }
 }
 
@@ -81,4 +95,47 @@ function createPollOperations(pipeOptions: BridgePipeOptions): PollOperations {
       return createCallerPipe(pipeOptions, authInfo).poll(params)
     },
   }
+}
+
+/** Picks how to subscribe. Nothing past this point knows the modes. */
+function assembleSubscriptionOperations(
+  modes: readonly BridgeMode[],
+  {
+    fetch,
+    onError,
+    principalOf,
+    store = createMemoryStore(),
+    notify,
+    onNotifyFail,
+    onSubscriptionEnd,
+    webhookMasterSecret,
+  }: BridgePipeOptions & Partial<SubscriptionOptions & WebhookOptions>,
+): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
+  // The types already ask for these. This is for callers without them.
+  if (!principalOf || !notify) {
+    throw new TypeError('The push and webhook modes need principalOf and notify')
+  }
+  const keeper = createEventKeeperByPrincipal(store)
+  const delivery = createEventDelivery({
+    keeper,
+    notify,
+    onNotifyFail,
+    onSubscriptionEnd,
+    onError,
+  })
+
+  if (modes.includes('webhook')) {
+    const subscriber = createWebhookSubscriber({
+      fetch,
+      onError,
+      ...delivery,
+      masterSecret: webhookMasterSecret!,
+    })
+    return {
+      ...createSubscriptionOperations({ principalOf, keeper, subscriber }),
+      createWebhookSender: subscriber.createWebhookSender,
+    }
+  }
+  const subscriber = createPushSubscriber({ fetch, onError, ...delivery })
+  return createSubscriptionOperations({ principalOf, keeper, subscriber })
 }

@@ -57,13 +57,13 @@ sequenceDiagram
 
 Register the tool on each server instance. Share the appropriate store across keeping and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
 
-**Events tools.** `registerEventsTools(server, bridge)` lets an agent list, poll and subscribe to events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. The bridge can also hold a push stream for a user, store each event and hand the application a reference to pass on. An application can call Pipe directly at the same boundary.
+**Events tools.** `registerEventsTools(server, bridge)` lets an agent list, poll and subscribe to events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. The bridge can also subscribe for a user, by push or webhook, store each event and hand the application a reference to pass on. An application can call Pipe directly at the same boundary.
 
 ```mermaid
 flowchart TB
   Agent["Agent"] -->|tools/call| Tools["events_list, events_poll and events_subscribe"]
   Tools -->|arguments and verified identity| Bridge["Events bridge"]
-  Bridge -->|list, poll or push stream| Pipe["Caller-scoped Pipe"]
+  Bridge -->|list, poll or subscribe| Pipe["Caller-scoped Pipe"]
   Pipe -->|SDK Request| F["Application fetch callback"]
   F -->|in process| Local["Shared MCP handler"]
   F -->|over HTTP| Remote["Trusted MCP endpoint"]
