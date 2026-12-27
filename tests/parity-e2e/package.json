@@ -6,7 +6,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "requirements:check": "vitest run --merge-reports --reporter=./requirements/check/reporter.ts",
-    "requirements:update": "node requirements/update/update.ts"
+    "requirements:update": "node requirements/update/update.ts",
+    "requirements:update:check": "node requirements/update/update.ts --check"
   },
   "devDependencies": {
     "@mcp-events-polyfill/tools": "workspace:*",

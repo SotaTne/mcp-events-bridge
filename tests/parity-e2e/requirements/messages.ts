@@ -30,6 +30,7 @@ export const emptyReason = (id: string) => `Empty reason: ${id}`
 
 export const fetched = (count: number, from: string) =>
   row(c.bold(c.green(`${count} fetched`)) + c.gray(` (${from})`))
+export const upToDate = (count: number) => row(c.bold(c.green(`${count} up to date`)))
 export const fetchFailed = (status: number, url: string) => `Fetch failed: ${status} ${url}`
 export const noneFound = (prefixes: string[]) => `No requirements found: ${prefixes.join(', ')}`
 export const added = (id: string) => c.green(`Added: ${id}`)

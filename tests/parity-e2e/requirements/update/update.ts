@@ -1,10 +1,11 @@
+import { isDeepStrictEqual } from 'node:util'
 import { readFile, writeFile } from 'node:fs/promises'
 import { source, type Source } from '../config.ts'
 import * as messages from '../messages.ts'
 import { findChanges, parseRequirements } from './parse-requirements.ts'
 
 // Takes the official list again, from the source written in config.ts, and says what changed.
-
+// With --check it changes nothing, and fails if the list is not what the source says.
 const snapshotFile = new URL('../official.json', import.meta.url)
 
 async function fetchRequirements({ repository, commit, path, prefixes }: Source) {
@@ -14,10 +15,18 @@ async function fetchRequirements({ repository, commit, path, prefixes }: Source)
   return parseRequirements(await response.text(), prefixes)
 }
 
-const previous = JSON.parse(await readFile(snapshotFile, 'utf8')) as { source: Source }
-const [before, after] = await Promise.all([previous.source, source].map(fetchRequirements))
-const snapshot = { source, ids: [...after!.keys()] }
-await writeFile(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`)
+const previous: unknown = JSON.parse(await readFile(snapshotFile, 'utf8'))
+const requirements = await fetchRequirements(source)
+const snapshot = { source, ids: [...requirements.keys()] }
 
-console.log(messages.fetched(after!.size, `${source.repository}@${source.commit}`))
-for (const change of findChanges(before!, after!)) console.log(change)
+if (!process.argv.includes('--check')) {
+  const before = await fetchRequirements((previous as typeof snapshot).source)
+  await writeFile(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`)
+  console.log(messages.fetched(requirements.size, `${source.repository}@${source.commit}`))
+  for (const change of findChanges(before, requirements)) console.log(change)
+} else if (isDeepStrictEqual(previous, snapshot)) {
+  console.log(messages.upToDate(requirements.size))
+} else {
+  console.error(messages.failed([messages.outdated()]))
+  process.exitCode = 1
+}
