@@ -33,6 +33,35 @@ Arrows show data flow and calls. The application connects the packages. [Pipe](.
 | Core, with its read tool | Save payloads, issue references and expose lookup by ID |
 | Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
 
+## What the bridge does and does not do
+
+The bridge stands in for a client that supports MCP Events. **It takes on what such a client can do and an agent with only ordinary tools cannot.**
+
+### It does
+
+- Speak to the server as an ordinary Events client. That part is Pipe.
+- Offer, as tools, the operations of such a client and the state of the subscriptions it would hold.
+- Keep each event, pass on a reference and let a tool read it, because the agent cannot receive events directly.
+
+### It does not
+
+- Add what a client that supports MCP Events cannot do either.
+- Do ahead of time what the agent can do by calling a tool.
+- Decide again what the server decides, such as who may see an event or how many subscriptions a user may have.
+
+### No limits of its own
+
+The server's limits apply as they are. The bridge refuses something the standard allows only for one of these reasons, and says which:
+
+- **It cannot be avoided** by the way the bridge works.
+- **It is a security problem.** Allowing it could lead to prompt injection or something like it.
+
+### Thin enough to run anywhere
+
+- Webhook and poll do not count on the process staying. What has to last goes into the stores the application passes.
+- Push needs a process that keeps running, to hold its connection.
+- Nothing depends on what only one runtime offers.
+
 ## How a tool call reaches Events
 
 **Available today.** `registerReadTool(server, keeper)` exposes the configured read tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
