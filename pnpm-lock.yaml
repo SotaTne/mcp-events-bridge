@@ -443,6 +443,12 @@ importers:
 
   tests/polyfill-only-e2e:
     devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261217.1
+        version: 5.20261217.1
+      '@mcp-events-polyfill/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../packages/pipe
@@ -458,6 +464,12 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ~2.6.0
         version: 2.6.0
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      miniflare:
+        specifier: 5.20261216.0
+        version: 5.20261216.0(@types/node@26.6.12)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

@@ -1,35 +1,62 @@
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
-import { EventsExtension, type WebhookSendRequest } from '@modelcontextprotocol/server/ext/events'
+import {
+  EventsExtension,
+  InMemoryWebhookSubscriptionStore,
+  type WebhookSendRequest,
+  type WebhookSubscriptionStore,
+} from '@modelcontextprotocol/server/ext/events'
+import type { EventStore, StoredEvent } from '@mcp-events-polyfill/core'
 import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createEventsBridge } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user, scopes: [] })
 
-/** A todo server with a webhook bridge to it. */
-export function startServer() {
+interface Options {
+  mode?: 'push' | 'webhook'
+  /** What outlives a process. Processes given the same are one server. */
+  stores?: { webhookStore: WebhookSubscriptionStore; store: EventStore }
+}
+
+function inMemory() {
+  const stored = new Map<string, StoredEvent>()
+  const store: EventStore = {
+    put: async (id, event) => void stored.set(id, event),
+    get: async (id) => stored.get(id) ?? null,
+  }
+  return { webhookStore: new InMemoryWebhookSubscriptionStore(), store }
+}
+
+/** A todo server with a bridge to it. */
+export function startServer({ mode = 'webhook', stores = inMemory() }: Options = {}) {
   /** Whom the bridge told of which event. */
   const notified: { id: string; principal: string }[] = []
   /** Every webhook the server sent, those that verify a URL included. */
   const sent: WebhookSendRequest[] = []
   const bridge = createEventsBridge({
-    modes: ['webhook'],
+    modes: [mode] as ['webhook'], // The options are those of both modes, so either will do.
     fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
     webhookMasterSecret: 'a-master-secret-of-32-characters',
     principalOf: (authInfo) => authInfo?.clientId,
+    store: stores.store,
     notify: ({ id }, { principal }) => void notified.push({ id, principal }),
   })
-  const send = bridge.createWebhookSender()
+  const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
-    webhookTtlMs: 600_000,
-    webhookSender(request) {
-      sent.push(request)
-      return send(request)
-    },
+    ...(send && {
+      webhookStore: stores.webhookStore,
+      webhookTtlMs: 600_000,
+      webhookSender(request: WebhookSendRequest) {
+        sent.push(request)
+        return send(request)
+      },
+    }),
   })
   const created = events.registerEvent('todo.created', {
     emitOnly: true,
+    // As the SDK advises for processes that come and go.
+    replay: false,
     inputSchema: z.object({ project: z.string() }),
     payloadSchema: z.object({ title: z.string() }),
   })
@@ -48,7 +75,7 @@ export function startServer() {
         fetch: (request) => mcpHandler.fetch(request, { authInfo: authOf(user) }),
         onError: console.error,
       }),
-    /** Creates a todo, and waits until every subscriber has it. */
+    /** Creates a todo. Every webhook for it has arrived by then. */
     async create(title: string) {
       await created.emit({ data: { title } })
       await events.settled()
