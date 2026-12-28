@@ -97,7 +97,8 @@ const bridge = createEventsBridge({
 | --- | --- | --- | --- |
 | events_list | Any | None | Every event type the caller can use, with its schemas |
 | events_poll | `poll` | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
-| events_subscribe | `push`, `webhook` | name, and optionally arguments | `refreshBefore`, when the subscription ends |
+| events_subscribe | `push`, `webhook` | name, and optionally arguments | The same as events_status, so a second subscription made by mistake shows at once |
+| events_status | `push`, `webhook` | None | Every subscription the caller has now, with its delivery mode and `refreshBefore` |
 | events_unsubscribe | `push`, `webhook` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
 | events_read_by_id | `push`, `webhook` | The id from a notification | The stored event |
 
@@ -126,7 +127,7 @@ With `push`, the bridge holds the stream for a caller. It stores each event and 
 const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
-  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns; may be async
+  principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),
@@ -135,8 +136,9 @@ const bridge = createEventsBridge({
   },
 })
 
-// What events_subscribe, events_read_by_id and events_unsubscribe do for an agent.
+// What events_subscribe, events_status, events_read_by_id and events_unsubscribe do for an agent.
 const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
+const { subscriptions } = await bridge.status(authInfo) // only the caller's own
 await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
@@ -167,13 +169,15 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 
 **Do not use an event's own `onUnsubscribe` to tell the agent.** The server also runs it for clients that subscribe without the bridge, and nothing in it tells the two apart, so it cannot know whom to tell. It runs on every reconnect too. Keep it for cleaning up the event's source.
 
-Subscriptions live in the process that made them. They end without a report when it stops, and `unsubscribe` finds only those of its own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
+Subscriptions live in the process that made them. They end without a report when it stops, so an agent that wants to be sure asks `events_status`. `status` and `unsubscribe` find only those of their own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
+
+**With more than one process, send each user to the same one every time**, such as to a Durable Object of their own on Cloudflare Workers. The others answer that there is no subscription, and an agent that then subscribes again gets every event twice. The bridge cannot tell. If you cannot route users that way, use `webhook`, which answers the same from any process.
 
 `events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
 ### Subscribe by webhook
 
-With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Two things are added: a master secret, and the sender that hands this bridge its webhooks.
+With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
 
 ```ts
 const bridge = createEventsBridge({
@@ -183,6 +187,7 @@ const bridge = createEventsBridge({
   store, // shared by every process
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   webhookMasterSecret, // openssl rand -base64 32
+  webhookStore, // the server's, shared by every process
 })
 const events = new EventsExtension({
   getPrincipal,
@@ -202,6 +207,19 @@ const events = new EventsExtension({
 | When it expires | `onSubscriptionEnd` with `expired` | Nobody is told. The server just stops |
 | An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
 | Order of events | Kept | Not guaranteed |
+
+`status` finds the caller's subscriptions in the `webhookStore`. The tools `events_subscribe` and `events_status` both ask for it. The bridge never writes to that store. Give both the same one, even an `InMemoryWebhookSubscriptionStore` in a single process, or `status` finds none. `principalOf` must also return the very value `getPrincipal` does. A store that shows a write only after a while shows a new subscription late.
+
+The server's store only has to list everyone's subscriptions, by event type. When there are many, let yours list one user's as well, for example by an indexed query on `principal`, and give that one store to both:
+
+```ts
+class DatabaseWebhookStore implements WebhookSubscriptionStoreByPrincipal {
+  // get, put, delete and listByName, which the server needs, and:
+  async *listWebhookSubscriptionsByPrincipal(principal: string) {
+    yield* await this.db.findWebhookSubscriptions({ principal })
+  }
+}
+```
 
 How many subscriptions a user may have is for the server to decide. `maxSubscriptions` counts them in the memory of each process, so where processes come and go it lets more through. To hold a limit there, count in a store every process shares, and throw from the event type's `onSubscribe`.
 

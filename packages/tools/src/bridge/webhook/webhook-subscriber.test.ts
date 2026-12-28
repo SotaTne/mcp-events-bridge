@@ -1,11 +1,16 @@
 import type { EventPipe } from '@mcp-events-polyfill/pipe'
 import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import {
+  InMemoryWebhookSubscriptionStore,
+  type WebhookSubscriptionRecord,
+} from '@modelcontextprotocol/server/ext/events'
 import { describe, expect, it, vi } from 'vitest'
 import { signedWebhook } from '../../webhook/signed-webhook'
 import type { EventDelivery } from '../event-delivery'
-import type { CursorStore } from '../types'
+import type { CursorStore, WebhookSubscriptionStoreByPrincipal } from '../types'
 import { createWebhookSubscriber } from './webhook-subscriber'
+import { webhookUrlOf } from './webhook-url'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const housework = { name: 'todo.created', arguments: { project: '家事' } }
@@ -36,7 +41,10 @@ function createCursorStore(cursor: string | null = null) {
   }
 }
 
-function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
+function setUp({
+  cursorStore,
+  webhookStore = new InMemoryWebhookSubscriptionStore(),
+}: { cursorStore?: CursorStore; webhookStore?: InMemoryWebhookSubscriptionStore } = {}) {
   type Granted = Awaited<ReturnType<EventPipe['subscribeWebhook']>>
   const server = {
     subscribeWebhook: vi.fn<EventPipe['subscribeWebhook']>(async (): Promise<Granted> => ({
@@ -45,6 +53,14 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
       refreshBefore: null,
     })),
     unsubscribeWebhook: vi.fn<EventPipe['unsubscribeWebhook']>(async () => ({})),
+    list: vi.fn<EventPipe['list']>(async () => ({
+      events: ['todo.created', 'todo.viewed'].map((name) => ({
+        name,
+        delivery: ['webhook'],
+        inputSchema: {},
+        payloadSchema: {},
+      })),
+    })),
   }
   const pipeOf = vi.fn((_: AuthInfo | undefined) => server as Partial<EventPipe> as EventPipe)
   const told = {
@@ -55,7 +71,7 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
   }
   const masterSecret = 'a-master-secret-of-32-characters'
   const createSubscriber = () =>
-    createWebhookSubscriber({ pipeOf, masterSecret, cursorStore, ...told })
+    createWebhookSubscriber({ pipeOf, masterSecret, webhookStore, cursorStore, ...told })
   const subscriber = createSubscriber()
 
   /** The server sends to the URL it was given. It arrives at a process that did not subscribe. */
@@ -68,7 +84,7 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
       signal: new AbortController().signal,
     })
   }
-  return { ...server, ...told, ...subscriber, pipeOf, send }
+  return { ...server, ...told, ...subscriber, pipeOf, webhookStore, send }
 }
 
 describe('購読と解除', () => {
@@ -297,4 +313,79 @@ it.each([
   })
   await subscribe('alice', { ...target, cursor }, alice)
   expect(reportGap.mock.calls).toEqual(expected)
+})
+
+describe('今ある購読', () => {
+  const inOneHour = Date.now() + 3600_000
+  const viewed = { name: 'todo.viewed', arguments: {} }
+
+  /** What the server remembers of a subscription. */
+  const recordOf = (url: string, rest: Partial<WebhookSubscriptionRecord> = {}) => ({
+    id: url,
+    principal: 'alice',
+    ...target,
+    url,
+    secret: '',
+    createdAt: 0,
+    expiresAt: inOneHour,
+    ...rest,
+  })
+
+  it('どの種類でも、サーバーが覚えている本人の購読だけを、期限と一緒に答える', async () => {
+    const { subscriptionsOf, webhookStore, pipeOf } = setUp()
+    await webhookStore.put(recordOf(await webhookUrlOf('alice', target)))
+    await webhookStore.put(recordOf(await webhookUrlOf('alice', viewed), viewed))
+    await webhookStore.put(recordOf(await webhookUrlOf('bob', target), { principal: 'bob' }))
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+      { ...viewed, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+    ])
+    expect(pipeOf.mock.calls).toEqual([[alice]])
+  })
+
+  it('MCP Events に対応したクライアントが自分で始めた購読は、入れない', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    await webhookStore.put(recordOf('https://client.example/hooks?principal=alice'))
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
+  })
+
+  it('期限を過ぎた購読は、サーバーがまだ覚えていても入れない', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    const url = await webhookUrlOf('alice', target)
+    await webhookStore.put(recordOf(url, { expiresAt: Date.now() - 1 }))
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
+  })
+
+  it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
+    const ofAlice = [
+      recordOf(await webhookUrlOf('alice', target)),
+      recordOf('https://client.example/hooks'),
+    ]
+    const asked: string[] = []
+    class DatabaseStore
+      extends InMemoryWebhookSubscriptionStore
+      implements WebhookSubscriptionStoreByPrincipal
+    {
+      async *listWebhookSubscriptionsByPrincipal(principal: string) {
+        asked.push(principal)
+        yield* ofAlice
+      }
+    }
+    const webhookStore = new DatabaseStore()
+    const listEveryones = vi.spyOn(webhookStore, 'listByName')
+    const { subscriptionsOf } = setUp({ webhookStore })
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+    ])
+    expect(asked).toEqual(['alice'])
+    expect(listEveryones).not.toHaveBeenCalled()
+  })
+
+  it('読めなければ、購読がないとは答えずに断る', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    vi.spyOn(webhookStore, 'listByName').mockImplementation(() => {
+      throw failure
+    })
+    await expect(subscriptionsOf('alice', alice)).rejects.toBe(failure)
+  })
 })

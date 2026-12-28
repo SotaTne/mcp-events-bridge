@@ -2,13 +2,14 @@ import type { EventPipe } from '@mcp-events-polyfill/pipe'
 import { ProtocolError } from '@modelcontextprotocol/client'
 import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import type { WebhookSubscriptionStore } from '@modelcontextprotocol/server/ext/events'
 import { createWebhookRouter } from '../../webhook/router'
 import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
-import type { Subscriber } from '../subscription-operations'
+import type { CurrentSubscription, Subscriber } from '../subscription-operations'
 import { createTurns } from '../turns'
 import type {
   CursorStore,
@@ -16,14 +17,16 @@ import type {
   SubscribeParams,
   SubscriptionTarget,
   WebhookOperations,
+  WebhookSubscriptionStoreByPrincipal,
 } from '../types'
-import { subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
+import { isWebhookUrl, subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
 
 interface WebhookSubscriberOptions
   extends Pick<Required<OptionsForEveryMode>, 'onError'>, EventDelivery {
   /** Speaks to the server as this caller. */
   pipeOf: (authInfo: AuthInfo | undefined) => EventPipe
   masterSecret: string
+  webhookStore: WebhookSubscriptionStore | WebhookSubscriptionStoreByPrincipal
   cursorStore: CursorStore | undefined
 }
 
@@ -36,6 +39,7 @@ interface WebhookSubscriberOptions
 export function createWebhookSubscriber({
   pipeOf,
   masterSecret,
+  webhookStore,
   cursorStore,
   deliver,
   reportGap,
@@ -96,6 +100,30 @@ export function createWebhookSubscriber({
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
   }
 
+  async function subscriptionsOf(
+    principal: string,
+    authInfo: AuthInfo | undefined,
+  ): Promise<CurrentSubscription[]> {
+    const current: CurrentSubscription[] = []
+    for await (const record of recordsFor(principal, authInfo)) {
+      if (record.principal !== principal || !isWebhookUrl(record.url)) continue
+      if (record.expiresAt <= Date.now()) continue
+      const { name, arguments: args, expiresAt } = record
+      current.push({ name, arguments: args, delivery: 'webhook', expiresAt: new Date(expiresAt) })
+    }
+    return current
+  }
+
+  /** Has all of the principal's. Unless the store can tell them apart, everyone else's too. */
+  async function* recordsFor(principal: string, authInfo: AuthInfo | undefined) {
+    if ('listWebhookSubscriptionsByPrincipal' in webhookStore) {
+      yield* webhookStore.listWebhookSubscriptionsByPrincipal(principal)
+      return
+    }
+    const { events } = await pipeOf(authInfo).list({})
+    for (const { name } of events) yield* webhookStore.listByName(name)
+  }
+
   async function unsubscribe(
     principal: string,
     target: SubscriptionTarget,
@@ -119,6 +147,7 @@ export function createWebhookSubscriber({
     // One at a time for each principal. The server verifies the URL of a new subscription, and
     // refuses more than 3 such at once.
     subscribe: (principal, ...rest) => inTurn(principal, () => subscribe(principal, ...rest)),
+    subscriptionsOf,
     unsubscribe: (principal, ...rest) => inTurn(principal, () => unsubscribe(principal, ...rest)),
     createWebhookSender: (options) => createWebhookSender({ router, ...options }),
   }

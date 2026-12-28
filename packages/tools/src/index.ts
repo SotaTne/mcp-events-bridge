@@ -11,11 +11,13 @@ export type {
   SubscribeOperations,
   SubscribeParams,
   SubscribeResult,
+  SubscriptionsStatus,
   SubscriptionEnd,
   SubscriptionOptions,
   SubscriptionTarget,
   WebhookOperations,
   WebhookOptions,
+  WebhookSubscriptionStoreByPrincipal,
 } from './bridge/types'
 export { READ_TOOL_DESCRIPTION, registerReadTool } from './register-read-tool'
 export type { EventsToolDefinition } from './events-tools/definition'

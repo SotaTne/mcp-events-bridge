@@ -9,6 +9,9 @@ const pollParams = { ...target, cursor: '0', maxAgeMs: 1, maxEvents: 2 }
 const page = { events: [], cursor: '1' }
 const listed = { events: [] }
 const subscribed = { name: 'todo.created', refreshBefore: null }
+const current = {
+  subscriptions: [{ ...target, delivery: 'push', refreshBefore: null }],
+}
 const stored = { refId: 'evt_1', name: 'todo.created', data: { title: '牛乳' } }
 
 const listing = () => ({ list: vi.fn(async () => listed) })
@@ -16,6 +19,7 @@ const polling = () => ({ poll: vi.fn(async () => page) })
 const subscribing = () => ({
   subscribe: vi.fn(async () => subscribed),
   unsubscribe: vi.fn(async () => {}),
+  status: vi.fn(async (): Promise<object> => current),
   read: vi.fn(async () => stored),
 })
 
@@ -34,12 +38,19 @@ it.each([
   [
     '購読だけ',
     { ...listing(), ...subscribing() },
-    ['events_list', 'events_subscribe', 'events_unsubscribe', 'events_read_by_id'],
+    ['events_list', 'events_subscribe', 'events_status', 'events_unsubscribe', 'events_read_by_id'],
   ],
   [
     '両方',
     { ...listing(), ...polling(), ...subscribing() },
-    ['events_list', 'events_poll', 'events_subscribe', 'events_unsubscribe', 'events_read_by_id'],
+    [
+      'events_list',
+      'events_poll',
+      'events_subscribe',
+      'events_status',
+      'events_unsubscribe',
+      'events_read_by_id',
+    ],
   ],
 ])('Bridge が使えるツールだけを見せる: %s', async (_, bridge, names) => {
   const { tools } = await (await connectAgent(bridge)).listTools()
@@ -49,7 +60,8 @@ it.each([
 describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, unknown]>([
   ['events_list', 'list', {}, undefined, listed],
   ['events_poll', 'poll', pollParams, pollParams, page],
-  ['events_subscribe', 'subscribe', target, target, subscribed],
+  ['events_subscribe', 'subscribe', target, target, current],
+  ['events_status', 'status', {}, undefined, current],
   [
     'events_unsubscribe',
     'unsubscribe',
@@ -93,4 +105,17 @@ describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, 
       content: [{ type: 'text', text: 'Not allowed' }],
     })
   })
+})
+
+it('購読したら、今ある購読をすべて答える。二重にしていれば、その場でわかる', async () => {
+  const bridge = subscribing()
+  const everything = { ...target, arguments: {}, delivery: 'push', refreshBefore: null }
+  const both = { subscriptions: [everything, ...current.subscriptions] }
+  bridge.subscribe.mockImplementation(async () => {
+    bridge.status.mockResolvedValue(both)
+    return subscribed
+  })
+  const agent = await connectAgent({ ...listing(), ...bridge })
+  const result = await agent.callTool({ name: 'events_subscribe', arguments: target })
+  expect(result.structuredContent).toEqual(both)
 })

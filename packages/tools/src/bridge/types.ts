@@ -5,7 +5,11 @@ import type {
   PollEventsResult,
 } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import type { WebhookSender } from '@modelcontextprotocol/server/ext/events'
+import type {
+  WebhookSender,
+  WebhookSubscriptionRecord,
+  WebhookSubscriptionStore,
+} from '@modelcontextprotocol/server/ext/events'
 
 // The bridge's public types. They must not mention Pipe, which is private: users of the
 // published package could not resolve it.
@@ -98,6 +102,12 @@ export type EventsBridgeOptions<M extends BridgeMode> = {
   WhenSubscribing<M, SubscriptionOptions> &
   ('webhook' extends M ? WebhookOptions : unknown)
 
+/** A server's store that can also list one principal's subscriptions without reading the rest. */
+export interface WebhookSubscriptionStoreByPrincipal extends WebhookSubscriptionStore {
+  /** The principal is the one in the records, which the server's `getPrincipal` named. */
+  listWebhookSubscriptionsByPrincipal(principal: string): AsyncIterable<WebhookSubscriptionRecord>
+}
+
 export interface WebhookOptions {
   /**
    * Every webhook's signing secret is computed from this one. At least 32 random characters,
@@ -105,6 +115,12 @@ export interface WebhookOptions {
    * with the old one until they are renewed.
    */
   webhookMasterSecret: string
+  /**
+   * The same store the server's `EventsExtension` has. It is where `status` finds the caller's
+   * subscriptions. The bridge only reads it: everyone's, one event type after another, unless
+   * the store can list by principal.
+   */
+  webhookStore: WebhookSubscriptionStore | WebhookSubscriptionStoreByPrincipal
   /**
    * Remembers how far each subscription got, so events from while the server was down or the
    * subscription had lapsed can still come. Default: nothing is remembered, and those events
@@ -155,9 +171,25 @@ export interface SubscribeResult {
   refreshBefore: string | null
 }
 
+export interface SubscriptionsStatus {
+  subscriptions: {
+    name: string
+    arguments: Record<string, unknown>
+    /** How its events come. */
+    delivery: Exclude<BridgeMode, 'poll'>
+    /** As in `SubscribeResult`. */
+    refreshBefore: string | null
+  }[]
+}
+
 export interface SubscribeOperations {
   /** Subscribes the caller, or renews their subscription to the same event type and arguments. */
   subscribe: (params: SubscribeParams, authInfo: AuthInfo | undefined) => Promise<SubscribeResult>
+  /**
+   * The subscriptions the caller has now through this bridge. With `push`, only those of this
+   * process.
+   */
+  status: (authInfo: AuthInfo | undefined) => Promise<SubscriptionsStatus>
   /** @throws {Error} when the caller has no such subscription. */
   unsubscribe: (target: SubscriptionTarget, authInfo: AuthInfo | undefined) => Promise<void>
 }

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 // 本来の Workers では動かないコードまで通ってしまう。
 let workers: Miniflare
 const names = ['first', 'second']
+const target = { name: 'todo.created', arguments: { project: '仕事' } }
 
 beforeAll(async () => {
   const { outputFiles } = await build({
@@ -55,12 +56,14 @@ it('webhook は、購読した Worker とは別の Worker に届いても読め�
   const second = (path: string) => ask('second', 'webhook', path)
 
   await first('subscribe')
+  expect(await second('status')).toMatchObject({ subscriptions: [target] })
   await second('create?title=牛乳')
   const [id] = await second('notified')
   expect(await first(`read?id=${id}`)).toMatchObject({ data: { title: '牛乳' } })
   expect(await first('notified')).toEqual([])
 
   await second('unsubscribe')
+  expect(await first('status')).toEqual({ subscriptions: [] })
   await first('create?title=解除した後')
   expect(await first('notified')).toEqual([])
 })
@@ -74,10 +77,12 @@ it('push は、Durable Object の中で購読して読め、解除すると止�
   }
 
   await server('subscribe')
+  expect(await server('status')).toMatchObject({ subscriptions: [target] })
   await server('create?title=牛乳')
   await vi.waitFor(async () => expect(await titles()).toEqual(['牛乳']))
 
   await server('unsubscribe')
+  expect(await server('status')).toEqual({ subscriptions: [] })
   await server('create?title=解除した後')
   // 購読し直した後のものが届けば、解除した後のものは、もう届かない。
   await server('subscribe')

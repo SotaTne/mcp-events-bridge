@@ -30,6 +30,10 @@ export const subscriptionAnnotations: ToolAnnotations = {
   openWorldHint: false,
 }
 
+/** For the tools that list subscriptions. Whether two overlap is for the server to know. */
+export const OVERLAP_NOTE =
+  'Two of the same event type can both bring the same event, so unsubscribe from any you do not need.'
+
 /** What says which event type, and which of its events. */
 export const eventTypeProperties = {
   name: { type: 'string', description: 'An event type from events_list.' },

@@ -194,3 +194,29 @@ describe('購読の終わり', () => {
     expect(connections).toHaveLength(1)
   })
 })
+
+describe('今ある購読', () => {
+  it('本人の購読だけを、認証がいつまで続くかと一緒に答える', async () => {
+    const { subscribe, unsubscribe, subscriptionsOf } = setUp()
+    const viewed = { name: 'todo.viewed' }
+    await subscribe('alice', target, alice)
+    await subscribe('alice', viewed, undefined)
+    await subscribe('bob', target, alice)
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T01:00:00Z') },
+      { ...viewed, delivery: 'push', expiresAt: null },
+    ])
+    await subscribe('alice', target, signedInFor(2))
+    await unsubscribe('alice', viewed, alice)
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T02:00:00Z') },
+    ])
+  })
+
+  it('認証が切れた購読は、もう届かないので、答えに入れない', async () => {
+    const { subscribe, subscriptionsOf } = setUp()
+    await subscribe('alice', target, alice)
+    vi.setSystemTime(now + 3600_000)
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
+  })
+})

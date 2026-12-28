@@ -105,6 +105,7 @@ function assembleSubscriptionOperations(
     onNotifyFail,
     onSubscriptionEnd,
     webhookMasterSecret,
+    webhookStore,
     cursorStore,
   }: BridgePipeOptions & Partial<SubscriptionOptions & WebhookOptions>,
 ): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
@@ -122,11 +123,13 @@ function assembleSubscriptionOperations(
   })
 
   if (modes.includes('webhook')) {
+    if (!webhookStore) throw new TypeError("The webhook mode needs the server's webhookStore")
     const subscriber = createWebhookSubscriber({
       pipeOf: (authInfo) => createCallerPipe({ fetch, onError }, authInfo),
       onError,
       ...delivery,
       masterSecret: webhookMasterSecret!,
+      webhookStore,
       cursorStore,
     })
     return {
