@@ -18,6 +18,8 @@ export interface Agent {
   list(): Promise<{ name: string; delivery: string[] }[]>
   subscribe(name: string, options?: SubscribeOptions): Promise<void>
   unsubscribe(name: string): Promise<void>
+  /** Gets new credentials, in place of those that are about to end. */
+  signInAgain(options?: AgentOptions): void
   /** Keeps the subscriptions beyond `webhookTtlMs`. */
   renew(): Promise<void>
   /** Everything received so far. */

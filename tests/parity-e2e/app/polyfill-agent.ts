@@ -21,7 +21,7 @@ export async function connectPolyfillAgent(
   user = 'alice',
   options?: AgentOptions,
 ): Promise<Agent> {
-  const authInfo = authOf(user, options)
+  let authInfo = authOf(user, options)
   const client = new Client({ name: user, version: '1' })
   await client.connect(
     new StreamableHTTPClientTransport(new URL('https://todo.example/mcp'), {
@@ -116,6 +116,7 @@ export async function connectPolyfillAgent(
   const receiving = server.mode === 'poll' ? createPolling() : createSubscribing()
   return {
     ...receiving,
+    signInAgain: (newOptions) => void (authInfo = authOf(user, newOptions)),
     async list() {
       return (await callTool<{ events: Awaited<ReturnType<Agent['list']>> }>('events_list', {}))
         .events

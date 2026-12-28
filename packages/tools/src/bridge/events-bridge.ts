@@ -1,4 +1,5 @@
 import { createMemoryStore } from '@mcp-events-polyfill/core'
+import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createCallerPipe } from './caller-pipe'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
@@ -133,6 +134,11 @@ function assembleSubscriptionOperations(
       createWebhookSender: subscriber.createWebhookSender,
     }
   }
-  const subscriber = createPushSubscriber({ fetch, onError, ...delivery })
+  const subscriber = createPushSubscriber({
+    pipeOf: (authInfoNow) =>
+      createEventPipe({ fetch: async (request) => fetch(request, authInfoNow()), onError }),
+    onError,
+    ...delivery,
+  })
   return createSubscriptionOperations({ principalOf, keeper, subscriber })
 }

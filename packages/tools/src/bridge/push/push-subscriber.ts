@@ -1,6 +1,5 @@
-import type { PushStream } from '@mcp-events-polyfill/pipe'
+import type { EventPipe, PushStream } from '@mcp-events-polyfill/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
 import type { Subscriber } from '../subscription-operations'
@@ -23,14 +22,20 @@ interface Subscription {
 
 type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
 
+interface PushSubscriberOptions
+  extends Pick<Required<OptionsForEveryMode>, 'onError'>, EventDelivery {
+  /** Speaks to the server as whoever `authInfoNow` says on each request. Sends none if it throws. */
+  pipeOf: (authInfoNow: () => AuthInfo | undefined) => EventPipe
+}
+
 /** Holds push streams open in this process, one per principal, event type and arguments. */
 export function createPushSubscriber({
-  fetch,
+  pipeOf,
   deliver,
   reportGap,
   reportEnd,
   onError,
-}: Required<OptionsForEveryMode> & EventDelivery): Subscriber {
+}: PushSubscriberOptions): Subscriber {
   // A subscription is here from when its stream is open until it ends.
   const subscriptions = new Map<string, Subscription>()
   const inTurn = createTurns()
@@ -53,14 +58,13 @@ export function createPushSubscriber({
     const target = { name: params.name, arguments: params.arguments }
     const starting = { key, principal, target, authInfo }
     // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
-    const fetchUntilExpired = async (request: Request) => {
+    const pipe = pipeOf(() => {
       if (isExpired(starting.authInfo)) {
         void endSubscription(key, { reason: 'expired' })
         throw credentialsExpired()
       }
-      return fetch(request, starting.authInfo)
-    }
-    const pipe = createCallerPipe({ fetch: fetchUntilExpired, onError }, authInfo)
+      return starting.authInfo
+    })
     const stream = await pipe.subscribePush({ ...params, onGap: () => reportGap(params.name) })
     return Object.assign(starting, { stream })
   }

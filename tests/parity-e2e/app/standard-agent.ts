@@ -13,7 +13,7 @@ export async function connectStandardAgent(
   user = 'alice',
   options?: AgentOptions,
 ): Promise<Agent> {
-  const authInfo = authOf(user, options)
+  let authInfo = authOf(user, options)
   const origin = `https://${user}.example`
   const events = new EventsClientExtension({
     pollIntervalFloorMs: 20,
@@ -63,6 +63,7 @@ export async function connectStandardAgent(
       void receive(subscription)
     },
     unsubscribe: async (name) => subscriptions.get(name)?.cancel(),
+    signInAgain: (newOptions) => void (authInfo = authOf(user, newOptions)),
     /** The client does so by itself, so there is only to wait for it. */
     async renew() {
       if (server.mode !== 'webhook') return
