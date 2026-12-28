@@ -18,7 +18,7 @@ function createPipe(authInfo: AuthInfo): EventPipe {
 }
 ```
 
-Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. See [Hono on Node](../../tests/pipe/hono/tests/http.test.ts) and [Durable Objects](../../tests/pipe/workers/README.md).
+Share the handler across callers. The fetch callback receives a Request for a synthetic URL. Route it to a trusted handler or rewrite the URL to a fixed MCP endpoint and supply credentials there. On Cloudflare Workers, keep a push subscription in a Durable Object.
 
 - list(params) and poll(params) close their clients on return.
 - subscribePush(params, signal?) returns a push iterator. Consume it in a for-await loop or call cancel(). Breaking out closes the client. Abort the signal to interrupt setup.
