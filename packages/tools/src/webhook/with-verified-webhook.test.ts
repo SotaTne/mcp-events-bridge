@@ -1,36 +1,15 @@
-import {
-  generateWebhookSecret,
-  WEBHOOK_SUBSCRIPTION_ID_HEADER,
-} from '@modelcontextprotocol/client/ext/events'
+import { generateWebhookSecret } from '@modelcontextprotocol/client/ext/events'
 import { expect, it, vi } from 'vitest'
+import { signedWebhook } from './signed-webhook'
 import { withVerifiedWebhook } from './with-verified-webhook'
 
 // These tests read as usage: they go through the SDK's verification rather than
 // mocking it, so a failure may come from there.
 
-// Signs a POST the way an MCP server's webhook sender does (Standard Webhooks).
-async function signedPost(secret: string, subscriptionId: string, body: object) {
-  const id = 'msg_1'
-  const timestamp = Math.floor(Date.now() / 1000)
-  const text = JSON.stringify(body)
-  const raw = Uint8Array.from(atob(secret.slice('whsec_'.length)), (c) => c.codePointAt(0)!)
-  const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-  ])
-  const mac = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(`${id}.${timestamp}.${text}`),
-  )
+async function signedPost(...signed: Parameters<typeof signedWebhook>) {
   return new Request('https://receiver.example/hooks', {
     method: 'POST',
-    headers: {
-      'webhook-id': id,
-      'webhook-timestamp': String(timestamp),
-      'webhook-signature': `v1,${btoa(String.fromCodePoint(...new Uint8Array(mac)))}`,
-      [WEBHOOK_SUBSCRIPTION_ID_HEADER]: subscriptionId,
-    },
-    body: text,
+    ...(await signedWebhook(...signed)),
   })
 }
 

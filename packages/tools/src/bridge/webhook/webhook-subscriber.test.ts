@@ -1,75 +1,300 @@
 import type { EventPipe } from '@mcp-events-polyfill/pipe'
+import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { signedWebhook } from '../../webhook/signed-webhook'
+import type { EventDelivery } from '../event-delivery'
+import type { CursorStore } from '../types'
 import { createWebhookSubscriber } from './webhook-subscriber'
 
-/** Subscribes on a server that answers each request as told. */
-function setUp(answer: (request: string) => Promise<void>) {
-  const pipeOf = (authInfo: AuthInfo | undefined) =>
-    ({
-      async subscribeWebhook({ arguments: args }) {
-        await answer(`${authInfo?.clientId}: ${args?.project} を購読`)
-        return { id: '1', cursor: null, refreshBefore: null }
-      },
-      async unsubscribeWebhook({ arguments: args }) {
-        await answer(`${authInfo?.clientId}: ${args?.project} を解除`)
-        return {}
-      },
-    }) as Partial<EventPipe> as EventPipe
-  const subscriber = createWebhookSubscriber({
-    pipeOf,
-    masterSecret: 'a-master-secret-of-32-characters',
-    cursorStore: undefined,
-    deliver: vi.fn(),
+const target = { name: 'todo.created', arguments: { project: '仕事' } }
+const housework = { name: 'todo.created', arguments: { project: '家事' } }
+const failure = new Error('down')
+const notFound = new EventsError('notFound', 'no such subscription')
+
+const signedInAs = (user: string): AuthInfo => ({ clientId: user, token: user, scopes: [] })
+const alice = signedInAs('alice')
+
+const event = {
+  eventId: '1',
+  name: 'todo.created',
+  timestamp: '2026-01-01T00:00:00Z',
+  data: { title: '牛乳' },
+  cursor: '5',
+}
+const gap = { type: 'gap', cursor: '9' }
+const terminated = { type: 'terminated', error: { code: -32012, message: 'revoked' } }
+
+/** Remembers one cursor, as every test here has one subscription at most. */
+function createCursorStore(cursor: string | null = null) {
+  let current = cursor
+  return {
+    get: vi.fn<CursorStore['get']>(async () => current),
+    put: vi.fn<CursorStore['put']>(async (_, next) => void (current = next)),
+    delete: vi.fn<CursorStore['delete']>(async () => void (current = null)),
+    current: () => current,
+  }
+}
+
+function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
+  type Granted = Awaited<ReturnType<EventPipe['subscribeWebhook']>>
+  const server = {
+    subscribeWebhook: vi.fn<EventPipe['subscribeWebhook']>(async (): Promise<Granted> => ({
+      id: 'sub_1',
+      cursor: null,
+      refreshBefore: null,
+    })),
+    unsubscribeWebhook: vi.fn<EventPipe['unsubscribeWebhook']>(async () => ({})),
+  }
+  const pipeOf = vi.fn((_: AuthInfo | undefined) => server as Partial<EventPipe> as EventPipe)
+  const told = {
+    deliver: vi.fn<EventDelivery['deliver']>(async () => {}),
     reportGap: vi.fn(),
     reportEnd: vi.fn(),
     onError: vi.fn(),
-  })
-  const by =
-    (operation: 'subscribe' | 'unsubscribe') =>
-    (who: string, project: string): Promise<unknown> => {
-      const target = { name: 'todo.created', arguments: { project } }
-      return subscriber[operation](who, target, { clientId: who, token: who, scopes: [] })
-    }
-  return { subscribe: by('subscribe'), unsubscribe: by('unsubscribe') }
+  }
+  const masterSecret = 'a-master-secret-of-32-characters'
+  const createSubscriber = () =>
+    createWebhookSubscriber({ pipeOf, masterSecret, cursorStore, ...told })
+  const subscriber = createSubscriber()
+
+  /** The server sends to the URL it was given. It arrives at a process that did not subscribe. */
+  async function send(content: object, { signedWith }: { signedWith?: string } = {}) {
+    const { url, secret } = server.subscribeWebhook.mock.lastCall![1]
+    return createSubscriber().createWebhookSender()({
+      url,
+      ...(await signedWebhook(signedWith ?? secret, 'sub_1', content)),
+      trusted: false,
+      signal: new AbortController().signal,
+    })
+  }
+  return { ...server, ...told, ...subscriber, pipeOf, send }
 }
 
+describe('購読と解除', () => {
+  it('本人としてサーバーに頼み、いつまで続くかを答える', async () => {
+    const { subscribe, unsubscribe, subscribeWebhook, unsubscribeWebhook, pipeOf } = setUp()
+    subscribeWebhook.mockResolvedValue({
+      id: 'sub_1',
+      cursor: null,
+      refreshBefore: '2026-01-01T00:10:00Z',
+    })
+    expect(await subscribe('alice', { ...target, maxAgeMs: 1 }, alice)).toEqual({
+      expiresAt: new Date('2026-01-01T00:10:00Z'),
+    })
+    const [params, { url }] = subscribeWebhook.mock.lastCall!
+    expect(params).toMatchObject({ ...target, maxAgeMs: 1 })
+    expect(await unsubscribe('alice', target, alice)).toBe(true)
+    expect(unsubscribeWebhook.mock.calls).toEqual([[target, url]])
+    expect(pipeOf.mock.calls).toEqual([[alice], [alice]])
+  })
+
+  it('解除できたら、本人が終わらせたと伝える', async () => {
+    const { unsubscribe, reportEnd } = setUp()
+    await unsubscribe('alice', target, alice)
+    expect(reportEnd.mock.calls).toEqual([
+      [{ principal: 'alice', ...target, reason: 'unsubscribed' }],
+    ])
+  })
+
+  it('サーバーにない購読を解除しても、終わったとは伝えない', async () => {
+    const { unsubscribe, unsubscribeWebhook, reportEnd } = setUp()
+    unsubscribeWebhook.mockRejectedValue(notFound)
+    expect(await unsubscribe('alice', target, alice)).toBe(false)
+    expect(reportEnd).not.toHaveBeenCalled()
+  })
+
+  it('解除に失敗したら、その失敗で断る。まだ続いているので、終わったとは伝えず、位置も残す', async () => {
+    const cursorStore = createCursorStore('5')
+    const { unsubscribe, unsubscribeWebhook, reportEnd } = setUp({ cursorStore })
+    unsubscribeWebhook.mockRejectedValue(failure)
+    await expect(unsubscribe('alice', target, alice)).rejects.toBe(failure)
+    expect(reportEnd).not.toHaveBeenCalled()
+    expect(cursorStore.current()).toBe('5')
+  })
+})
+
 // サーバーは、1 人が同時に始める購読を 3 つまでしか受け付けない。
-it('同じ人の購読と解除は、前の返事を待って、頼んだ順に頼む', async () => {
-  const log: string[] = []
-  const { subscribe, unsubscribe } = setUp(async (request) => {
-    log.push(request)
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    log.push('返事')
+describe('順番', () => {
+  it('同じ人の購読と解除は、前の返事を待って、頼んだ順に頼む', async () => {
+    const { subscribe, unsubscribe, subscribeWebhook, unsubscribeWebhook } = setUp()
+    const log: string[] = []
+    const answerSlowly = async (request: string) => {
+      log.push(request)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      log.push('返事')
+    }
+    subscribeWebhook.mockImplementation(async ({ arguments: args }) => {
+      await answerSlowly(`${args?.project} を購読`)
+      return { id: 'sub_1', cursor: null, refreshBefore: null }
+    })
+    unsubscribeWebhook.mockImplementation(async ({ arguments: args }) => {
+      await answerSlowly(`${args?.project} を解除`)
+      return {}
+    })
+    await Promise.all([
+      subscribe('alice', target, alice),
+      subscribe('alice', housework, alice),
+      unsubscribe('alice', target, alice),
+    ])
+    expect(log).toEqual(['仕事 を購読', '返事', '家事 を購読', '返事', '仕事 を解除', '返事'])
   })
-  await Promise.all([
-    subscribe('alice', '仕事'),
-    subscribe('alice', '家事'),
-    unsubscribe('alice', '仕事'),
-  ])
-  expect(log).toEqual([
-    'alice: 仕事 を購読',
-    '返事',
-    'alice: 家事 を購読',
-    '返事',
-    'alice: 仕事 を解除',
-    '返事',
-  ])
+
+  it('返事が来ない人がいても、ほかの人は購読できる', async () => {
+    const { subscribe, subscribeWebhook } = setUp()
+    subscribeWebhook.mockReturnValueOnce(new Promise(() => {}))
+    void subscribe('alice', target, alice)
+    await vi.waitFor(() => expect(subscribeWebhook).toHaveBeenCalledTimes(1))
+    await subscribe('bob', target, signedInAs('bob'))
+  })
+
+  it('1 つ断られても、次は購読できる', async () => {
+    const { subscribe, subscribeWebhook } = setUp()
+    subscribeWebhook.mockRejectedValueOnce(failure)
+    const refused = expect(subscribe('alice', target, alice)).rejects.toBe(failure)
+    await subscribe('alice', housework, alice)
+    await refused
+  })
 })
 
-it('返事が来ない人がいても、ほかの人は購読できる', async () => {
-  const { subscribe } = setUp((request) =>
-    request.startsWith('alice') ? new Promise(() => {}) : Promise.resolve(),
-  )
-  void subscribe('alice', '仕事')
-  await subscribe('bob', '仕事')
+// 購読したのとは別のプロセスに届く。
+describe('サーバーから届いたもの', () => {
+  it('イベントは、購読した人に渡す', async () => {
+    const { subscribe, send, deliver } = setUp()
+    await subscribe('alice', target, alice)
+    expect(await send(event)).toMatchObject({ status: 204 })
+    expect(deliver.mock.calls).toEqual([['alice', event]])
+  })
+
+  it('渡せなければ、onError に伝えて失敗を返し、サーバーに送り直してもらう。位置は進めない', async () => {
+    const cursorStore = createCursorStore('4')
+    const { subscribe, send, deliver, onError } = setUp({ cursorStore })
+    await subscribe('alice', target, alice)
+    deliver.mockRejectedValue(failure)
+    await expect(send(event)).rejects.toBe(failure)
+    expect(onError.mock.calls).toEqual([[failure]])
+    expect(cursorStore.current()).toBe('4')
+  })
+
+  it('抜けたという知らせは、どの種類かを伝える', async () => {
+    const { subscribe, send, reportGap } = setUp()
+    await subscribe('alice', target, alice)
+    await send(gap)
+    expect(reportGap.mock.calls).toEqual([['todo.created']])
+  })
+
+  it('終わったという知らせは、誰のどの購読かを、理由とともに伝える', async () => {
+    const { subscribe, send, reportEnd } = setUp()
+    await subscribe('alice', target, alice)
+    await send(terminated)
+    const error = expect.objectContaining({ message: 'revoked' })
+    expect(reportEnd.mock.calls).toEqual([
+      [{ principal: 'alice', ...target, reason: 'terminated', error }],
+    ])
+  })
+
+  it.each([
+    ['イベント', event],
+    ['抜けた', gap],
+    ['終わった', terminated],
+  ])('署名の鍵が違えば断り、何も伝えず、位置も変えない: %s', async (_, content) => {
+    const cursorStore = createCursorStore('4')
+    const { subscribe, send, deliver, reportGap, reportEnd } = setUp({ cursorStore })
+    await subscribe('alice', target, alice)
+    const signedWith = `whsec_${btoa('a-guessed-secret-of-32-characters')}`
+    expect(await send(content, { signedWith })).toMatchObject({ status: 401 })
+    for (const told of [deliver, reportGap, reportEnd]) expect(told).not.toHaveBeenCalled()
+    expect(cursorStore.current()).toBe('4')
+  })
 })
 
-it('1 つ断られても、次は購読できる', async () => {
-  const { subscribe } = setUp(async (request) => {
-    if (request.includes('仕事')) throw new Error('forbidden')
+describe('cursorStore: どこまで届いたかを覚える', () => {
+  it.each<[string, { cursor?: string | null }, string | null]>([
+    ['何も言わなければ、覚えた位置', {}, '5'],
+    ['位置を言えば、そこ', { cursor: '2' }, '2'],
+    ['null なら、今', { cursor: null }, null],
+  ])('どこから始めるか: %s', async (_, position, expected) => {
+    const { subscribe, subscribeWebhook } = setUp({ cursorStore: createCursorStore('5') })
+    await subscribe('alice', { ...target, ...position }, alice)
+    expect(subscribeWebhook.mock.lastCall![0].cursor).toBe(expected)
   })
-  const refused = expect(subscribe('alice', '仕事')).rejects.toThrow('forbidden')
-  await subscribe('alice', '家事')
-  await refused
+
+  it('覚える場所は購読ごとに違い、読むのも書くのも消すのも同じ場所', async () => {
+    const cursorStore = createCursorStore()
+    const { subscribe, unsubscribe, send } = setUp({ cursorStore })
+    await subscribe('alice', target, alice)
+    await send(event)
+    await unsubscribe('alice', target, alice)
+    const [key] = cursorStore.get.mock.calls[0]!
+    expect(cursorStore.put.mock.calls).toEqual([[key, '5']])
+    expect(cursorStore.delete.mock.calls).toEqual([[key]])
+    await subscribe('alice', housework, alice)
+    expect(cursorStore.get.mock.lastCall![0]).not.toBe(key)
+  })
+
+  it.each<[string, (app: ReturnType<typeof setUp>) => Promise<unknown>, string | null]>([
+    ['購読の返事の位置を覚える', async () => {}, '3'],
+    ['イベントの位置を覚える', ({ send }) => send(event), '5'],
+    ['抜けた後の位置を覚える', ({ send }) => send(gap), '9'],
+    ['位置のないイベントでは変えない', ({ send }) => send({ ...event, cursor: null }), '3'],
+    ['終わったら忘れる', ({ send }) => send(terminated), null],
+    ['解除したら忘れる', ({ unsubscribe }) => unsubscribe('alice', target, alice), null],
+    [
+      '期限が切れて、サーバーにない購読を解除しても忘れる',
+      ({ unsubscribe, unsubscribeWebhook }) => {
+        unsubscribeWebhook.mockRejectedValue(notFound)
+        return unsubscribe('alice', target, alice)
+      },
+      null,
+    ],
+  ])('%s', async (_, happen, expected) => {
+    const cursorStore = createCursorStore()
+    const app = setUp({ cursorStore })
+    app.subscribeWebhook.mockResolvedValue({ id: 'sub_1', cursor: '3', refreshBefore: null })
+    await app.subscribe('alice', target, alice)
+    await happen(app)
+    expect(cursorStore.current()).toBe(expected)
+  })
+
+  it('位置を読めなければ、取りこぼしたまま続けずに断る', async () => {
+    const cursorStore = createCursorStore()
+    cursorStore.get.mockRejectedValue(failure)
+    const { subscribe, subscribeWebhook } = setUp({ cursorStore })
+    await expect(subscribe('alice', target, alice)).rejects.toBe(failure)
+    expect(subscribeWebhook).not.toHaveBeenCalled()
+  })
+
+  it('位置を書けなくても、イベントは受け取ったと答え、onError に伝える', async () => {
+    const cursorStore = createCursorStore()
+    const { subscribe, send, onError } = setUp({ cursorStore })
+    await subscribe('alice', target, alice)
+    cursorStore.put.mockRejectedValue(failure)
+    expect(await send(event)).toMatchObject({ status: 204 })
+    expect(onError.mock.calls).toEqual([[failure]])
+  })
+
+  it('位置を消せなくても、解除でき、onError に伝える', async () => {
+    const cursorStore = createCursorStore()
+    cursorStore.delete.mockRejectedValue(failure)
+    const { unsubscribe, onError, reportEnd } = setUp({ cursorStore })
+    expect(await unsubscribe('alice', target, alice)).toBe(true)
+    expect(reportEnd).toHaveBeenCalledTimes(1)
+    expect(onError.mock.calls).toEqual([[failure]])
+  })
+})
+
+// 位置を頼まない更新では、サーバーは毎回「抜けた」と答えることがある。本当に抜けたら、別に知らせが届く。
+it.each([
+  ['頼んだ位置からの分がもうなければ、抜けたと伝える', '2', [['todo.created']]],
+  ['位置を頼んでいなければ、伝えない', undefined, []],
+])('%s', async (_, cursor, expected) => {
+  const { subscribe, subscribeWebhook, reportGap } = setUp()
+  subscribeWebhook.mockResolvedValue({
+    id: 'sub_1',
+    cursor: '3',
+    refreshBefore: null,
+    truncated: true,
+  })
+  await subscribe('alice', { ...target, cursor }, alice)
+  expect(reportGap.mock.calls).toEqual(expected)
 })
