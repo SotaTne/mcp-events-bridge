@@ -54,7 +54,7 @@ export const untested: Record<string, string> = {
   'events:webhook:auth-required':
     'polyfill は送る前に断る。tools の subscription-operations.test.ts で確かめている',
   'events:webhook:signature':
-    '偽の署名は、標準のクライアントには届け方がない。tests/bridge の webhook.test.ts で確かめている',
+    '偽の署名は、標準のクライアントには届け方がない。tools の webhook-subscriber.test.ts で確かめている',
   'typescript:events:webhook:verify-request':
     '受け口を自分で作る人のための関数。tools の with-verified-webhook.test.ts で、使った結果を確かめている',
 
