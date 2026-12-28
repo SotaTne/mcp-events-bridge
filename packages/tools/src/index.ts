@@ -11,6 +11,7 @@ export type {
   SubscribeOperations,
   SubscribeParams,
   SubscribeResult,
+  SubscriptionsStatus,
   SubscriptionEnd,
   SubscriptionOptions,
   SubscriptionTarget,

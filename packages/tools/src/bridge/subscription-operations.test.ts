@@ -11,8 +11,9 @@ const alice: AuthInfo = { token: 'token', clientId: 'alice', scopes: [] }
 function setUp(principalOf: SubscriptionOptions['principalOf'] = async (info) => info?.clientId) {
   const subscribe = vi.fn<Subscriber['subscribe']>(async () => ({ expiresAt: null }))
   const unsubscribe = vi.fn<Subscriber['unsubscribe']>(async () => true)
+  const subscriptionsOf = vi.fn<Subscriber['subscriptionsOf']>(async () => [])
   const keeper = createEventKeeperByPrincipal(createMemoryStore())
-  const subscriber = { subscribe, unsubscribe }
+  const subscriber = { subscribe, unsubscribe, subscriptionsOf }
   return {
     ...subscriber,
     keeper,
@@ -20,10 +21,12 @@ function setUp(principalOf: SubscriptionOptions['principalOf'] = async (info) =>
   }
 }
 
-it('利用者を調べるのを待ち、本人として購読、読み取り、解除をする', async () => {
-  const { operations, keeper, subscribe, unsubscribe } = setUp()
+it('利用者を調べるのを待ち、本人として購読、確認、読み取り、解除をする', async () => {
+  const { operations, keeper, subscribe, unsubscribe, subscriptionsOf } = setUp()
   await operations.subscribe(target, alice)
   expect(subscribe).toHaveBeenCalledWith('alice', expect.objectContaining(target), alice)
+  await operations.status(alice)
+  expect(subscriptionsOf).toHaveBeenCalledWith('alice', alice)
   const { id } = await keeper.keep('alice', { name: 'todo.created', data: {} })
   expect(await operations.read(id, alice)).not.toBeNull()
   await operations.unsubscribe(target, alice)
@@ -31,12 +34,14 @@ it('利用者を調べるのを待ち、本人として購読、読み取り、�
 })
 
 it('誰かわからなければ、どれも断る', async () => {
-  const { operations, subscribe, unsubscribe } = setUp()
+  const { operations, subscribe, unsubscribe, subscriptionsOf } = setUp()
+  await expect(operations.status(undefined)).rejects.toThrow('identify')
   await expect(operations.subscribe(target, undefined)).rejects.toThrow('identify')
   await expect(operations.unsubscribe(target, undefined)).rejects.toThrow('identify')
   await expect(operations.read('evt_1', undefined)).rejects.toThrow('identify')
   expect(subscribe).not.toHaveBeenCalled()
   expect(unsubscribe).not.toHaveBeenCalled()
+  expect(subscriptionsOf).not.toHaveBeenCalled()
 })
 
 it('利用者を調べるのに失敗したら、その失敗で断る', async () => {
@@ -61,6 +66,21 @@ it('いつまでに購読し直すかを答える。終わりがなければ nul
   expect(await operations.subscribe(target, alice)).toEqual({
     name: 'todo.created',
     refreshBefore: '2026-01-01T01:00:00.000Z',
+  })
+})
+
+it('今ある購読と、それぞれいつまでに購読し直すかを答える', async () => {
+  const { operations, subscriptionsOf } = setUp()
+  expect(await operations.status(alice)).toEqual({ subscriptions: [] })
+  subscriptionsOf.mockResolvedValue([
+    { ...target, expiresAt: new Date('2026-01-01T01:00:00Z') },
+    { name: 'todo.viewed', expiresAt: null },
+  ])
+  expect(await operations.status(alice)).toEqual({
+    subscriptions: [
+      { ...target, refreshBefore: '2026-01-01T01:00:00.000Z' },
+      { name: 'todo.viewed', arguments: {}, refreshBefore: null },
+    ],
   })
 })
 

@@ -9,6 +9,7 @@ const pollParams = { ...target, cursor: '0', maxAgeMs: 1, maxEvents: 2 }
 const page = { events: [], cursor: '1' }
 const listed = { events: [] }
 const subscribed = { name: 'todo.created', refreshBefore: null }
+const current = { subscriptions: [{ ...target, refreshBefore: null }] }
 const stored = { refId: 'evt_1', name: 'todo.created', data: { title: '牛乳' } }
 
 const listing = () => ({ list: vi.fn(async () => listed) })
@@ -16,6 +17,7 @@ const polling = () => ({ poll: vi.fn(async () => page) })
 const subscribing = () => ({
   subscribe: vi.fn(async () => subscribed),
   unsubscribe: vi.fn(async () => {}),
+  status: vi.fn(async () => current),
   read: vi.fn(async () => stored),
 })
 
@@ -34,12 +36,19 @@ it.each([
   [
     '購読だけ',
     { ...listing(), ...subscribing() },
-    ['events_list', 'events_subscribe', 'events_unsubscribe', 'events_read_by_id'],
+    ['events_list', 'events_subscribe', 'events_status', 'events_unsubscribe', 'events_read_by_id'],
   ],
   [
     '両方',
     { ...listing(), ...polling(), ...subscribing() },
-    ['events_list', 'events_poll', 'events_subscribe', 'events_unsubscribe', 'events_read_by_id'],
+    [
+      'events_list',
+      'events_poll',
+      'events_subscribe',
+      'events_status',
+      'events_unsubscribe',
+      'events_read_by_id',
+    ],
   ],
 ])('Bridge が使えるツールだけを見せる: %s', async (_, bridge, names) => {
   const { tools } = await (await connectAgent(bridge)).listTools()
@@ -50,6 +59,7 @@ describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, 
   ['events_list', 'list', {}, undefined, listed],
   ['events_poll', 'poll', pollParams, pollParams, page],
   ['events_subscribe', 'subscribe', target, target, subscribed],
+  ['events_status', 'status', {}, undefined, current],
   [
     'events_unsubscribe',
     'unsubscribe',

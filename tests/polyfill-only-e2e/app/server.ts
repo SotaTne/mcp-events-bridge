@@ -38,7 +38,7 @@ export function startServer({ mode = 'webhook', stores = inMemory() }: Options =
     fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
     webhookMasterSecret: 'a-master-secret-of-32-characters',
     principalOf: (authInfo) => authInfo?.clientId,
-    store: stores.store,
+    ...stores,
     notify: ({ id }, { principal }) => void notified.push({ id, principal }),
   })
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined

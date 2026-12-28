@@ -46,6 +46,7 @@ async function answer(server: ReturnType<typeof startServer>, request: { url: st
   const { pathname, searchParams } = new URL(request.url)
   const operations: Record<string, () => unknown> = {
     '/subscribe': () => server.bridge.subscribe(target, alice),
+    '/status': () => server.bridge.status(alice),
     '/unsubscribe': () => server.bridge.unsubscribe(target, alice),
     '/create': () => server.create(searchParams.get('title')!),
     '/notified': () => server.notified.map(({ id }) => id),

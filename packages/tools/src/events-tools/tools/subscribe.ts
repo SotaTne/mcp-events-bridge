@@ -10,7 +10,7 @@ export function createSubscribeTool(bridge: SubscribeOperations): EventsToolDefi
   return {
     name: 'events_subscribe',
     title: 'Subscribe to Events',
-    description: `Be notified when events of a type happen, starting from now. Each notification carries an ID to read with ${READ_TOOL_NAME}. The subscription ends at refreshBefore, or has no set end if that is null. To keep it, subscribe again with the same name and arguments before then. If refreshBefore stays the same, renew your credentials first.`,
+    description: `Be notified when events of a type happen, starting from now. Each notification carries an ID to read with ${READ_TOOL_NAME}. The subscription ends at refreshBefore, or has no set end if that is null. A server restart can also end it, which events_status shows. To keep it, subscribe again with the same name and arguments before then. If refreshBefore stays the same, renew your credentials first.`,
     inputSchema: subscriptionTargetSchema,
     annotations: subscriptionAnnotations,
     async execute(args, authInfo) {

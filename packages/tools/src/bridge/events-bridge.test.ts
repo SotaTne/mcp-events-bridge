@@ -1,4 +1,5 @@
 import type { EventPipe } from '@mcp-events-polyfill/pipe'
+import { InMemoryWebhookSubscriptionStore } from '@modelcontextprotocol/server/ext/events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createCallerPipe } from './caller-pipe'
 import { createEventsBridge } from './events-bridge'
@@ -7,7 +8,11 @@ vi.mock('./caller-pipe')
 
 const fetch = async () => new Response()
 const push = { principalOf: () => 'alice', notify() {} }
-const webhook = { ...push, webhookMasterSecret: 'a-master-secret-of-32-characters' }
+const webhook = {
+  ...push,
+  webhookMasterSecret: 'a-master-secret-of-32-characters',
+  webhookStore: new InMemoryWebhookSubscriptionStore(),
+}
 
 function answerWith(pipe: Partial<EventPipe>) {
   vi.mocked(createCallerPipe).mockReturnValue(pipe as EventPipe)
@@ -19,7 +24,7 @@ afterEach(() => {
 
 it('modes で使える操作が決まる', () => {
   const operationsOf = (bridge: object) => Object.keys(bridge)
-  const subscribing = ['subscribe', 'unsubscribe', 'read']
+  const subscribing = ['subscribe', 'status', 'unsubscribe', 'read']
   expect(operationsOf(createEventsBridge({ modes: ['poll'], fetch }))).toEqual(['list', 'poll'])
   expect(operationsOf(createEventsBridge({ modes: ['push'], fetch, ...push }))).toEqual([
     'list',
@@ -47,8 +52,15 @@ it('modes に合わない設定や操作は、書いている時点でわかる'
   expect(() => createEventsBridge({ modes: ['push'], fetch })).toThrow('principalOf')
   // @ts-expect-error push の設定は、push を選んだときだけ書ける
   createEventsBridge({ modes: ['poll'], fetch, ...push, notify() {} })
+  const { webhookMasterSecret, webhookStore } = webhook
   // @ts-expect-error webhook には webhookMasterSecret も要る
-  expect(() => createEventsBridge({ modes: ['webhook'], fetch, ...push })).toThrow('masterSecret')
+  expect(() => createEventsBridge({ modes: ['webhook'], fetch, ...push, webhookStore })).toThrow(
+    'masterSecret',
+  )
+  expect(() =>
+    // @ts-expect-error webhook には、サーバーと同じ webhookStore も要る
+    createEventsBridge({ modes: ['webhook'], fetch, ...push, webhookMasterSecret }),
+  ).toThrow('webhookStore')
   // @ts-expect-error 購読の届き方は、まだ 1 つしか選べない
   createEventsBridge({ modes: ['webhook', 'push'], fetch, ...webhook })
 

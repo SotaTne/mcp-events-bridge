@@ -17,6 +17,11 @@ export interface Subscriber {
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null }>
+  /** The subscriptions that still get events. */
+  subscriptionsOf(
+    principal: string,
+    authInfo: AuthInfo | undefined,
+  ): Promise<(SubscriptionTarget & { expiresAt: Date | null })[]>
   /** False when there is no such subscription. */
   unsubscribe(
     principal: string,
@@ -51,7 +56,18 @@ export function createSubscriptionOperations({
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )
-      return { name, refreshBefore: expiresAt?.toISOString() ?? null }
+      return { name, refreshBefore: refreshBeforeOf(expiresAt) }
+    },
+    async status(authInfo) {
+      const principal = await requirePrincipal(authInfo)
+      const subscriptions = await subscriber.subscriptionsOf(principal, authInfo)
+      return {
+        subscriptions: subscriptions.map(({ name, arguments: args = {}, expiresAt }) => ({
+          name,
+          arguments: args,
+          refreshBefore: refreshBeforeOf(expiresAt),
+        })),
+      }
     },
     async unsubscribe({ name, arguments: args }, authInfo) {
       const principal = await requirePrincipal(authInfo)
@@ -62,3 +78,5 @@ export function createSubscriptionOperations({
     read: async (id, authInfo) => keeper.read(await requirePrincipal(authInfo), id),
   }
 }
+
+const refreshBeforeOf = (expiresAt: Date | null) => expiresAt?.toISOString() ?? null

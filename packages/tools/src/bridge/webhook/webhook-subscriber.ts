@@ -16,14 +16,16 @@ import type {
   SubscribeParams,
   SubscriptionTarget,
   WebhookOperations,
+  WebhookOptions,
 } from '../types'
-import { subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
+import { isWebhookUrl, subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
 
 interface WebhookSubscriberOptions
   extends Pick<Required<OptionsForEveryMode>, 'onError'>, EventDelivery {
   /** Speaks to the server as this caller. */
   pipeOf: (authInfo: AuthInfo | undefined) => EventPipe
   masterSecret: string
+  webhookStore: WebhookOptions['webhookStore']
   cursorStore: CursorStore | undefined
 }
 
@@ -36,6 +38,7 @@ interface WebhookSubscriberOptions
 export function createWebhookSubscriber({
   pipeOf,
   masterSecret,
+  webhookStore,
   cursorStore,
   deliver,
   reportGap,
@@ -96,6 +99,20 @@ export function createWebhookSubscriber({
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
   }
 
+  async function subscriptionsOf(principal: string, authInfo: AuthInfo | undefined) {
+    const found: (SubscriptionTarget & { expiresAt: Date })[] = []
+    const { events } = await pipeOf(authInfo).list({})
+    for (const { name } of events) {
+      for await (const { url, expiresAt } of webhookStore.listByName(name)) {
+        if (!isWebhookUrl(url) || expiresAt <= Date.now()) continue
+        const subscription = subscriptionOf(url)
+        if (subscription.principal !== principal) continue
+        found.push({ ...subscription.target, expiresAt: new Date(expiresAt) })
+      }
+    }
+    return found
+  }
+
   async function unsubscribe(
     principal: string,
     target: SubscriptionTarget,
@@ -119,6 +136,7 @@ export function createWebhookSubscriber({
     // One at a time for each principal. The server verifies the URL of a new subscription, and
     // refuses more than 3 such at once.
     subscribe: (principal, ...rest) => inTurn(principal, () => subscribe(principal, ...rest)),
+    subscriptionsOf,
     unsubscribe: (principal, ...rest) => inTurn(principal, () => unsubscribe(principal, ...rest)),
     createWebhookSender: (options) => createWebhookSender({ router, ...options }),
   }

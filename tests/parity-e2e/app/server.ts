@@ -77,6 +77,7 @@ export function startServer({
       fetch: (request, authInfo) => reach(request, authInfo),
       principalOf: (authInfo) => authInfo?.clientId,
       webhookMasterSecret: 'a-master-secret-of-32-characters',
+      webhookStore,
       store: {
         put: async (id, event) => void stored.set(id, event),
         get: async (id) => stored.get(id) ?? null,

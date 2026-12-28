@@ -102,6 +102,12 @@ export function createPushSubscriber({
     })
   }
 
+  async function subscriptionsOf(principal: string) {
+    return Array.from(subscriptions.values())
+      .filter((it) => it.principal === principal && !isExpired(it.authInfo))
+      .map(({ target, authInfo }) => ({ ...target, expiresAt: expiryOf(authInfo) }))
+  }
+
   function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
     const key = subscriptionKey(principal, target)
     return inTurn(key, async () => {
@@ -111,7 +117,7 @@ export function createPushSubscriber({
     })
   }
 
-  return { subscribe, unsubscribe }
+  return { subscribe, subscriptionsOf, unsubscribe }
 }
 
 function renew(

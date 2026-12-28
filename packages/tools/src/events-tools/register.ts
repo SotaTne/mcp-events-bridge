@@ -9,6 +9,7 @@ import type { EventsToolDefinition } from './definition'
 import { createListTool } from './tools/list'
 import { createPollTool } from './tools/poll'
 import { createReadTool } from './tools/read'
+import { createStatusTool } from './tools/status'
 import { createSubscribeTool } from './tools/subscribe'
 import { createUnsubscribeTool } from './tools/unsubscribe'
 
@@ -18,7 +19,12 @@ export function createEventsToolDefinitions(bridge: AnyEventsBridge): EventsTool
     createListTool(bridge),
     ...(canPoll(bridge) ? [createPollTool(bridge)] : []),
     ...(canSubscribe(bridge)
-      ? [createSubscribeTool(bridge), createUnsubscribeTool(bridge), createReadTool(bridge)]
+      ? [
+          createSubscribeTool(bridge),
+          createStatusTool(bridge),
+          createUnsubscribeTool(bridge),
+          createReadTool(bridge),
+        ]
       : []),
   ]
 }
