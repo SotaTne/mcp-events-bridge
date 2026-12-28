@@ -100,7 +100,7 @@ flowchart TB
   F -->|over HTTP| Remote["Trusted MCP endpoint"]
 ```
 
-The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `mcpHandler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/pipe/local/app/client.ts) and [Hono on Node](../tests/pipe/hono/tests/http.test.ts) examples.
+The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `mcpHandler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/polyfill-only-e2e/app/server.ts) example.
 
 ### Single poll
 
@@ -156,7 +156,7 @@ Waiting and trying again, as the SDK's client does, would hold up a tool call fo
 
 ## Lifetime and failures
 
-In the [Durable Object example](../tests/pipe/workers/README.md), the consumer and Pipe run in one object. A short RPC starts consumption. No second HTTP stream to the RPC caller is needed. The live client cannot survive eviction. Restore authorized subscriptions explicitly and use a saved cursor where replay is available.
+On Cloudflare Workers, push runs in a Durable Object, as in [this Worker](../tests/polyfill-only-e2e/app/worker.ts). A short request starts the subscription, and no second HTTP stream to its caller is needed. The live client cannot survive eviction. Restore authorized subscriptions explicitly and use a saved cursor where replay is available.
 
 Pipe reports SDK client errors through the supplied non-throwing `onError`. Handle operation failures in the caller. Pipe provides no background retry scheduler. A webhook receiver returns 204 after the application processes the delivery. Handle duplicate deliveries if the sender retries.
 

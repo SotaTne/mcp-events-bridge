@@ -360,87 +360,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  tests/pipe/hono:
-    devDependencies:
-      '@hono/node-server':
-        specifier: 2.1.13
-        version: 2.1.13(hono@4.13.27)
-      '@mcp-events-polyfill/pipe':
-        specifier: workspace:*
-        version: link:../../../packages/pipe
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../../packages/typescript-config
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      '@types/node':
-        specifier: ^24.19.5
-        version: 24.19.5
-      hono:
-        specifier: 4.13.27
-        version: 4.13.27
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
-  tests/pipe/local:
-    devDependencies:
-      '@mcp-events-polyfill/pipe':
-        specifier: workspace:*
-        version: link:../../../packages/pipe
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../../packages/typescript-config
-      '@modelcontextprotocol/client':
-        specifier: ~2.6.0
-        version: 2.6.0
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
-  tests/pipe/workers:
-    devDependencies:
-      '@cloudflare/vitest-plugin':
-        specifier: 1.13.0
-        version: 1.13.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)))
-      '@cloudflare/workers-types':
-        specifier: 5.20261217.1
-        version: 5.20261217.1
-      '@mcp-events-polyfill/pipe':
-        specifier: workspace:*
-        version: link:../../../packages/pipe
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../../packages/typescript-config
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
   tests/polyfill-only-e2e:
     devDependencies:
       '@cloudflare/workers-types':
@@ -550,11 +469,6 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
-
-  '@cloudflare/vitest-plugin@1.13.0':
-    resolution: {integrity: sha512-0NUXchHMmlmX4T3MwfJS3WikNp+DMBOE+SIc3dHak2kPiqxZsLGa9E+BHM4uXxIgN1Fk3SSJ3qgmWoFI6y7YKQ==}
-    peerDependencies:
-      vitest: ^4.1.0 || ^5.0.0
 
   '@cloudflare/workerd-darwin-64@1.20261216.1':
     resolution: {integrity: sha512-XFP9KgirC6CxlvQ/DJKrXcBhj7CnJiqXvsVD+QAN+A/4n0nq8APbczNO+THaGnWOVkNOY+f4CrM2JLdaFYqynQ==}
@@ -754,12 +668,6 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
-
-  '@hono/node-server@2.1.13':
-    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      hono: ^4 || ^5.0.0-0
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1725,9 +1633,6 @@ packages:
   character-reference-invalid@2.0.1:
     resolution: {integrity: sha512-iBZ4F4wRbyORVsu0jPV7gXkOsGYjGHPmAyv+HiHG8gi5PtC9KI2j1+v8/tlibRvjoWX027ypmG/n0HtO5t7unw==}
 
-  cjs-module-lexer@1.2.3:
-    resolution: {integrity: sha512-0TNiGstbQmCFwt4akjjBg5pLRTSyj/PkWQ1ZoO2zntmg9yLqSRxwEa4iCfQLGjqhiqBfOJa7W/E8wfGrTDmlZQ==}
-
   commander@8.3.0:
     resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
     engines: {node: '>= 12'}
@@ -2692,19 +2597,6 @@ snapshots:
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
-  '@cloudflare/vitest-plugin@1.13.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)))':
-    dependencies:
-      cjs-module-lexer: 1.2.3
-      esbuild: 0.28.2
-      miniflare: 5.20261216.0(@types/node@26.6.12)
-      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-      zod: 4.6.6
-    transitivePeerDependencies:
-      - '@types/node'
-      - bufferutil
-      - kerberos
-      - utf-8-validate
-
   '@cloudflare/workerd-darwin-64@1.20261216.1':
     optional: true
 
@@ -2810,10 +2702,6 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
-
-  '@hono/node-server@2.1.13(hono@4.13.27)':
-    dependencies:
-      hono: 4.13.27
 
   '@img/colour@1.1.0': {}
 
@@ -3404,8 +3292,6 @@ snapshots:
   character-entities@2.0.2: {}
 
   character-reference-invalid@2.0.1: {}
-
-  cjs-module-lexer@1.2.3: {}
 
   commander@8.3.0: {}
 

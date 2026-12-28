@@ -7,7 +7,7 @@ import { expect, it, vi } from 'vitest'
 import { subscribePush } from './push'
 
 // Opening, cancelling and breaking out of a stream on a live server are covered in
-// tests/pipe/local. These cases need control over when the SDK resolves and fails.
+// tests/parity-e2e. These cases need control over when the SDK resolves and fails.
 
 function createFakeSubscription(stream: Partial<EventSubscription> = {}) {
   const events = new EventsClientExtension()
