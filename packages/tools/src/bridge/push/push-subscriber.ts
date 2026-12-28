@@ -4,6 +4,7 @@ import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
 import type { Subscriber } from '../subscription-operations'
+import { createTurns } from '../turns'
 import type {
   OptionsForEveryMode,
   SubscribeParams,
@@ -132,19 +133,3 @@ function isExpired(authInfo: AuthInfo | undefined): boolean {
 }
 
 const credentialsExpired = () => new Error('The credentials have expired')
-
-/** Runs what has the same key one after another, whether or not the one before succeeded. */
-function createTurns() {
-  const lastTurns = new Map<string, Promise<unknown>>()
-
-  return async function inTurn<T>(key: string, run: () => Promise<T>): Promise<T> {
-    const turn = (lastTurns.get(key) ?? Promise.resolve()).then(run)
-    const settled = Promise.allSettled([turn])
-    lastTurns.set(key, settled)
-    try {
-      return await turn
-    } finally {
-      if (lastTurns.get(key) === settled) lastTurns.delete(key)
-    }
-  }
-}

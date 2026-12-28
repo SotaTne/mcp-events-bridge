@@ -72,11 +72,15 @@ it('refreshBefore はサーバーの期限で、購読し直すと延びる', as
   })
 })
 
-// SDK は受信先の確認を、ホスト名ごとに 1 分 10 件までに制限している。
-it('1 分に 11 人以上が購読しても断られない', async () => {
+// SDK は受信先の確認を、ホスト名ごとに 1 分 10 件、1 人が同時に 3 件までに制限している。
+it('1 人が 11 個以上を一度に購読しても断られない', async () => {
   const { bridge } = createWebhookApp().startProcess()
-  const users = Array.from({ length: 11 }, (_, index) => authOf(`user${index}`))
-  await Promise.all(users.map((user) => bridge.subscribe(target, user)))
+  const projects = Array.from({ length: 11 }, (_, index) => String(index))
+  await Promise.all(
+    projects.map((project) =>
+      bridge.subscribe({ name: 'todo.created', arguments: { project } }, alice),
+    ),
+  )
 })
 
 it('arguments が URL に入らないほど長ければ、理由を伝えて断る', async () => {
