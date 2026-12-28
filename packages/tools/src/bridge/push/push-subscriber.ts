@@ -2,7 +2,7 @@ import type { EventPipe, PushStream } from '@mcp-events-polyfill/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
-import type { Subscriber } from '../subscription-operations'
+import type { CurrentSubscription, Subscriber } from '../subscription-operations'
 import { createTurns } from '../turns'
 import type {
   OptionsForEveryMode,
@@ -102,10 +102,14 @@ export function createPushSubscriber({
     })
   }
 
-  async function subscriptionsOf(principal: string) {
+  async function subscriptionsOf(principal: string): Promise<CurrentSubscription[]> {
     return Array.from(subscriptions.values())
       .filter((it) => it.principal === principal && !isExpired(it.authInfo))
-      .map(({ target, authInfo }) => ({ ...target, expiresAt: expiryOf(authInfo) }))
+      .map(({ target, authInfo }) => ({
+        ...target,
+        delivery: 'push',
+        expiresAt: expiryOf(authInfo),
+      }))
   }
 
   function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {

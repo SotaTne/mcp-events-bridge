@@ -203,13 +203,13 @@ describe('今ある購読', () => {
     await subscribe('alice', viewed, undefined)
     await subscribe('bob', target, alice)
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, expiresAt: new Date('2026-01-01T01:00:00Z') },
-      { ...viewed, expiresAt: null },
+      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T01:00:00Z') },
+      { ...viewed, delivery: 'push', expiresAt: null },
     ])
     await subscribe('alice', target, signedInFor(2))
     await unsubscribe('alice', viewed, alice)
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, expiresAt: new Date('2026-01-01T02:00:00Z') },
+      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T02:00:00Z') },
     ])
   })
 

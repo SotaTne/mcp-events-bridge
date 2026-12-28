@@ -8,7 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { signedWebhook } from '../../webhook/signed-webhook'
 import type { EventDelivery } from '../event-delivery'
-import type { CursorStore } from '../types'
+import type { CursorStore, WebhookOptions } from '../types'
 import { createWebhookSubscriber } from './webhook-subscriber'
 import { webhookUrlOf } from './webhook-url'
 
@@ -66,7 +66,8 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
     reportEnd: vi.fn(),
     onError: vi.fn(),
   }
-  const webhookStore = new InMemoryWebhookSubscriptionStore()
+  const webhookStore: InMemoryWebhookSubscriptionStore & WebhookOptions['webhookStore'] =
+    new InMemoryWebhookSubscriptionStore()
   const masterSecret = 'a-master-secret-of-32-characters'
   const createSubscriber = () =>
     createWebhookSubscriber({ pipeOf, masterSecret, webhookStore, cursorStore, ...told })
@@ -335,8 +336,8 @@ describe('今ある購読', () => {
     await webhookStore.put(recordOf(await webhookUrlOf('alice', viewed), viewed))
     await webhookStore.put(recordOf(await webhookUrlOf('bob', target), { principal: 'bob' }))
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, expiresAt: new Date(inOneHour) },
-      { ...viewed, expiresAt: new Date(inOneHour) },
+      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+      { ...viewed, delivery: 'webhook', expiresAt: new Date(inOneHour) },
     ])
     expect(pipeOf.mock.calls).toEqual([[alice]])
   })
@@ -352,6 +353,24 @@ describe('今ある購読', () => {
     const url = await webhookUrlOf('alice', target)
     await webhookStore.put(recordOf(url, { expiresAt: Date.now() - 1 }))
     expect(await subscriptionsOf('alice', alice)).toEqual([])
+  })
+
+  it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    const listEveryones = vi.spyOn(webhookStore, 'listByName')
+    const ofAlice = [
+      recordOf(await webhookUrlOf('alice', target)),
+      recordOf('https://client.example/hooks'),
+    ]
+    const listOwn = vi.fn(async function* (_: string) {
+      yield* ofAlice
+    })
+    webhookStore.listWebhookSubscriptionsByPrincipal = listOwn
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+    ])
+    expect(listOwn.mock.calls).toEqual([['alice']])
+    expect(listEveryones).not.toHaveBeenCalled()
   })
 
   it('読めなければ、購読がないとは答えずに断る', async () => {

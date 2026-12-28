@@ -7,6 +7,7 @@ import type {
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type {
   WebhookSender,
+  WebhookSubscriptionRecord,
   WebhookSubscriptionStore,
 } from '@modelcontextprotocol/server/ext/events'
 
@@ -112,7 +113,15 @@ export interface WebhookOptions {
    * The same store the server's `EventsExtension` has. It is where `status` finds the caller's
    * subscriptions. The bridge only reads it.
    */
-  webhookStore: Pick<WebhookSubscriptionStore, 'listByName'>
+  webhookStore: Pick<WebhookSubscriptionStore, 'listByName'> & {
+    /**
+     * The subscriptions of one principal, as the server's `getPrincipal` named them. Default:
+     * `status` reads everyone's, one event type after another, which is slow when there are many.
+     */
+    listWebhookSubscriptionsByPrincipal?(
+      principal: string,
+    ): AsyncIterable<WebhookSubscriptionRecord>
+  }
   /**
    * Remembers how far each subscription got, so events from while the server was down or the
    * subscription had lapsed can still come. Default: nothing is remembered, and those events
@@ -164,7 +173,14 @@ export interface SubscribeResult {
 }
 
 export interface SubscriptionsStatus {
-  subscriptions: (SubscribeResult & { arguments: Record<string, unknown> })[]
+  subscriptions: {
+    name: string
+    arguments: Record<string, unknown>
+    /** How its events come. */
+    delivery: Exclude<BridgeMode, 'poll'>
+    /** As in `SubscribeResult`. */
+    refreshBefore: string | null
+  }[]
 }
 
 export interface SubscribeOperations {

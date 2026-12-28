@@ -8,7 +8,7 @@ import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
-import type { Subscriber } from '../subscription-operations'
+import type { CurrentSubscription, Subscriber } from '../subscription-operations'
 import { createTurns } from '../turns'
 import type {
   CursorStore,
@@ -99,18 +99,28 @@ export function createWebhookSubscriber({
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
   }
 
-  async function subscriptionsOf(principal: string, authInfo: AuthInfo | undefined) {
-    const found: (SubscriptionTarget & { expiresAt: Date })[] = []
-    const { events } = await pipeOf(authInfo).list({})
-    for (const { name } of events) {
-      for await (const { url, expiresAt } of webhookStore.listByName(name)) {
-        if (!isWebhookUrl(url) || expiresAt <= Date.now()) continue
-        const subscription = subscriptionOf(url)
-        if (subscription.principal !== principal) continue
-        found.push({ ...subscription.target, expiresAt: new Date(expiresAt) })
-      }
+  async function subscriptionsOf(
+    principal: string,
+    authInfo: AuthInfo | undefined,
+  ): Promise<CurrentSubscription[]> {
+    const current: CurrentSubscription[] = []
+    for await (const record of recordsFor(principal, authInfo)) {
+      if (record.principal !== principal || !isWebhookUrl(record.url)) continue
+      if (record.expiresAt <= Date.now()) continue
+      const { name, arguments: args, expiresAt } = record
+      current.push({ name, arguments: args, delivery: 'webhook', expiresAt: new Date(expiresAt) })
     }
-    return found
+    return current
+  }
+
+  /** Has all of the principal's. Unless the store can tell them apart, everyone else's too. */
+  async function* recordsFor(principal: string, authInfo: AuthInfo | undefined) {
+    if (webhookStore.listWebhookSubscriptionsByPrincipal) {
+      yield* webhookStore.listWebhookSubscriptionsByPrincipal(principal)
+      return
+    }
+    const { events } = await pipeOf(authInfo).list({})
+    for (const { name } of events) yield* webhookStore.listByName(name)
   }
 
   async function unsubscribe(

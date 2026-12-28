@@ -69,17 +69,17 @@ it('いつまでに購読し直すかを答える。終わりがなければ nul
   })
 })
 
-it('今ある購読と、それぞれいつまでに購読し直すかを答える', async () => {
+it('今ある購読と、それぞれの届き方と、いつまでに購読し直すかを答える', async () => {
   const { operations, subscriptionsOf } = setUp()
   expect(await operations.status(alice)).toEqual({ subscriptions: [] })
   subscriptionsOf.mockResolvedValue([
-    { ...target, expiresAt: new Date('2026-01-01T01:00:00Z') },
-    { name: 'todo.viewed', expiresAt: null },
+    { ...target, delivery: 'webhook', expiresAt: new Date('2026-01-01T01:00:00Z') },
+    { name: 'todo.viewed', delivery: 'push', expiresAt: null },
   ])
   expect(await operations.status(alice)).toEqual({
     subscriptions: [
-      { ...target, refreshBefore: '2026-01-01T01:00:00.000Z' },
-      { name: 'todo.viewed', arguments: {}, refreshBefore: null },
+      { ...target, delivery: 'webhook', refreshBefore: '2026-01-01T01:00:00.000Z' },
+      { name: 'todo.viewed', arguments: {}, delivery: 'push', refreshBefore: null },
     ],
   })
 })

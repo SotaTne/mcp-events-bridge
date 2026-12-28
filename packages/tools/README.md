@@ -97,8 +97,8 @@ const bridge = createEventsBridge({
 | --- | --- | --- | --- |
 | events_list | Any | None | Every event type the caller can use, with its schemas |
 | events_poll | `poll` | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
-| events_subscribe | `push`, `webhook` | name, and optionally arguments | `refreshBefore`, when the subscription ends |
-| events_status | `push`, `webhook` | None | The subscriptions the caller has now, each with its `refreshBefore` |
+| events_subscribe | `push`, `webhook` | name, and optionally arguments | The same as events_status, so a second subscription made by mistake shows at once |
+| events_status | `push`, `webhook` | None | Every subscription the caller has now, with its delivery mode and `refreshBefore` |
 | events_unsubscribe | `push`, `webhook` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
 | events_read_by_id | `push`, `webhook` | The id from a notification | The stored event |
 
@@ -127,7 +127,7 @@ With `push`, the bridge holds the stream for a caller. It stores each event and 
 const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
-  principalOf: (authInfo) => userOf(authInfo), // the same user as getPrincipal returns; may be async
+  principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),
@@ -206,7 +206,16 @@ const events = new EventsExtension({
 | An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
 | Order of events | Kept | Not guaranteed |
 
-`status` finds the caller's subscriptions in the `webhookStore`. That store only lists everyone's by event type, so with very many subscriptions `status` is slow. The bridge never writes to it. Give both the same one, even an `InMemoryWebhookSubscriptionStore` in a single process, or `status` finds none.
+`status` finds the caller's subscriptions in the `webhookStore`. The tools `events_subscribe` and `events_status` both ask for it. The bridge never writes to that store. Give both the same one, even an `InMemoryWebhookSubscriptionStore` in a single process, or `status` finds none. `principalOf` must also return the very value `getPrincipal` does. A store that shows a write only after a while shows a new subscription late.
+
+The server's store only lists everyone's subscriptions, by event type. When there are many, add a way to read one user's, such as an indexed query on `principal`:
+
+```ts
+webhookStore: {
+  listByName: (name) => webhookStore.listByName(name),
+  listWebhookSubscriptionsByPrincipal: (principal) => findWebhookSubscriptions({ principal }),
+},
+```
 
 How many subscriptions a user may have is for the server to decide. `maxSubscriptions` counts them in the memory of each process, so where processes come and go it lets more through. To hold a limit there, count in a store every process shares, and throw from the event type's `onSubscribe`.
 
