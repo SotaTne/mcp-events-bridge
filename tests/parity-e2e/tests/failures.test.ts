@@ -65,7 +65,8 @@ compare(
   { modes: ['poll', 'push'], because: '届かなくなったと気づけないと、認証をやり直せない' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
-    const agent = await connect(server, 'alice', { expiresInMs: 2000 })
+    const agent = await connect(server)
+    agent.signInAgain(2000)
     await agent.subscribe('todo.created')
     await wait(2100)
     server.dropConnections()
@@ -73,6 +74,24 @@ compare(
       await agent.events().catch(() => {})
       expect(agent.ended()).toBeDefined()
     })
+  },
+)
+
+compare(
+  '期限の前に認証をやり直せば、期限を過ぎてつなぎ直しても、続きが届く',
+  { modes: ['push'], because: '認証の期限のたびに止まると、長く見張れない' },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode })
+    const agent = await connect(server)
+    agent.signInAgain(2000)
+    await agent.subscribe('todo.created')
+    agent.signInAgain()
+    await agent.renew()
+    await wait(2100)
+    server.dropConnections()
+    await server.create('最初の期限の後')
+    expect(await titlesUntil(agent, '最初の期限の後')).toEqual(['最初の期限の後'])
+    expect(agent.ended()).toBeUndefined()
   },
 )
 

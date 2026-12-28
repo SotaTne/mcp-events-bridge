@@ -90,7 +90,8 @@ compare(
   { modes: ['webhook'], because: '届かなくなったと気づけないと、認証をやり直せない' },
   async ({ mode, who, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
-    const agent = await connect(server, 'alice', { expiresInMs: 2000 })
+    const agent = await connect(server)
+    agent.signInAgain(2000)
     await agent.subscribe('todo.created')
     await wait(2100)
     if (who === 'polyfill') await expect(agent.renew()).rejects.toThrow('Unauthorized')
