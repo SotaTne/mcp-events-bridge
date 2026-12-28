@@ -102,6 +102,12 @@ export type EventsBridgeOptions<M extends BridgeMode> = {
   WhenSubscribing<M, SubscriptionOptions> &
   ('webhook' extends M ? WebhookOptions : unknown)
 
+/** A server's store that can also list one principal's subscriptions without reading the rest. */
+export interface WebhookSubscriptionStoreByPrincipal extends WebhookSubscriptionStore {
+  /** The principal is the one in the records, which the server's `getPrincipal` named. */
+  listWebhookSubscriptionsByPrincipal(principal: string): AsyncIterable<WebhookSubscriptionRecord>
+}
+
 export interface WebhookOptions {
   /**
    * Every webhook's signing secret is computed from this one. At least 32 random characters,
@@ -111,17 +117,10 @@ export interface WebhookOptions {
   webhookMasterSecret: string
   /**
    * The same store the server's `EventsExtension` has. It is where `status` finds the caller's
-   * subscriptions. The bridge only reads it.
+   * subscriptions. The bridge only reads it: everyone's, one event type after another, unless
+   * the store can list by principal.
    */
-  webhookStore: Pick<WebhookSubscriptionStore, 'listByName'> & {
-    /**
-     * The subscriptions of one principal, as the server's `getPrincipal` named them. Default:
-     * `status` reads everyone's, one event type after another, which is slow when there are many.
-     */
-    listWebhookSubscriptionsByPrincipal?(
-      principal: string,
-    ): AsyncIterable<WebhookSubscriptionRecord>
-  }
+  webhookStore: WebhookSubscriptionStore | WebhookSubscriptionStoreByPrincipal
   /**
    * Remembers how far each subscription got, so events from while the server was down or the
    * subscription had lapsed can still come. Default: nothing is remembered, and those events

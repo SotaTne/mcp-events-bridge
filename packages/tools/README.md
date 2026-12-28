@@ -210,13 +210,15 @@ const events = new EventsExtension({
 
 `status` finds the caller's subscriptions in the `webhookStore`. The tools `events_subscribe` and `events_status` both ask for it. The bridge never writes to that store. Give both the same one, even an `InMemoryWebhookSubscriptionStore` in a single process, or `status` finds none. `principalOf` must also return the very value `getPrincipal` does. A store that shows a write only after a while shows a new subscription late.
 
-The server's store only lists everyone's subscriptions, by event type. When there are many, add a way to read one user's, such as an indexed query on `principal`:
+The server's store only has to list everyone's subscriptions, by event type. When there are many, let yours list one user's as well, for example by an indexed query on `principal`, and give that one store to both:
 
 ```ts
-webhookStore: {
-  listByName: (name) => webhookStore.listByName(name),
-  listWebhookSubscriptionsByPrincipal: (principal) => findWebhookSubscriptions({ principal }),
-},
+class DatabaseWebhookStore implements WebhookSubscriptionStoreByPrincipal {
+  // get, put, delete and listByName, which the server needs, and:
+  async *listWebhookSubscriptionsByPrincipal(principal: string) {
+    yield* await this.db.findWebhookSubscriptions({ principal })
+  }
+}
 ```
 
 How many subscriptions a user may have is for the server to decide. `maxSubscriptions` counts them in the memory of each process, so where processes come and go it lets more through. To hold a limit there, count in a store every process shares, and throw from the event type's `onSubscribe`.

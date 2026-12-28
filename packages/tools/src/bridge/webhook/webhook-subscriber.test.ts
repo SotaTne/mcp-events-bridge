@@ -8,7 +8,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { signedWebhook } from '../../webhook/signed-webhook'
 import type { EventDelivery } from '../event-delivery'
-import type { CursorStore, WebhookOptions } from '../types'
+import type { CursorStore, WebhookSubscriptionStoreByPrincipal } from '../types'
 import { createWebhookSubscriber } from './webhook-subscriber'
 import { webhookUrlOf } from './webhook-url'
 
@@ -41,7 +41,10 @@ function createCursorStore(cursor: string | null = null) {
   }
 }
 
-function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
+function setUp({
+  cursorStore,
+  webhookStore = new InMemoryWebhookSubscriptionStore(),
+}: { cursorStore?: CursorStore; webhookStore?: InMemoryWebhookSubscriptionStore } = {}) {
   type Granted = Awaited<ReturnType<EventPipe['subscribeWebhook']>>
   const server = {
     subscribeWebhook: vi.fn<EventPipe['subscribeWebhook']>(async (): Promise<Granted> => ({
@@ -66,8 +69,6 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
     reportEnd: vi.fn(),
     onError: vi.fn(),
   }
-  const webhookStore: InMemoryWebhookSubscriptionStore & WebhookOptions['webhookStore'] =
-    new InMemoryWebhookSubscriptionStore()
   const masterSecret = 'a-master-secret-of-32-characters'
   const createSubscriber = () =>
     createWebhookSubscriber({ pipeOf, masterSecret, webhookStore, cursorStore, ...told })
@@ -356,20 +357,27 @@ describe('今ある購読', () => {
   })
 
   it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
-    const { subscriptionsOf, webhookStore } = setUp()
-    const listEveryones = vi.spyOn(webhookStore, 'listByName')
     const ofAlice = [
       recordOf(await webhookUrlOf('alice', target)),
       recordOf('https://client.example/hooks'),
     ]
-    const listOwn = vi.fn(async function* (_: string) {
-      yield* ofAlice
-    })
-    webhookStore.listWebhookSubscriptionsByPrincipal = listOwn
+    const asked: string[] = []
+    class DatabaseStore
+      extends InMemoryWebhookSubscriptionStore
+      implements WebhookSubscriptionStoreByPrincipal
+    {
+      async *listWebhookSubscriptionsByPrincipal(principal: string) {
+        asked.push(principal)
+        yield* ofAlice
+      }
+    }
+    const webhookStore = new DatabaseStore()
+    const listEveryones = vi.spyOn(webhookStore, 'listByName')
+    const { subscriptionsOf } = setUp({ webhookStore })
     expect(await subscriptionsOf('alice', alice)).toEqual([
       { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
     ])
-    expect(listOwn.mock.calls).toEqual([['alice']])
+    expect(asked).toEqual(['alice'])
     expect(listEveryones).not.toHaveBeenCalled()
   })
 

@@ -2,6 +2,7 @@ import type { EventPipe } from '@mcp-events-polyfill/pipe'
 import { ProtocolError } from '@modelcontextprotocol/client'
 import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
+import type { WebhookSubscriptionStore } from '@modelcontextprotocol/server/ext/events'
 import { createWebhookRouter } from '../../webhook/router'
 import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
@@ -16,7 +17,7 @@ import type {
   SubscribeParams,
   SubscriptionTarget,
   WebhookOperations,
-  WebhookOptions,
+  WebhookSubscriptionStoreByPrincipal,
 } from '../types'
 import { isWebhookUrl, subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
 
@@ -25,7 +26,7 @@ interface WebhookSubscriberOptions
   /** Speaks to the server as this caller. */
   pipeOf: (authInfo: AuthInfo | undefined) => EventPipe
   masterSecret: string
-  webhookStore: WebhookOptions['webhookStore']
+  webhookStore: WebhookSubscriptionStore | WebhookSubscriptionStoreByPrincipal
   cursorStore: CursorStore | undefined
 }
 
@@ -115,7 +116,7 @@ export function createWebhookSubscriber({
 
   /** Has all of the principal's. Unless the store can tell them apart, everyone else's too. */
   async function* recordsFor(principal: string, authInfo: AuthInfo | undefined) {
-    if (webhookStore.listWebhookSubscriptionsByPrincipal) {
+    if ('listWebhookSubscriptionsByPrincipal' in webhookStore) {
       yield* webhookStore.listWebhookSubscriptionsByPrincipal(principal)
       return
     }
