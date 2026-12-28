@@ -1,8 +1,6 @@
 import { expect, it } from 'vitest'
 import { deriveWebhookSecrets } from './secrets'
 
-// Subscribing and receiving with these secrets is covered in tests/webhook.
-
 const master = 'a-master-secret-of-32-characters'
 const url = 'https://a.pipe.invalid/hooks'
 const secret = (masterSecret: string, target: string) =>

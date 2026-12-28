@@ -93,4 +93,24 @@ describe('registerReadTool', () => {
       await conn.close()
     }
   })
+
+  it('1 つのサーバーに 2 つ登録でき、それぞれが自分の預かったイベントを読む', async () => {
+    const github = createEventKeeper({ toolName: 'github_events_read_by_id' })
+    const stripe = createEventKeeper({ toolName: 'stripe_events_read_by_id' })
+    const server = new McpServer({ name: 'test-server', version: '0.0.1' })
+    registerReadTool(server, github)
+    registerReadTool(server, stripe)
+    const pushed = await github.keep({ name: 'github.push', data: {} })
+    const failed = await stripe.keep({ name: 'payment.failed', data: {} })
+
+    const { client, close } = await connectPair(server)
+    const read = ({ id, tool }: typeof pushed) => client.callTool({ name: tool, arguments: { id } })
+    try {
+      expect(await read(pushed)).toMatchObject({ structuredContent: { name: 'github.push' } })
+      expect(await read(failed)).toMatchObject({ structuredContent: { name: 'payment.failed' } })
+      expect(await read({ ...pushed, tool: failed.tool })).toMatchObject({ isError: true })
+    } finally {
+      await close()
+    }
+  })
 })
