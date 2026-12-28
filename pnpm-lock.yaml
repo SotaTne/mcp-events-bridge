@@ -330,30 +330,6 @@ importers:
 
   packages/typescript-config: {}
 
-  tests/bridge:
-    devDependencies:
-      '@mcp-events-polyfill/tools':
-        specifier: workspace:*
-        version: link:../../packages/tools
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
-      '@modelcontextprotocol/client':
-        specifier: ~2.6.0
-        version: 2.6.0
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
   tests/integration:
     dependencies:
       '@mcp-events-polyfill/core':
@@ -483,6 +459,27 @@ importers:
       '@mcp-events-polyfill/typescript-config':
         specifier: workspace:*
         version: link:../../../packages/typescript-config
+      '@modelcontextprotocol/server':
+        specifier: ~2.6.0
+        version: 2.6.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  tests/polyfill-only-e2e:
+    devDependencies:
+      '@mcp-events-polyfill/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+      '@mcp-events-polyfill/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
       '@modelcontextprotocol/server':
         specifier: ~2.6.0
         version: 2.6.0
