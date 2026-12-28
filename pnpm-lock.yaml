@@ -330,37 +330,6 @@ importers:
 
   packages/typescript-config: {}
 
-  tests/integration:
-    dependencies:
-      '@mcp-events-polyfill/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@mcp-events-polyfill/tools':
-        specifier: workspace:*
-        version: link:../../packages/tools
-      '@modelcontextprotocol/client':
-        specifier: ~2.6.0
-        version: 2.6.0
-      '@modelcontextprotocol/hono':
-        specifier: ^2.0.2
-        version: 2.0.2(@modelcontextprotocol/server@2.6.0)(hono@4.13.27)
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      hono:
-        specifier: ^4.13.27
-        version: 4.13.27
-    devDependencies:
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-
   tests/parity-e2e:
     devDependencies:
       '@mcp-events-polyfill/tools':
@@ -473,27 +442,6 @@ importers:
         version: 4.6.7
 
   tests/polyfill-only-e2e:
-    devDependencies:
-      '@mcp-events-polyfill/tools':
-        specifier: workspace:*
-        version: link:../../packages/tools
-      '@mcp-events-polyfill/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
-      '@modelcontextprotocol/server':
-        specifier: ~2.6.0
-        version: 2.6.0
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-
-  tests/webhook:
     devDependencies:
       '@mcp-events-polyfill/pipe':
         specifier: workspace:*
