@@ -35,6 +35,6 @@ it('自分に届いた署名付きの webhook を、他人の宛先に送り直�
   await bridge.unsubscribe(target, alice)
   await bridge.subscribe(target, mallory)
   await create('牛乳')
-  expect(await send({ ...sent.at(-1)!, url })).toMatchObject({ status: 401 })
+  expect(await send!({ ...sent.at(-1)!, url })).toMatchObject({ status: 401 })
   expect(notified).toMatchObject([{ principal: 'mallory' }])
 })

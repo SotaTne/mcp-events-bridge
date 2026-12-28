@@ -1,4 +1,4 @@
 {
   "extends": "@mcp-events-polyfill/typescript-config/base.json",
-  "include": ["app/**/*.ts", "tests/**/*.ts"]
+  "include": ["*.ts", "app/**/*.ts", "tests/**/*.ts"]
 }
