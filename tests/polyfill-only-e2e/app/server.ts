@@ -3,47 +3,49 @@ import {
   EventsExtension,
   InMemoryWebhookSubscriptionStore,
   type WebhookSendRequest,
+  type WebhookSubscriptionStore,
 } from '@modelcontextprotocol/server/ext/events'
+import type { EventStore, StoredEvent } from '@mcp-events-polyfill/core'
 import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createEventsBridge } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user, scopes: [] })
 
-/** What outlives a process, and what the tests look at. */
-function createShared() {
-  return {
-    webhookStore: new InMemoryWebhookSubscriptionStore(),
-    stored: new Map(),
-    /** Whom the bridge told of which event. */
-    notified: [] as { id: string; principal: string }[],
-    /** Every webhook the server sent, those that verify a URL included. */
-    sent: [] as WebhookSendRequest[],
-  }
+interface Options {
+  mode?: 'push' | 'webhook'
+  /** What outlives a process. Processes given the same are one server. */
+  stores?: { webhookStore: WebhookSubscriptionStore; store: EventStore }
 }
 
-/** A todo server with a bridge to it. With the `shared` of another, it is one more process of it. */
-export function startServer({
-  mode = 'webhook',
-  shared = createShared(),
-}: { mode?: 'push' | 'webhook'; shared?: ReturnType<typeof createShared> } = {}) {
-  const { webhookStore, stored, notified, sent } = shared
+function inMemory() {
+  const stored = new Map<string, StoredEvent>()
+  const store: EventStore = {
+    put: async (id, event) => void stored.set(id, event),
+    get: async (id) => stored.get(id) ?? null,
+  }
+  return { webhookStore: new InMemoryWebhookSubscriptionStore(), store }
+}
+
+/** A todo server with a bridge to it. */
+export function startServer({ mode = 'webhook', stores = inMemory() }: Options = {}) {
+  /** Whom the bridge told of which event. */
+  const notified: { id: string; principal: string }[] = []
+  /** Every webhook the server sent, those that verify a URL included. */
+  const sent: WebhookSendRequest[] = []
   const bridge = createEventsBridge({
     modes: [mode] as ['webhook'], // The options are those of both modes, so either will do.
     fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
     webhookMasterSecret: 'a-master-secret-of-32-characters',
     principalOf: (authInfo) => authInfo?.clientId,
-    store: {
-      put: async (id, event) => void stored.set(id, event),
-      get: async (id) => stored.get(id) ?? null,
-    },
+    store: stores.store,
     notify: ({ id }, { principal }) => void notified.push({ id, principal }),
   })
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
     ...(send && {
-      webhookStore,
+      webhookStore: stores.webhookStore,
       webhookTtlMs: 600_000,
       webhookSender(request: WebhookSendRequest) {
         sent.push(request)
@@ -62,7 +64,6 @@ export function startServer({
     () => new McpServer({ name: 'todo', version: '1' }, { extensions: [events] }),
   )
   return {
-    shared,
     bridge,
     notified,
     sent,

@@ -19,7 +19,7 @@ polyfill だけが失敗すれば、それは標準との違いです。両方�
 
 1. **1 つの部品だけで確かめられる** → `src/name.ts` の隣の `name.test.ts`。公開していなくても直接 import し、部品と一緒に移し、一緒に消します。
 2. **標準のクライアントでも同じ場面を試せる** → `tests/parity-e2e`。
-3. **標準のクライアントにはなく、つないで初めてわかる** → ツールと Bridge なら `tests/polyfill-only-e2e`、Pipe なら `tests/pipe`。
+3. **標準のクライアントにはなく、つないで初めてわかる** → ツールと Bridge なら `tests/polyfill-only-e2e`、Pipe なら `tests/pipe`。Workers で動くかも、`polyfill-only-e2e` で確かめる。Vitest の中では Node の機能が使えてしまうので、Workers だけで動かす。
 
 3 では、アプリケーションと同じように、公開しているものだけを使います。迷ったら 2 を先に試します。polyfill だけのテストは、標準とずれていても気づけないからです。
 
