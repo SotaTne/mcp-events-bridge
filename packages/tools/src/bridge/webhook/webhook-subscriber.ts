@@ -1,3 +1,4 @@
+import type { EventPipe } from '@mcp-events-polyfill/pipe'
 import { ProtocolError } from '@modelcontextprotocol/client'
 import { EventsError } from '@modelcontextprotocol/client/ext/events'
 import type { AuthInfo } from '@modelcontextprotocol/server'
@@ -5,10 +6,10 @@ import { createWebhookRouter } from '../../webhook/router'
 import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
-import { createCallerPipe } from '../caller-pipe'
 import type { EventDelivery } from '../event-delivery'
 import { subscriptionKey } from '../subscription-key'
 import type { Subscriber } from '../subscription-operations'
+import { createTurns } from '../turns'
 import type {
   CursorStore,
   OptionsForEveryMode,
@@ -18,7 +19,10 @@ import type {
 } from '../types'
 import { subscriptionOf, WEBHOOK_URL_HOSTS, webhookUrlOf } from './webhook-url'
 
-interface WebhookSubscriberOptions extends Required<OptionsForEveryMode>, EventDelivery {
+interface WebhookSubscriberOptions
+  extends Pick<Required<OptionsForEveryMode>, 'onError'>, EventDelivery {
+  /** Speaks to the server as this caller. */
+  pipeOf: (authInfo: AuthInfo | undefined) => EventPipe
   masterSecret: string
   cursorStore: CursorStore | undefined
 }
@@ -30,7 +34,7 @@ interface WebhookSubscriberOptions extends Required<OptionsForEveryMode>, EventD
  * `cursorStore`.
  */
 export function createWebhookSubscriber({
-  fetch,
+  pipeOf,
   masterSecret,
   cursorStore,
   deliver,
@@ -38,9 +42,9 @@ export function createWebhookSubscriber({
   reportEnd,
   onError,
 }: WebhookSubscriberOptions): Subscriber & WebhookOperations {
-  const pipeOptions = { fetch, onError }
   const secrets = deriveWebhookSecrets(masterSecret)
   const router = createWebhookRouter()
+  const inTurn = createTurns()
   router.attach(WEBHOOK_URL_HOSTS, receive)
 
   function receive(request: Request): Promise<Response> {
@@ -82,10 +86,9 @@ export function createWebhookSubscriber({
   ): Promise<{ expiresAt: Date | null }> {
     const url = await webhookUrlOf(principal, params)
     const secret = await secrets.forUrl(url)
-    const pipe = createCallerPipe(pipeOptions, authInfo)
     const key = subscriptionKey(principal, params)
     const cursor = params.cursor === undefined ? await cursorStore?.get(key) : params.cursor
-    const granted = await pipe.subscribeWebhook({ ...params, cursor }, { url, secret })
+    const granted = await pipeOf(authInfo).subscribeWebhook({ ...params, cursor }, { url, secret })
     // Without a cursor, the server may say so on every renewal, and tells us with a gap anyway.
     if (cursor && granted.truncated) reportGap(params.name)
     await rememberCursor(key, granted.cursor)
@@ -101,7 +104,7 @@ export function createWebhookSubscriber({
     const url = await webhookUrlOf(principal, target)
     let existed = true
     try {
-      await createCallerPipe(pipeOptions, authInfo).unsubscribeWebhook(target, url)
+      await pipeOf(authInfo).unsubscribeWebhook(target, url)
     } catch (error) {
       if (!isNotFound(error)) throw error
       existed = false
@@ -113,8 +116,10 @@ export function createWebhookSubscriber({
   }
 
   return {
-    subscribe,
-    unsubscribe,
+    // One at a time for each principal. The server verifies the URL of a new subscription, and
+    // refuses more than 3 such at once.
+    subscribe: (principal, ...rest) => inTurn(principal, () => subscribe(principal, ...rest)),
+    unsubscribe: (principal, ...rest) => inTurn(principal, () => unsubscribe(principal, ...rest)),
     createWebhookSender: (options) => createWebhookSender({ router, ...options }),
   }
 }

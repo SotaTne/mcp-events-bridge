@@ -114,6 +114,17 @@ sequenceDiagram
 
 The iterator is available before the first event. Each call opens its own client. The application consumes the iterator, handles gaps and cancels on shutdown, expiry or revocation. A caller can also break out of iteration. For signed POST delivery, see the [webhook sequence](../packages/pipe/README.md#webhook-without-a-listener).
 
+## Limits on subscriptions
+
+The events bridge in Tools limits neither how many subscriptions a user has nor how fast they are made. The right number differs from service to service, and clients that support MCP Events do not go through the bridge. So that is for whoever runs the server to decide, with `maxSubscriptions` and `onSubscribe`.
+
+The SDK also limits how fast webhook URLs are verified: 10 a minute for each host, and 3 at once for each principal. That keeps an MCP server from being used to flood somebody else's. A webhook of the bridge never leaves the process, so the bridge stays clear of both limits:
+
+- **Each subscription has a host of its own**, a hash of whose it is and to what. The query says the same in a form that can be read back, which is how the bridge knows a webhook's subscription without storing anything. The host cannot say it all by itself: long arguments would make it longer than a host name may be.
+- **The bridge subscribes and unsubscribes one at a time for each user.** Nothing is refused, only put in order. It also makes an unsubscribe wait for a subscribe asked for just before it.
+
+Waiting and trying again, as the SDK's client does, would hold up a tool call for up to a minute.
+
 ## Lifetime and failures
 
 In the [Durable Object example](../tests/pipe/workers/README.md), the consumer and Pipe run in one object. A short RPC starts consumption. No second HTTP stream to the RPC caller is needed. The live client cannot survive eviction. Restore authorized subscriptions explicitly and use a saved cursor where replay is available.

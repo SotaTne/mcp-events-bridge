@@ -66,7 +66,7 @@ compare(
 
 compare(
   '1 人が 5 つ同時に購読でき、それぞれに届く',
-  { modes: ['push'], because: '購読を取り違えると、条件の違うイベントが届く' },
+  { modes: ['push', 'webhook'], because: '一度に頼んだうちのいくつかだけが断られると困る' },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)

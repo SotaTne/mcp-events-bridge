@@ -122,7 +122,7 @@ function assembleSubscriptionOperations(
 
   if (modes.includes('webhook')) {
     const subscriber = createWebhookSubscriber({
-      fetch,
+      pipeOf: (authInfo) => createCallerPipe({ fetch, onError }, authInfo),
       onError,
       ...delivery,
       masterSecret: webhookMasterSecret!,

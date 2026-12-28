@@ -203,6 +203,8 @@ const events = new EventsExtension({
 | An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
 | Order of events | Kept | Not guaranteed |
 
+How many subscriptions a user may have is for the server to decide. `maxSubscriptions` counts them in the memory of each process, so where processes come and go it lets more through. To hold a limit there, count in a store every process shares, and throw from the event type's `onSubscribe`.
+
 The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. The URL takes 2,048 characters, so very long arguments are refused.
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
