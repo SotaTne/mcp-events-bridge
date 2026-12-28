@@ -205,6 +205,14 @@ const events = new EventsExtension({
 
 How many subscriptions a user may have is for the server to decide. `maxSubscriptions` counts them in the memory of each process, so where processes come and go it lets more through. To hold a limit there, count in a store every process shares, and throw from the event type's `onSubscribe`.
 
+What each store holds goes away at different times. Let every shared store expire its entries, as nothing here runs in the background to clean up:
+
+| | After an unsubscribe | After it lapses |
+| --- | --- | --- |
+| The subscription, in the server's `webhookStore` | Deleted | Deleted by the SDK, when its timer fires or it next reads the entry |
+| How far it got, in a [`cursorStore`](#remember-how-far-each-subscription-got) | Deleted | Kept, to go on from there |
+| The events it brought, in `store` | Kept, as they belong to the user | Kept |
+
 The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. The URL takes 2,048 characters, so very long arguments are refused.
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).

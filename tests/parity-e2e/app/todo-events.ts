@@ -45,7 +45,11 @@ export function registerTodoEvents(
     match: (ctx: { principal: string | null }, event: { data: Todo }, args: { project: string }) =>
       isFor(ctx.principal, args.project, event.data),
   }
-  const created = events.registerEvent('todo.created', emitted)
+  const created = events.registerEvent('todo.created', {
+    ...emitted,
+    description: 'A todo was created.',
+    _meta: { 'example.com/icon': 'plus' },
+  })
   const viewed = events.registerEvent('todo.viewed', { ...emitted, replay: false })
   const completed = events.registerEvent('todo.completed', {
     ...common,

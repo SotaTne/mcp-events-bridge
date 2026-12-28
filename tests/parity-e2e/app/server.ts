@@ -20,6 +20,8 @@ interface ServerOptions {
   mode: Mode
   /** How long a webhook subscription lives without a renewal. */
   webhookTtlMs?: number
+  /** How many subscriptions the server takes. Each user gets a quarter. */
+  maxSubscriptions?: number
   /** False for a server that does not know MCP Events. */
   offersEvents?: boolean
 }
@@ -35,7 +37,12 @@ interface EventOptions {
  * A todo server that offers MCP Events, with the polyfill installed beside them. Whatever goes
  * wrong is done here, so that it is the same for whoever receives the events.
  */
-export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true }: ServerOptions) {
+export function startServer({
+  mode,
+  webhookTtlMs = 600_000,
+  maxSubscriptions,
+  offersEvents = true,
+}: ServerOptions) {
   // What outlives a process.
   const webhookStore = new InMemoryWebhookSubscriptionStore()
   const stored = new Map()
@@ -92,6 +99,7 @@ export function startServer({ mode, webhookTtlMs = 600_000, offersEvents = true 
       defaultNextPollMs: 20,
       checkIntervalMs: 10,
       webhookTtlMs,
+      maxSubscriptions,
       webhookStore,
       webhookRetryDelaysMs: [1],
       webhookSender: async (request) =>

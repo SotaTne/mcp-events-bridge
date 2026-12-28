@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { startServer } from '../app/server'
 import { compare } from '../requirements/compare'
-import { titlesUntil } from './waiting'
+import { eventually, titlesUntil } from './waiting'
 
 compare(
   '購読した後のイベントだけが届く',
@@ -74,6 +74,25 @@ compare(
     await Promise.all(projects.map((project) => agent.subscribe('todo.created', { project })))
     await Promise.all(projects.map((project) => server.create(project, { project })))
     for (const project of projects) await titlesUntil(agent, project)
+  },
+)
+
+compare(
+  '購読できる数はサーバーの上限どおりで、解除すると枠が空く',
+  {
+    modes: ['push', 'webhook'],
+    because:
+      'Bridge が枠を余分に使ったり、解除しても空けなかったりすると、購読できる数が減っていく',
+  },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode, maxSubscriptions: 8 })
+    const agent = await connect(server)
+    await agent.subscribe('todo.created')
+    await agent.subscribe('todo.viewed')
+    const oneMore = () => agent.subscribe('todo.completed')
+    await expect(oneMore()).rejects.toThrow('Subscription limit for this principal reached')
+    await agent.unsubscribe('todo.viewed')
+    await eventually(oneMore)
   },
 )
 
