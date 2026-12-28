@@ -171,6 +171,8 @@ Reconnecting after a dropped connection is not an end, and neither is subscribin
 
 Subscriptions live in the process that made them. They end without a report when it stops, so an agent that wants to be sure asks `events_status`. `status` and `unsubscribe` find only those of their own process. Run the push mode in a long-lived process, and use a shared `store` if another process may call `read`.
 
+**With more than one process, send each user to the same one every time**, such as to a Durable Object of their own on Cloudflare Workers. The others answer that there is no subscription, and an agent that then subscribes again gets every event twice. The bridge cannot tell. If you cannot route users that way, use `webhook`, which answers the same from any process.
+
 `events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
 ### Subscribe by webhook

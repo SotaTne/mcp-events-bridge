@@ -5,7 +5,7 @@ export function createStatusTool(bridge: SubscribeOperations): EventsToolDefinit
   return {
     name: 'events_status',
     title: 'Check Event Subscriptions',
-    description: `List every subscription you have now, with how its events come and its refreshBefore. ${OVERLAP_NOTE} One that is missing has ended, for example because the server restarted. Subscribe again to get its events.`,
+    description: `List every subscription you have now, with how its events come and its refreshBefore. ${OVERLAP_NOTE} One you had may be gone, for example because the server restarted. Subscribe again only if you still need it.`,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: readOnlyAnnotations,
     async execute(_, authInfo) {
