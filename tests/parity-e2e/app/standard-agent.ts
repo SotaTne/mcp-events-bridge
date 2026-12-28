@@ -4,16 +4,12 @@ import {
   type EventSubscription,
 } from '@modelcontextprotocol/client/ext/events'
 import { vi } from 'vitest'
-import { authOf, type Agent, type AgentOptions, type TodoEvent } from './agent'
+import { authOf, type Agent, type TodoEvent } from './agent'
 import { PROJECT, type TodoServer } from './server'
 
 /** An agent whose client supports MCP Events, as the SDK does it. */
-export async function connectStandardAgent(
-  server: TodoServer,
-  user = 'alice',
-  options?: AgentOptions,
-): Promise<Agent> {
-  let authInfo = authOf(user, options)
+export async function connectStandardAgent(server: TodoServer, user = 'alice'): Promise<Agent> {
+  let authInfo = authOf(user)
   const origin = `https://${user}.example`
   const events = new EventsClientExtension({
     pollIntervalFloorMs: 20,
@@ -63,7 +59,7 @@ export async function connectStandardAgent(
       void receive(subscription)
     },
     unsubscribe: async (name) => subscriptions.get(name)?.cancel(),
-    signInAgain: (newOptions) => void (authInfo = authOf(user, newOptions)),
+    signInAgain: (expiresInMs) => void (authInfo = authOf(user, expiresInMs)),
     /** The client does so by itself, so there is only to wait for it. */
     async renew() {
       if (server.mode !== 'webhook') return

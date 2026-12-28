@@ -18,8 +18,8 @@ export interface Agent {
   list(): Promise<{ name: string; delivery: string[] }[]>
   subscribe(name: string, options?: SubscribeOptions): Promise<void>
   unsubscribe(name: string): Promise<void>
-  /** Gets new credentials, in place of those that are about to end. */
-  signInAgain(options?: AgentOptions): void
+  /** Gets new credentials, which end after `expiresInMs`. Those from connecting never end. */
+  signInAgain(expiresInMs?: number): void
   /** Keeps the subscriptions beyond `webhookTtlMs`. */
   renew(): Promise<void>
   /** Everything received so far. */
@@ -30,12 +30,7 @@ export interface Agent {
   ended(): string | undefined
 }
 
-export interface AgentOptions {
-  /** When the credentials end. Default: never. */
-  expiresInMs?: number
-}
-
-export const authOf = (user: string, { expiresInMs }: AgentOptions = {}): AuthInfo => ({
+export const authOf = (user: string, expiresInMs?: number): AuthInfo => ({
   clientId: user,
   token: user,
   scopes: [],

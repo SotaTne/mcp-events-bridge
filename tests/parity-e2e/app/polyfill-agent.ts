@@ -1,11 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import {
-  authOf,
-  type Agent,
-  type AgentOptions,
-  type SubscribeOptions,
-  type TodoEvent,
-} from './agent'
+import { authOf, type Agent, type SubscribeOptions, type TodoEvent } from './agent'
 import { PROJECT, type TodoServer } from './server'
 
 interface PolledPage {
@@ -16,12 +10,8 @@ interface PolledPage {
 }
 
 /** An agent that knows nothing of MCP Events. It is told of an ID and calls tools. */
-export async function connectPolyfillAgent(
-  server: TodoServer,
-  user = 'alice',
-  options?: AgentOptions,
-): Promise<Agent> {
-  let authInfo = authOf(user, options)
+export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): Promise<Agent> {
+  let authInfo = authOf(user)
   const client = new Client({ name: user, version: '1' })
   await client.connect(
     new StreamableHTTPClientTransport(new URL('https://todo.example/mcp'), {
@@ -116,7 +106,7 @@ export async function connectPolyfillAgent(
   const receiving = server.mode === 'poll' ? createPolling() : createSubscribing()
   return {
     ...receiving,
-    signInAgain: (newOptions) => void (authInfo = authOf(user, newOptions)),
+    signInAgain: (expiresInMs) => void (authInfo = authOf(user, expiresInMs)),
     async list() {
       return (await callTool<{ events: Awaited<ReturnType<Agent['list']>> }>('events_list', {}))
         .events
