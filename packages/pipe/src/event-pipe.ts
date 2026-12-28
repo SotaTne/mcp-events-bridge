@@ -12,7 +12,6 @@ import { poll } from './poll'
 import { subscribePush } from './push'
 import { subscribeWebhook, unsubscribeWebhook } from './webhook'
 import type {
-  ConnectionCheck,
   EventPipe,
   PipeOptions,
   PushParams,
@@ -35,13 +34,6 @@ class Pipe implements EventPipe {
   constructor(connect: Connector, onError: PipeOptions['onError']) {
     this.#connect = connect
     this.#onError = onError
-  }
-
-  checkConnection(): Promise<ConnectionCheck> {
-    return this.#withClient(async ({ client, events }) => {
-      const { events: eventTypes } = await events.list()
-      return { protocolEra: client.getProtocolEra(), eventTypeCount: eventTypes.length }
-    })
   }
 
   list(params: ListEventsRequestParams): Promise<ListEventsResult> {
