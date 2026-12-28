@@ -14,9 +14,11 @@ compare(
   async ({ mode, who, connect }) => {
     const listed = await (await connect(startServer({ mode }))).list()
     expect(listed.find(({ name }) => name === 'todo.created')).toMatchObject({
+      description: 'A todo was created.',
       delivery: { standard: ['poll', 'push', 'webhook'], polyfill: [mode] }[who],
       inputSchema: { type: 'object', required: ['project'] },
       payloadSchema: { type: 'object', required: ['title', 'owner', 'project'] },
+      _meta: { 'example.com/icon': 'plus' },
     })
   },
 )
