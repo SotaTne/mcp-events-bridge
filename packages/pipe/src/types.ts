@@ -1,4 +1,3 @@
-import type { ProtocolEra } from '@modelcontextprotocol/client'
 import type { EventSubscription, SubscribeOptions } from '@modelcontextprotocol/client/ext/events'
 import type {
   ListEventsRequestParams,
@@ -13,12 +12,6 @@ import type {
 export interface PipeOptions {
   fetch: (request: Request) => Promise<Response>
   onError: (error: Error) => void
-}
-
-export interface ConnectionCheck {
-  protocolEra: ProtocolEra | undefined
-  /** How many event types the caller can see, across all pages. */
-  eventTypeCount: number
 }
 
 export type PushParams = Omit<SubscribeOptions, 'delivery'>
@@ -36,7 +29,6 @@ export interface WebhookDestination {
 
 /** Events operations for one caller. Each call opens and closes its own connection. */
 export interface EventPipe {
-  checkConnection(): Promise<ConnectionCheck>
   list(params: ListEventsRequestParams): Promise<ListEventsResult>
   poll(params: PollEventsRequestParams): Promise<PollEventsResult>
   subscribePush(params: PushParams, signal?: AbortSignal): Promise<PushStream>

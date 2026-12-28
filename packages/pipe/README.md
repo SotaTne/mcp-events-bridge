@@ -29,26 +29,15 @@ The caller manages identity expiry and decides what to store or deliver. This pa
 
 The pipe keeps no cache or cursor across calls. The application owns the shared EventsExtension and the SDK manages its leases and replay buffers. Callers pass the cursor back when polling. Only a live push subscription needs a long-lived client.
 
-Each poll opens one temporary client, calls `events/list` with the caller’s identity, builds parameter headers from the current event type and arguments, then sends `events/poll` once. An earlier list or check has no effect. If listing fails, the pipe stops before polling. A poll error goes straight to the caller.
+Each poll opens one temporary client, calls `events/list` with the caller’s identity, builds parameter headers from the current event type and arguments, then sends `events/poll` once. An earlier list has no effect. If listing fails, the pipe stops before polling. A poll error goes straight to the caller.
 
 This costs a full listing on each poll, including for events without parameter headers. Local handlers keep requests in process. Large registries still incur serialization and schema processing costs.
-
-## Check a connection
-
-Run this explicitly at startup or in a diagnostic. Each check opens a temporary SDK client, negotiates the protocol, calls Events list with the supplied identity and closes the client. It never starts a subscription or consumes an event. `eventTypeCount` counts every event type this caller can see, across all pages. An empty registry is a successful check. Connection and listing errors reject the promise.
-
-```ts
-const pipe = createPipe(authInfo)
-const { protocolEra, eventTypeCount } = await pipe.checkConnection()
-```
-
-The check confirms discovery and listing only. Exercise a real subscription to verify delivery. A normal poll needs no prior check.
 
 ## Source map
 
 [event-pipe.ts](src/event-pipe.ts) assembles the public methods re-exported by [index.ts](src/index.ts). Each call connects its own SDK client with `createFetchConnector` in [fetch-connector.ts](src/fetch-connector.ts), which sends SDK requests through the injected fetch. A connection is handed out only once connected, and closing it twice closes it once.
 
-- Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [event-pipe.ts](src/event-pipe.ts) runs check and list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event-type.ts](src/find-event-type.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
+- Single calls use `withConnection` in [connection.ts](src/connection.ts), which closes the client in a finally block. The operation's result or error is kept, and a close failure goes to `onError`. [event-pipe.ts](src/event-pipe.ts) runs list itself, and [poll.ts](src/poll.ts) runs on that connection. Push keeps its connection instead. Poll and the webhook calls list the event types on each call with [find-event-type.ts](src/find-event-type.ts), then [param-headers.ts](src/param-headers.ts) encodes the declared arguments as headers without contacting the server.
 - [push.ts](src/push.ts) keeps its connection open while the iterator is active and closes it on abort, cancellation or the end of the stream. A close failure goes to `onError` here too.
 - [webhook.ts](src/webhook.ts) starts and stops webhook subscriptions. The caller supplies the signing secret and Pipe keeps nothing. Receiving webhooks, computing their secrets, and the sender that delivers them in process are in [@mcp-events-polyfill/tools](../tools/README.md#webhook-router).
 
