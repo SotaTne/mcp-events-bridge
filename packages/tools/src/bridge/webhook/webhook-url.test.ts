@@ -35,3 +35,8 @@ it.each([
   const received = new Request(await webhookUrlOf(principal, target), { method: 'POST' })
   expect(subscriptionOf(received.url)).toEqual({ principal, target })
 })
+
+it('条件が長くて、サーバーが受け付ける URL に入らなければ、理由を伝えて断る', async () => {
+  const long = { name: 'todo.created', arguments: { project: 'あ'.repeat(1000) } }
+  await expect(webhookUrlOf('alice', long)).rejects.toThrow('arguments are too long')
+})
