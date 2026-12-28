@@ -62,7 +62,9 @@ function setUp({
       })),
     })),
   }
-  const pipeOf = vi.fn((_: AuthInfo | undefined) => server as Partial<EventPipe> as EventPipe)
+  const pipeOf = vi.fn<(authInfo: AuthInfo | undefined) => EventPipe>(
+    () => server as Partial<EventPipe> as EventPipe,
+  )
   const told = {
     deliver: vi.fn<EventDelivery['deliver']>(async () => {}),
     reportGap: vi.fn(),
