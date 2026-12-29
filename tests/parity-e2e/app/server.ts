@@ -33,6 +33,7 @@ type TodoOptions = Partial<Omit<Todo, 'title'>>
 
 interface EventOptions {
   eventId?: string
+  timestamp?: string
   _meta?: Record<string, unknown>
 }
 
@@ -160,9 +161,17 @@ export function startServer({
   }
 
   function emitOn(type: 'created' | 'viewed') {
-    return async (title: string, { eventId, _meta, ...todo }: TodoOptions & EventOptions = {}) => {
+    return async (
+      title: string,
+      { eventId, timestamp, _meta, ...todo }: TodoOptions & EventOptions = {},
+    ) => {
       const data = { title, owner: 'alice', project: PROJECT, ...todo }
-      await current[type].emit({ data, ...(eventId && { eventId }), ...(_meta && { _meta }) })
+      await current[type].emit({
+        data,
+        ...(eventId && { eventId }),
+        ...(timestamp && { timestamp }),
+        ...(_meta && { _meta }),
+      })
       await current.events.settled()
     }
   }

@@ -28,7 +28,7 @@ compare(
     const agent = await connect(server)
     await agent.subscribe('todo.completed', { cursor: server.positionAfter(0) })
     await eventually(async () => expect(await agent.events()).toHaveLength(250))
-    expect(new Set((await agent.events()).map(({ title }) => title))).toEqual(new Set(titles))
+    expect(new Set((await agent.events()).map(({ data }) => data.title))).toEqual(new Set(titles))
   },
 )
 

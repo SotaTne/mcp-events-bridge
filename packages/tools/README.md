@@ -239,6 +239,10 @@ The callback URL says whose subscription it is and to what, in readable form, so
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
 
+#### After the `store` was down for long
+
+An event that cannot be stored is reported to `onError`, and the server sends it again later. But when nearly all deliveries of a subscription fail for a while, the SDK's server stops sending to it, even once the `store` is back. Subscribing again resumes it, with the events that waited. An agent that renews before `refreshBefore` does so anyway.
+
 #### Remember how far each subscription got
 
 The server remembers the subscriptions, but not how far each one got after it restarts. MCP Events leaves that to the client. So without a `cursorStore`, events from while the server was down, or while the subscription had lapsed, are lost, and `onSubscriptionGap` may not hear of it. Pass one to pick up where the subscription left off:

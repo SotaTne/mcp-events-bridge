@@ -110,7 +110,7 @@ compare(
     await eventually(async () => {
       server.complete('2')
       await wait(200)
-      expect((await agent.events()).map(({ title }) => title)).toContain('2')
+      expect((await agent.events()).map(({ data }) => data.title)).toContain('2')
     })
   },
 )
