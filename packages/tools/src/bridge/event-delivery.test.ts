@@ -4,6 +4,7 @@ import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import type { SubscriptionEnd, SubscriptionGap } from './types'
 
+const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const event = {
   eventId: 'upstream_1',
   name: 'todo.created',
@@ -31,7 +32,7 @@ function setUp(options: Options = {}) {
 describe('deliver: 届いたイベントを預けて、知らせる', () => {
   it('知らせた ref で、本人がサーバーの送った内容を全部読める', async () => {
     const { keeper, notify, deliver } = setUp()
-    await deliver('alice', event)
+    await deliver('alice', target, event)
     const [ref, context] = notify.mock.calls[0]!
     expect(context).toEqual({ principal: 'alice' })
     expect(await keeper.read('alice', ref.id)).toMatchObject(event)
@@ -42,7 +43,7 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
     const keeper = createEventKeeperByPrincipal({ put, get: async () => null })
     const onNotifyFail = vi.fn()
     const { deliver, notify, onError } = setUp({ keeper, onNotifyFail })
-    await expect(deliver('alice', event)).rejects.toBe(failure)
+    await expect(deliver('alice', target, event)).rejects.toBe(failure)
     for (const told of [notify, onNotifyFail, onError]) expect(told).not.toHaveBeenCalled()
   })
 
@@ -55,7 +56,7 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
     it('onNotifyFail に ref を渡す', async () => {
       const onNotifyFail = vi.fn()
       const { keeper, deliver, onError } = setUp({ notify, onNotifyFail })
-      await deliver('alice', event)
+      await deliver('alice', target, event)
       expect(onNotifyFail.mock.calls).toEqual([
         [failure, { principal: 'alice', ref: expect.any(Object) }],
       ])
@@ -75,7 +76,7 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
       ],
     ])('onError に伝える: %s', async (_, onNotifyFail, expected) => {
       const { deliver, onError } = setUp({ notify, onNotifyFail })
-      await deliver('alice', event)
+      await deliver('alice', target, event)
       expect(onError.mock.calls).toEqual([[expected]])
     })
   })

@@ -1,12 +1,18 @@
-import { createMemoryStore } from '@mcp-events-polyfill/core'
-import { expect, it, vi } from 'vitest'
+import { createMemoryStore, type Event } from '@mcp-events-polyfill/core'
+import { describe, expect, it, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import type { SubscriptionTarget } from './types'
 
-const event = { name: 'todo.created', data: { title: '牛乳を買う' } }
+const target = { name: 'todo.created', arguments: { project: '仕事', by: 'bob' } }
+const event = {
+  name: 'todo.created',
+  eventId: 'upstream_1',
+  data: { title: '牛乳', viewed: false },
+}
 
 it('保存すると id だけの参照を返し、本人は id で中身を取り出せる', async () => {
   const keeper = createEventKeeperByPrincipal(createMemoryStore())
-  const ref = await keeper.keep('alice', event)
+  const ref = await keeper.keep('alice', target, event)
   expect(ref).toEqual({ id: expect.any(String), name: 'todo.created', tool: 'events_read_by_id' })
   expect(await keeper.read('alice', ref.id)).toMatchObject(event)
 })
@@ -14,7 +20,7 @@ it('保存すると id だけの参照を返し、本人は id で中身を取�
 it('他人の id を知っていても取り出せず、自分の場所の外も読めない', async () => {
   const store = createMemoryStore()
   const keeper = createEventKeeperByPrincipal(store)
-  const { id } = await keeper.keep('alice', event)
+  const { id } = await keeper.keep('alice', target, event)
   expect(await keeper.read('mallory', id)).toBeNull()
 
   // 保存先がキーをパスとして読む場合でも、自分の場所から出られない。
@@ -25,4 +31,59 @@ it('他人の id を知っていても取り出せず、自分の場所の外も
     [expect.stringMatching(/^mallory\/[^/]+$/)],
     [expect.stringMatching(/^mallory%2F[^/]+\/[^/]+$/)],
   ])
+})
+
+describe('同じ購読に、同じイベントがもう一度届いたとき', () => {
+  /** Keeps the event as `alice` first, then again. Answers both IDs. */
+  async function keepTwice({
+    principal = 'alice',
+    subscribed = {},
+    again = {},
+  }: {
+    principal?: string
+    subscribed?: Partial<SubscriptionTarget>
+    again?: Partial<Event>
+  }) {
+    const keeper = createEventKeeperByPrincipal(createMemoryStore())
+    const first = await keeper.keep('alice', target, event)
+    const second = await keeper.keep(
+      principal,
+      { ...target, ...subscribed },
+      { ...event, ...again },
+    )
+    return { keeper, first: first.id, second: second.id }
+  }
+
+  it.each<[string, Parameters<typeof keepTwice>[0]]>([
+    ['まったく同じ', {}],
+    [
+      '条件と中身の書き順だけが違う',
+      {
+        subscribed: { arguments: { by: 'bob', project: '仕事' } },
+        again: { data: { viewed: false, title: '牛乳' } },
+      },
+    ],
+    ['起きた時刻が違う', { again: { timestamp: '2026-01-01T00:00:01Z' } }],
+  ])('id は同じになる: %s', async (_, params) => {
+    const { first, second } = await keepTwice(params)
+    expect(second).toBe(first)
+  })
+
+  it.each<[string, Parameters<typeof keepTwice>[0]]>([
+    ['利用者', { principal: 'bob' }],
+    ['購読した種類', { subscribed: { name: 'todo.viewed' } }],
+    ['購読した条件', { subscribed: { arguments: {} } }],
+    ['eventId', { again: { eventId: 'upstream_2' } }],
+    ['中身', { again: { data: { title: '牛乳', viewed: true } } }],
+  ])('違うところがあれば、別の id になる: %s', async (_, params) => {
+    const { first, second } = await keepTwice(params)
+    expect(second).not.toBe(first)
+  })
+
+  it('中身が変わっていれば、前のものも後のものも読める', async () => {
+    const data = { title: '牛乳', viewed: true }
+    const { keeper, first, second } = await keepTwice({ again: { data } })
+    expect(await keeper.read('alice', first)).toMatchObject({ data: event.data })
+    expect(await keeper.read('alice', second)).toMatchObject({ data })
+  })
 })

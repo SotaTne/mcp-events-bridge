@@ -181,7 +181,7 @@ describe('サーバーから届いたもの', () => {
     const { subscribe, send, deliver } = setUp()
     await subscribe('alice', target, alice)
     expect(await send(event)).toMatchObject({ status: 204 })
-    expect(deliver.mock.calls).toEqual([['alice', event]])
+    expect(deliver.mock.calls).toEqual([['alice', target, event]])
   })
 
   it('渡せなければ、onError に伝えて失敗を返し、サーバーに送り直してもらう。位置は進めない', async () => {

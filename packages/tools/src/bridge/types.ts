@@ -60,7 +60,10 @@ export interface SubscriptionOptions {
    * Default: this process's memory, up to 1,000 events.
    */
   store?: EventStore
-  /** Tells the principal about a stored event. The reference carries an ID, never the data. */
+  /**
+   * Tells the principal about a stored event. The reference carries an ID, never the data. The same
+   * event may come to a subscription again, and then has the same `ref.id`.
+   */
   notify: (ref: EventRef, to: { principal: string }) => void | Promise<void>
   /**
    * `notify` failed for one event. More events still come, unlike after `onSubscriptionEnd`.

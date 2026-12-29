@@ -27,7 +27,7 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
   expect(subscribe).toHaveBeenCalledWith('alice', expect.objectContaining(target), alice)
   await operations.status(alice)
   expect(subscriptionsOf).toHaveBeenCalledWith('alice', alice)
-  const { id } = await keeper.keep('alice', { name: 'todo.created', data: {} })
+  const { id } = await keeper.keep('alice', target, { name: 'todo.created', data: {} })
   expect(await operations.read(id, alice)).not.toBeNull()
   await operations.unsubscribe(target, alice)
   expect(unsubscribe).toHaveBeenCalledWith('alice', target, alice)
