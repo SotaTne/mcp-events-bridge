@@ -1,10 +1,12 @@
 import type { AuthInfo } from '@modelcontextprotocol/server'
 
+/** All that a client gets of an event, but for the cursor. */
 export interface TodoEvent {
   name: string
   eventId: string
-  title: string
-  _meta?: unknown
+  timestamp: string
+  data: Record<string, unknown>
+  _meta?: Record<string, unknown>
 }
 
 export type SubscriptionTarget = {

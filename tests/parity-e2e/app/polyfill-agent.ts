@@ -9,7 +9,7 @@ import {
 import { PROJECT, type TodoServer } from './server'
 
 interface PolledPage {
-  events: { name: string; eventId: string; data: { title: string }; _meta?: unknown }[]
+  events: TodoEvent[]
   cursor: string | null
   hasMore?: boolean
   truncated?: boolean
@@ -32,12 +32,6 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
   }
 
   const received: TodoEvent[] = []
-  const toEvent = ({ name, eventId, data, _meta }: PolledPage['events'][number]): TodoEvent => ({
-    name,
-    eventId,
-    title: data.title,
-    ...(_meta !== undefined && { _meta }),
-  })
   const targets = new Map<string, SubscriptionTarget>()
 
   /** Polls each event type until nothing is left, as the tool's description says to. */
@@ -54,7 +48,7 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
         throw error
       })
       refused = undefined
-      received.push(...page.events.map(toEvent))
+      received.push(...page.events)
       if (page.truncated) gaps.push(targets.get(name)!)
       positions.set(name, { cursor: page.cursor, ...age })
       if (page.hasMore) await pollAll(name)
@@ -96,7 +90,16 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
       async events() {
         const mine = server.told.notified.filter(({ principal }) => principal === user)
         for (; read < mine.length; read += 1) {
-          received.push(toEvent(await callTool('events_read_by_id', { id: mine[read]!.id })))
+          // Two fields say how the bridge kept it.
+          const {
+            refId: _refId,
+            receivedAt: _receivedAt,
+            ...event
+          } = await callTool<TodoEvent & { refId: string; receivedAt: string }>(
+            'events_read_by_id',
+            { id: mine[read]!.id },
+          )
+          received.push(event)
         }
         return received
       },

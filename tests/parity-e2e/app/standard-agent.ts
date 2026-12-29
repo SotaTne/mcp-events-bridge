@@ -35,9 +35,7 @@ export async function connectStandardAgent(server: TodoServer, user = 'alice'): 
 
   async function receive(subscription: EventSubscription) {
     try {
-      for await (const { name, eventId, data, _meta } of subscription) {
-        received.push({ name, eventId, title: data.title as string, ...(_meta && { _meta }) })
-      }
+      for await (const { cursor: _cursor, ...event } of subscription) received.push(event)
     } catch (error) {
       ended = (error as Error).message
     }

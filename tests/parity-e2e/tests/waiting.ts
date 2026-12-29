@@ -9,7 +9,7 @@ export const eventually = (assertion: () => unknown) =>
 
 /** The titles received so far, once this one is among them. */
 export async function titlesUntil(agent: Agent, title: string): Promise<string[]> {
-  const titles = async () => (await agent.events()).map((event) => event.title)
+  const titles = async () => (await agent.events()).map(({ data }) => data.title as string)
   await eventually(async () => expect(await titles()).toContain(title))
   return titles()
 }
