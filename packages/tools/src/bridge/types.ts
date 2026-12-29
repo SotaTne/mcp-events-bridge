@@ -183,11 +183,15 @@ export interface SubscribeResult {
 }
 
 export interface SubscriptionsStatus {
+  /** The server's clock, to compare the other times with. An agent may not know the time. */
+  now: string
   subscriptions: {
     name: string
     arguments: Record<string, unknown>
     /** How its events come. */
     delivery: Exclude<BridgeMode, 'poll'>
+    /** When it was first made. Renewing does not change it. */
+    createdAt: string
     /** As in `SubscribeResult`. */
     refreshBefore: string | null
   }[]

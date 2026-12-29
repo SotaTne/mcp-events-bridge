@@ -110,8 +110,13 @@ export function createWebhookSubscriber({
     for await (const record of recordsFor(principal, authInfo)) {
       if (record.principal !== principal || !isWebhookUrl(record.url)) continue
       if (record.expiresAt <= Date.now()) continue
-      const { name, arguments: args, expiresAt } = record
-      current.push({ name, arguments: args, delivery: 'webhook', expiresAt: new Date(expiresAt) })
+      current.push({
+        name: record.name,
+        arguments: record.arguments,
+        delivery: 'webhook',
+        createdAt: new Date(record.createdAt),
+        expiresAt: new Date(record.expiresAt),
+      })
     }
     return current
   }

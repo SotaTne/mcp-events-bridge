@@ -318,7 +318,9 @@ it.each([
 })
 
 describe('今ある購読', () => {
-  const inOneHour = Date.now() + 3600_000
+  const justNow = Date.now()
+  const inOneHour = justNow + 3600_000
+  const times = { createdAt: new Date(justNow), expiresAt: new Date(inOneHour) }
   const viewed = { name: 'todo.viewed', arguments: {} }
 
   /** What the server remembers of a subscription. */
@@ -328,19 +330,19 @@ describe('今ある購読', () => {
     ...target,
     url,
     secret: '',
-    createdAt: 0,
+    createdAt: justNow,
     expiresAt: inOneHour,
     ...rest,
   })
 
-  it('どの種類でも、サーバーが覚えている本人の購読だけを、期限と一緒に答える', async () => {
+  it('どの種類でも、サーバーが覚えている本人の購読だけを、始まりと期限と一緒に答える', async () => {
     const { subscriptionsOf, webhookStore, pipeOf } = setUp()
     await webhookStore.put(recordOf(await webhookUrlOf('alice', target)))
     await webhookStore.put(recordOf(await webhookUrlOf('alice', viewed), viewed))
     await webhookStore.put(recordOf(await webhookUrlOf('bob', target), { principal: 'bob' }))
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
-      { ...viewed, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+      { ...target, delivery: 'webhook', ...times },
+      { ...viewed, delivery: 'webhook', ...times },
     ])
     expect(pipeOf.mock.calls).toEqual([[alice]])
   })
@@ -377,7 +379,7 @@ describe('今ある購読', () => {
     const listEveryones = vi.spyOn(webhookStore, 'listByName')
     const { subscriptionsOf } = setUp({ webhookStore })
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, delivery: 'webhook', expiresAt: new Date(inOneHour) },
+      { ...target, delivery: 'webhook', ...times },
     ])
     expect(asked).toEqual(['alice'])
     expect(listEveryones).not.toHaveBeenCalled()

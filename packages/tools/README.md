@@ -98,7 +98,7 @@ const bridge = createEventsBridge({
 | events_list | Any | None | Every event type the caller can use, with its schemas |
 | events_poll | `poll` | name, and optionally arguments, cursor, maxAgeMs and maxEvents | Events since the cursor and the next cursor |
 | events_subscribe | `push`, `webhook` | name, and optionally arguments | The same as events_status, so a second subscription made by mistake shows at once |
-| events_status | `push`, `webhook` | None | Every subscription the caller has now, with its delivery mode and `refreshBefore` |
+| events_status | `push`, `webhook` | None | Every subscription the caller has now, with its delivery mode, `createdAt` and `refreshBefore`. Also `now`, as an agent may not know the time |
 | events_unsubscribe | `push`, `webhook` | The name and arguments subscribed with | A confirmation, or an error when there is no such subscription |
 | events_read_by_id | `push`, `webhook` | The id from a notification | The stored event |
 
@@ -140,7 +140,7 @@ const bridge = createEventsBridge({
 
 // What events_subscribe, events_status, events_read_by_id and events_unsubscribe do for an agent.
 const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
-const { subscriptions } = await bridge.status(authInfo) // only the caller's own
+const { now, subscriptions } = await bridge.status(authInfo) // only the caller's own
 await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
