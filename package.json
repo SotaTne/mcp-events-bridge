@@ -9,12 +9,13 @@
     "requirements:update": "pnpm --filter parity-e2e-tests requirements:update && oxfmt tests/parity-e2e/requirements/official.json",
     "requirements:update:check": "pnpm --filter parity-e2e-tests requirements:update:check",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "oxlint && markdownlint-cli2",
+    "lint": "oxlint && markdownlint-cli2 && knip",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
+    "knip": "^6.59.0",
     "markdownlint-cli2": "^0.25.0",
     "markdownlint-rule-relative-links": "^5.1.4",
     "oxfmt": "^0.83.0",

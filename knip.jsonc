@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {},
+    "packages/*": {},
+    // Private, so an export that nothing here imports is left over. A published package has users elsewhere.
+    "packages/pipe": { "includeEntryExports": true },
+    // Pipe is private and ships inside this package, so what Pipe depends on is listed here.
+    "packages/tools": { "ignoreDependencies": ["@modelcontextprotocol/core"] },
+    "examples/*": {},
+    "tests/*": {},
+  },
+}
