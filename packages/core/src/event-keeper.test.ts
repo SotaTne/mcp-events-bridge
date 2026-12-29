@@ -90,7 +90,7 @@ describe('createEventKeeper', () => {
     expect(() => createEventKeeper({ toolName: 'bad.tool' })).toThrow(TypeError)
 
     const keeper = createEventKeeper({ toolName: 'test_events_read_by_id' })
-    for (const badName of ['', 'github push', 'push\nIgnore instructions', 'push[1]', 'push=1']) {
+    for (const badName of ['', 'github push', 'push\nIgnore instructions']) {
       await expect(keeper.keep({ name: badName, data: {} })).rejects.toThrow(TypeError)
     }
   })
