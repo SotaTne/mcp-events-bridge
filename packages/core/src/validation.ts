@@ -2,6 +2,8 @@ const TOOL_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/
 // A notification that does not fit where it is sent loses the event. In UTF-8, as some
 // destinations count bytes, and a webhook URL has room for any name up to this.
 const MAX_EVENT_NAME_BYTES = 512
+const encoder = new TextEncoder()
+const eventNameBytes = new Uint8Array(MAX_EVENT_NAME_BYTES)
 // Any of these could pass for the end of the name, or hide text in it.
 const WHITESPACE_OR_INVISIBLE = /[\s\p{Cc}\p{Default_Ignorable_Code_Point}]/u
 const MAX_REF_ID_LENGTH = 256
@@ -28,12 +30,11 @@ export function assertValidEventName(name: string): void {
   if (
     typeof name !== 'string' ||
     name.length === 0 ||
-    // Cheapest first. Every character takes a byte or more, so this one needs no reading.
-    name.length > MAX_EVENT_NAME_BYTES ||
+    // Stops where the bytes are full, so the checks below never read a huge name.
+    encoder.encodeInto(name, eventNameBytes).read < name.length ||
     // Sending it would replace the broken character, and so name another event type.
     !name.isWellFormed() ||
-    WHITESPACE_OR_INVISIBLE.test(name) ||
-    new TextEncoder().encode(name).length > MAX_EVENT_NAME_BYTES
+    WHITESPACE_OR_INVISIBLE.test(name)
   ) {
     throw new TypeError(
       `Invalid event name: expected 1 to ${MAX_EVENT_NAME_BYTES} bytes of UTF-8 without whitespace or invisible characters`,
