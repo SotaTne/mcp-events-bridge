@@ -28,6 +28,8 @@ export function assertValidEventName(name: string): void {
   if (
     typeof name !== 'string' ||
     name.length === 0 ||
+    // Cheapest first. Every character takes a byte or more, so this one needs no reading.
+    name.length > MAX_EVENT_NAME_BYTES ||
     // Sending it would replace the broken character, and so name another event type.
     !name.isWellFormed() ||
     WHITESPACE_OR_INVISIBLE.test(name) ||
