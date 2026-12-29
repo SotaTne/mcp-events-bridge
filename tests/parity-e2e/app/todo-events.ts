@@ -19,6 +19,7 @@ export interface Completions {
 
 interface TodoEventsOptions {
   mode: BridgeMode
+  createdName: string
   completions: Completions
   isStopped: () => boolean
 }
@@ -37,7 +38,7 @@ const isFor = (principal: string | null, wanted: string, { owner, project }: Tod
 /** The events a todo server offers: who gets which, and from where. */
 export function registerTodoEvents(
   events: EventsExtension,
-  { mode, completions, isStopped }: TodoEventsOptions,
+  { mode, createdName, completions, isStopped }: TodoEventsOptions,
 ) {
   const emitted = {
     ...common,
@@ -45,7 +46,7 @@ export function registerTodoEvents(
     match: (ctx: { principal: string | null }, event: { data: Todo }, args: { project: string }) =>
       isFor(ctx.principal, args.project, event.data),
   }
-  const created = events.registerEvent('todo.created', {
+  const created = events.registerEvent(createdName, {
     ...emitted,
     description: 'A todo was created.',
     _meta: { 'example.com/icon': 'plus' },

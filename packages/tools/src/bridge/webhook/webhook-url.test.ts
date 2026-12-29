@@ -40,3 +40,9 @@ it('条件が長くて、サーバーが受け付ける URL に入らなけれ�
   const long = { name: 'todo.created', arguments: { project: 'あ'.repeat(1000) } }
   await expect(webhookUrlOf('alice', long)).rejects.toThrow('arguments are too long')
 })
+
+it('一番長い名前でも、名前だけで URL からあふれることはない', async () => {
+  const target = { name: '注'.repeat(170), arguments: { project: '仕事' } }
+  const url = await webhookUrlOf('a-user-id-of-36-characters-like-uuid', target)
+  expect(subscriptionOf(url).target).toEqual(target)
+})

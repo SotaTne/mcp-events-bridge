@@ -97,6 +97,20 @@ compare(
 )
 
 compare(
+  '日本語の長い名前の種類も使える',
+  { modes: ['poll', 'push', 'webhook'], because: '仕様は名前の文字も長さも決めていない' },
+  async ({ mode, connect }) => {
+    const createdName = `やること.${'作成'.repeat(80)}`
+    const server = startServer({ mode, createdName })
+    const agent = await connect(server)
+    await agent.subscribe(createdName)
+    await server.create('牛乳')
+    expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
+    expect(await agent.events()).toMatchObject([{ name: createdName }])
+  },
+)
+
+compare(
   '条件をヘッダーにも写す種類を、日本語や記号でも使える',
   { modes: ['poll', 'push', 'webhook'], meets: ['events:mcp-param'] },
   async ({ mode, connect }) => {

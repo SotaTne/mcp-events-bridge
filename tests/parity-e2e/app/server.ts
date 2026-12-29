@@ -22,6 +22,8 @@ interface ServerOptions {
   webhookTtlMs?: number
   /** How many subscriptions the server takes. Each user gets a quarter. */
   maxSubscriptions?: number
+  /** What the type of the events from `create` is called. */
+  createdName?: string
   /** False for a server that does not know MCP Events. */
   offersEvents?: boolean
 }
@@ -41,6 +43,7 @@ export function startServer({
   mode,
   webhookTtlMs = 600_000,
   maxSubscriptions,
+  createdName = 'todo.created',
   offersEvents = true,
 }: ServerOptions) {
   // What outlives a process.
@@ -109,6 +112,7 @@ export function startServer({
 
     const { created, viewed, completed } = registerTodoEvents(events, {
       mode,
+      createdName,
       completions,
       isStopped: () => stopped,
     })
