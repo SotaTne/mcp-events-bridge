@@ -16,6 +16,7 @@ interface Subscription {
   readonly principal: string
   readonly target: SubscriptionTarget
   readonly stream: PushStream
+  readonly createdAt: Date
   /** All that renewing changes. The stream stays open, and uses these when it reconnects. */
   authInfo: AuthInfo | undefined
 }
@@ -69,7 +70,7 @@ export function createPushSubscriber({
       ...params,
       onGap: () => reportGap({ principal, ...target }),
     })
-    return Object.assign(starting, { stream })
+    return Object.assign(starting, { stream, createdAt: new Date() })
   }
 
   async function deliverEvents(subscription: Subscription): Promise<void> {
@@ -108,9 +109,10 @@ export function createPushSubscriber({
   async function subscriptionsOf(principal: string): Promise<CurrentSubscription[]> {
     return Array.from(subscriptions.values())
       .filter((it) => it.principal === principal && !isExpired(it.authInfo))
-      .map(({ target, authInfo }) => ({
+      .map(({ target, createdAt, authInfo }) => ({
         ...target,
         delivery: 'push',
+        createdAt,
         expiresAt: expiryOf(authInfo),
       }))
   }

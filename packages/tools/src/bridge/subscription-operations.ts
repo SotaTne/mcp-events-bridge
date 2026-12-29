@@ -13,6 +13,7 @@ import type {
 /** A subscription that still gets events. */
 export interface CurrentSubscription extends SubscriptionTarget {
   delivery: SubscriptionsStatus['subscriptions'][number]['delivery']
+  createdAt: Date
   expiresAt: Date | null
 }
 
@@ -66,11 +67,13 @@ export function createSubscriptionOperations({
       const principal = await requirePrincipal(authInfo)
       const subscriptions = await subscriber.subscriptionsOf(principal, authInfo)
       return {
-        subscriptions: subscriptions.map(({ name, arguments: args = {}, delivery, expiresAt }) => ({
+        now: new Date().toISOString(),
+        subscriptions: subscriptions.map(({ name, arguments: args = {}, ...rest }) => ({
           name,
           arguments: args,
-          delivery,
-          refreshBefore: refreshBeforeOf(expiresAt),
+          delivery: rest.delivery,
+          createdAt: rest.createdAt.toISOString(),
+          refreshBefore: refreshBeforeOf(rest.expiresAt),
         })),
       }
     },

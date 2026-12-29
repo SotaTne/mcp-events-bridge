@@ -63,7 +63,7 @@ it('webhook は、購読した Worker とは別の Worker に届いても読め�
   expect(await first('notified')).toEqual([])
 
   await second('unsubscribe')
-  expect(await first('status')).toEqual({ subscriptions: [] })
+  expect(await first('status')).toMatchObject({ subscriptions: [] })
   await first('create?title=解除した後')
   expect(await first('notified')).toEqual([])
 })
@@ -82,7 +82,7 @@ it('push は、Durable Object の中で購読して読め、解除すると止�
   await vi.waitFor(async () => expect(await titles()).toEqual(['牛乳']))
 
   await server('unsubscribe')
-  expect(await server('status')).toEqual({ subscriptions: [] })
+  expect(await server('status')).toMatchObject({ subscriptions: [] })
   await server('create?title=解除した後')
   // 購読し直した後のものが届けば、解除した後のものは、もう届かない。
   await server('subscribe')

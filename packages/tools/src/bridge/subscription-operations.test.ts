@@ -1,6 +1,6 @@
 import { createMemoryStore } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import { createSubscriptionOperations, type Subscriber } from './subscription-operations'
 import type { SubscriptionOptions } from './types'
@@ -69,17 +69,33 @@ it('いつまでに購読し直すかを答える。終わりがなければ nul
   })
 })
 
-it('今ある購読と、それぞれの届き方と、いつまでに購読し直すかを答える', async () => {
+it('今ある購読と、それぞれの届き方と、いつ始まり、いつまでに購読し直すかを、今の時刻と一緒に答える', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-01-01T00:50:00Z') })
+  onTestFinished(() => void vi.useRealTimers())
+  const now = '2026-01-01T00:50:00.000Z'
+  const createdAt = new Date('2026-01-01T00:00:00Z')
   const { operations, subscriptionsOf } = setUp()
-  expect(await operations.status(alice)).toEqual({ subscriptions: [] })
+  expect(await operations.status(alice)).toEqual({ now, subscriptions: [] })
   subscriptionsOf.mockResolvedValue([
-    { ...target, delivery: 'webhook', expiresAt: new Date('2026-01-01T01:00:00Z') },
-    { name: 'todo.viewed', delivery: 'push', expiresAt: null },
+    { ...target, delivery: 'webhook', createdAt, expiresAt: new Date('2026-01-01T01:00:00Z') },
+    { name: 'todo.viewed', delivery: 'push', createdAt, expiresAt: null },
   ])
   expect(await operations.status(alice)).toEqual({
+    now,
     subscriptions: [
-      { ...target, delivery: 'webhook', refreshBefore: '2026-01-01T01:00:00.000Z' },
-      { name: 'todo.viewed', arguments: {}, delivery: 'push', refreshBefore: null },
+      {
+        ...target,
+        delivery: 'webhook',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        refreshBefore: '2026-01-01T01:00:00.000Z',
+      },
+      {
+        name: 'todo.viewed',
+        arguments: {},
+        delivery: 'push',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        refreshBefore: null,
+      },
     ],
   })
 })

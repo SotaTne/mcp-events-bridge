@@ -10,7 +10,10 @@ const page = { events: [], cursor: '1' }
 const listed = { events: [] }
 const subscribed = { name: 'todo.created', refreshBefore: null }
 const current = {
-  subscriptions: [{ ...target, delivery: 'push', refreshBefore: null }],
+  now: '2026-01-01T00:50:00.000Z',
+  subscriptions: [
+    { ...target, delivery: 'push', createdAt: '2026-01-01T00:00:00.000Z', refreshBefore: null },
+  ],
 }
 const stored = { refId: 'evt_1', name: 'todo.created', data: { title: '牛乳' } }
 
@@ -109,8 +112,8 @@ describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, 
 
 it('購読したら、今ある購読をすべて答える。二重にしていれば、その場でわかる', async () => {
   const bridge = subscribing()
-  const everything = { ...target, arguments: {}, delivery: 'push', refreshBefore: null }
-  const both = { subscriptions: [everything, ...current.subscriptions] }
+  const everything = { ...current.subscriptions[0]!, arguments: {} }
+  const both = { ...current, subscriptions: [everything, ...current.subscriptions] }
   bridge.subscribe.mockImplementation(async () => {
     bridge.status.mockResolvedValue(both)
     return subscribed

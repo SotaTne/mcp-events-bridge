@@ -196,20 +196,22 @@ describe('購読の終わり', () => {
 })
 
 describe('今ある購読', () => {
-  it('本人の購読だけを、認証がいつまで続くかと一緒に答える', async () => {
+  it('本人の購読だけを、いつ始まり、認証がいつまで続くかと一緒に答える', async () => {
     const { subscribe, unsubscribe, subscriptionsOf } = setUp()
     const viewed = { name: 'todo.viewed' }
     await subscribe('alice', target, alice)
     await subscribe('alice', viewed, undefined)
     await subscribe('bob', target, alice)
+    const createdAt = new Date(now)
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T01:00:00Z') },
-      { ...viewed, delivery: 'push', expiresAt: null },
+      { ...target, delivery: 'push', createdAt, expiresAt: new Date('2026-01-01T01:00:00Z') },
+      { ...viewed, delivery: 'push', createdAt, expiresAt: null },
     ])
-    await subscribe('alice', target, signedInFor(2))
+    vi.setSystemTime(now + 60_000)
+    await subscribe('alice', target, signedInFor(2)) // 更新しても、始まりは変わらない。
     await unsubscribe('alice', viewed, alice)
     expect(await subscriptionsOf('alice', alice)).toEqual([
-      { ...target, delivery: 'push', expiresAt: new Date('2026-01-01T02:00:00Z') },
+      { ...target, delivery: 'push', createdAt, expiresAt: new Date('2026-01-01T02:00:00Z') },
     ])
   })
 
