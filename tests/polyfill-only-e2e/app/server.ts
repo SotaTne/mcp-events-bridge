@@ -76,8 +76,8 @@ export function startServer({ mode = 'webhook', stores = inMemory() }: Options =
         onError: console.error,
       }),
     /** Creates a todo. Every webhook for it has arrived by then. */
-    async create(title: string) {
-      await created.emit({ data: { title } })
+    async create(title: string, { eventId }: { eventId?: string } = {}) {
+      await created.emit({ data: { title }, ...(eventId && { eventId }) })
       await events.settled()
     },
   }

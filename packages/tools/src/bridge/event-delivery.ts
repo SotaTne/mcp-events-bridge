@@ -5,12 +5,13 @@ import type {
   SubscriptionEnd,
   SubscriptionGap,
   SubscriptionOptions,
+  SubscriptionTarget,
 } from './types'
 
 /** Where a subscriber hands what comes from the server. */
 export interface EventDelivery {
   /** Rejects only when the event could not be kept, since sending it again helps only then. */
-  deliver: (principal: string, event: EventOccurrence) => Promise<void>
+  deliver: (principal: string, target: SubscriptionTarget, event: EventOccurrence) => Promise<void>
   reportGap: (gap: SubscriptionGap) => void
   reportEnd: (end: SubscriptionEnd) => void
 }
@@ -31,8 +32,8 @@ export function createEventDelivery({
   onError,
 }: EventDeliveryOptions): EventDelivery {
   return {
-    async deliver(principal, event) {
-      const ref = await keeper.keep(principal, event)
+    async deliver(principal, target, event) {
+      const ref = await keeper.keep(principal, target, event)
       try {
         await notify(ref, { principal })
       } catch (error) {

@@ -179,6 +179,23 @@ Subscriptions live in the process that made them. They end without a report when
 
 `events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
+#### When an event comes twice
+
+The same event can come to a subscription again, for example when the server sends it twice or goes on from an older position. The bridge remembers no events, so it calls `notify` each time, but with the same `ref.id`. To tell the principal only once, remember the IDs you sent:
+
+```ts
+notify: async (ref, { principal }) => {
+  const key = `${principal}/${ref.id}`
+  if (await alreadySent(key)) return
+  await sendMessage(principal, formatEventRef(ref))
+  await rememberSent(key)
+},
+```
+
+A process that stops between the last two lines sends it once more.
+
+The ID is a hash of the principal, the event type and arguments they subscribed to, the event's `eventId` and its `data`. So an event that comes to two subscriptions has two IDs. So does one whose `data` changed, as the principal has not seen the new data.
+
 ### Subscribe by webhook
 
 With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
@@ -269,7 +286,7 @@ Whether it helps depends on how the server defines the event type:
 | `emitOnly` | They are gone with the server's memory. `onSubscriptionGap` is told, sometimes when none were missed |
 | `emitOnly` with `replay: false` | They are gone, and nobody is told. A `cursorStore` changes nothing |
 
-An event can then come twice. Its `eventId` is the same both times. Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
+An event can then [come twice](#when-an-event-comes-twice). Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
 
 Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onSubscriptionGap` is told.
 

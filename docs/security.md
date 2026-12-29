@@ -4,6 +4,8 @@
 
 Verify the incoming webhook against the original bytes using the sender's signature scheme. Map external event names to trusted labels. Use a configured tool name and a fresh, unpredictable retrieval ID; if overriding `generateId`, return an application-controlled, unpredictable ID rather than an unverified upstream webhook ID. Never interpolate issue titles, upstream IDs or payload fields into a notification.
 
+The events bridge derives its IDs from the event, its `data` included, so that the same event keeps its ID. They are no secret: whoever sees a notification and knows the rest can check a guess at the `data`. Reading takes more than the ID, as the bridge only reads the caller's own events.
+
 ## At retrieval
 
 Authenticate the caller and restrict reads to the authorized tenant and recipient. Use the same scope on write and read. In a shared service, bind the store to a verified scope per request or enforce access in the storage layer. A random ID and a tool name are insufficient proof of access.

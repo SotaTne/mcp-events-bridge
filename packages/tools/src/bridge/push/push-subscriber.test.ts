@@ -72,8 +72,8 @@ it('1 件渡せなくても、onError に伝えて、次を渡す', async () => 
   connections[0]!.server.enqueue(eventOf('2'))
   await vi.waitFor(() =>
     expect(deliver.mock.calls).toEqual([
-      ['alice', eventOf('1')],
-      ['alice', eventOf('2')],
+      ['alice', target, eventOf('1')],
+      ['alice', target, eventOf('2')],
     ]),
   )
   expect(onError.mock.calls).toEqual([[failure]])

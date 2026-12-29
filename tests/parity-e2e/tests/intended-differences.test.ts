@@ -40,6 +40,25 @@ compare(
 )
 
 compare(
+  '中身の違うイベントに同じ eventId が付いていたとき: polyfill は、捨てずにどちらも届ける',
+  {
+    modes: ['poll', 'webhook'],
+    because: '1 回多く届いても読めばわかる。捨てると、なくなったことに気づけない',
+  },
+  async ({ mode, who, connect }) => {
+    const server = startServer({ mode })
+    const agent = await connect(server)
+    await agent.subscribe('todo.created')
+    await server.create('牛乳', { eventId: '1' })
+    await server.create('卵', { eventId: '1' })
+    await server.create('パン', { eventId: '2' })
+    expect((await titlesUntil(agent, 'パン')).toSorted()).toEqual(
+      { standard: ['パン', '牛乳'], polyfill: ['パン', '牛乳', '卵'].toSorted() }[who],
+    )
+  },
+)
+
+compare(
   '購読や更新で 503 が返ったとき: polyfill は失敗を返し、もう一度頼めば届く',
   { modes: ['webhook'], because: '頼み直せば続けられるとわからないと、エージェントが諦めてしまう' },
   async ({ mode, who, connect }) => {

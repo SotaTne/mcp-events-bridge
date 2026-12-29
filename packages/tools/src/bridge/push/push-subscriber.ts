@@ -74,13 +74,13 @@ export function createPushSubscriber({
   }
 
   async function deliverEvents(subscription: Subscription): Promise<void> {
-    const { key, principal, stream } = subscription
+    const { key, principal, target, stream } = subscription
     try {
       for await (const event of stream) {
         if (isExpired(subscription.authInfo)) {
           return void endSubscription(key, { reason: 'expired' })
         }
-        await deliver(principal, event).catch(onError)
+        await deliver(principal, target, event).catch(onError)
       }
     } catch (error) {
       void endSubscription(key, { reason: 'terminated', error: error as Error })

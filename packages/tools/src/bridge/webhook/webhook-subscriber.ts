@@ -57,7 +57,7 @@ export function createWebhookSubscriber({
       const key = subscriptionKey(principal, target)
       if (verified.kind === 'event') {
         try {
-          await deliver(principal, verified.event)
+          await deliver(principal, target, verified.event)
         } catch (error) {
           onError(error as Error)
           throw error // The server sends the event again.
