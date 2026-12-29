@@ -64,7 +64,7 @@ export function createWebhookSubscriber({
         }
         await rememberCursor(key, verified.event.cursor)
       } else if (verified.kind === 'gap') {
-        reportGap(target.name)
+        reportGap({ principal, ...target })
         await rememberCursor(key, verified.cursor)
       } else {
         await forgetCursor(key)
@@ -94,7 +94,9 @@ export function createWebhookSubscriber({
     const cursor = params.cursor === undefined ? await cursorStore?.get(key) : params.cursor
     const granted = await pipeOf(authInfo).subscribeWebhook({ ...params, cursor }, { url, secret })
     // Without a cursor, the server may say so on every renewal, and tells us with a gap anyway.
-    if (cursor && granted.truncated) reportGap(params.name)
+    if (cursor && granted.truncated) {
+      reportGap({ principal, name: params.name, arguments: params.arguments })
+    }
     await rememberCursor(key, granted.cursor)
     const { refreshBefore } = granted
     return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }

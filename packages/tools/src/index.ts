@@ -13,6 +13,7 @@ export type {
   SubscribeResult,
   SubscriptionsStatus,
   SubscriptionEnd,
+  SubscriptionGap,
   SubscriptionOptions,
   SubscriptionTarget,
   WebhookOperations,

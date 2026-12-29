@@ -7,7 +7,7 @@ export interface TodoEvent {
   _meta?: unknown
 }
 
-export interface SubscriptionTarget {
+export type SubscriptionTarget = {
   name: string
   arguments: { project: string }
 }

@@ -103,6 +103,7 @@ function assembleSubscriptionOperations(
     store = createMemoryStore(),
     notify,
     onNotifyFail,
+    onSubscriptionGap,
     onSubscriptionEnd,
     webhookMasterSecret,
     webhookStore,
@@ -118,6 +119,7 @@ function assembleSubscriptionOperations(
     keeper,
     notify,
     onNotifyFail,
+    onSubscriptionGap,
     onSubscriptionEnd,
     onError,
   })
