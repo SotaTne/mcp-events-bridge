@@ -131,6 +131,8 @@ const bridge = createEventsBridge({
   store, // an EventStore; default: this process's memory
   notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
   onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),
+  onSubscriptionGap: ({ principal, name }) =>
+    sendMessage(principal, `Some ${name} events may have been missed. Check how things are now`),
   onSubscriptionEnd: ({ principal, name, reason }) => {
     if (reason === 'terminated') return sendMessage(principal, `No more ${name} events`)
   },
@@ -145,17 +147,19 @@ await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 
 Subscribing again with the same name and arguments renews the subscription: it goes on from where it was, with the new credentials. With `push` the connection stays open and uses them when it reconnects. The server is not asked again until then, so have it `terminate` the subscription of a user who loses access. If renewing fails, the call rejects and the subscription goes on as it was. Do so before `refreshBefore` to keep it. That is when the caller's credentials end, or `null` when they have no `expiresAt`.
 
-`onNotifyFail` and `onSubscriptionEnd` are both optional, and tell you different things:
+`onNotifyFail`, `onSubscriptionGap` and `onSubscriptionEnd` are optional, and tell you different things:
 
-| | `onNotifyFail` | `onSubscriptionEnd` | `onError` |
-| --- | --- | --- | --- |
-| What happened | `notify` failed for **one event** | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
-| Do more events come? | Yes | No, until the caller subscribes again | Yes, if the subscription is still there |
-| Says whose it is | Yes | Yes | No |
-| What to do | Send the `ref` again. The event is still stored | Tell the principal, if the reason calls for it | Log it |
-| When left out | The error goes to `onError` | The `error` of a `terminated` one goes to `onError` | `console.error` |
+| | `onNotifyFail` | `onSubscriptionGap` | `onSubscriptionEnd` | `onError` |
+| --- | --- | --- | --- | --- |
+| What happened | `notify` failed for **one event** | **Some events** of the subscription may have been missed | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
+| Do more events come? | Yes | Yes | No, until the caller subscribes again | Yes, if the subscription is still there |
+| Says whose it is | Yes | Yes | Yes | No |
+| What to do | Send the `ref` again. The event is still stored | Tell the principal to look at how things are now, with your other tools | Tell the principal, if the reason calls for it | Log it |
+| When left out | The error goes to `onError` | An error that says only the event type goes to `onError` | The `error` of a `terminated` one goes to `onError` | `console.error` |
 
 The bridge does not retry a notification. It waits for `onNotifyFail` before the next event, so queue a retry there rather than wait for it.
+
+`onSubscriptionGap` stands in for the `onGap` of a client that supports MCP Events. It cannot say which events were missed, and sometimes there were none. With `poll` there is no need for it: the agent sees `truncated` in the answer.
 
 `onSubscriptionEnd` runs when no more events will come. The `reason` is one of:
 
@@ -237,7 +241,7 @@ The master secret and the server's `webhookStore` both let someone send events o
 
 #### Remember how far each subscription got
 
-The server remembers the subscriptions, but not how far each one got after it restarts. MCP Events leaves that to the client. So without a `cursorStore`, events from while the server was down, or while the subscription had lapsed, are lost, and `onError` may not hear of it. Pass one to pick up where the subscription left off:
+The server remembers the subscriptions, but not how far each one got after it restarts. MCP Events leaves that to the client. So without a `cursorStore`, events from while the server was down, or while the subscription had lapsed, are lost, and `onSubscriptionGap` may not hear of it. Pass one to pick up where the subscription left off:
 
 ```ts
 const bridge = createEventsBridge({
@@ -258,11 +262,11 @@ Whether it helps depends on how the server defines the event type:
 | Event type | Events from while the server was down |
 | --- | --- |
 | With `check` | They come |
-| `emitOnly` | They are gone with the server's memory. `onError` is told that some may have been missed, sometimes when none were |
+| `emitOnly` | They are gone with the server's memory. `onSubscriptionGap` is told, sometimes when none were missed |
 | `emitOnly` with `replay: false` | They are gone, and nobody is told. A `cursorStore` changes nothing |
 
 An event can then come twice. Its `eventId` is the same both times. Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
 
-Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onError` is told.
+Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onSubscriptionGap` is told.
 
 `modes` takes either `push` or `webhook` for now, not both.

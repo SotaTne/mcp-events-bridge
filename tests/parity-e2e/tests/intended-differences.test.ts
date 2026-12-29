@@ -110,7 +110,10 @@ compare(
     if (who === 'polyfill') {
       await expect(agent.events()).rejects.toThrow('The schema changed')
       await agent.subscribe('todo.completed')
-    } else await eventually(() => expect(agent.missed()).toBe(1))
+    } else
+      await eventually(() =>
+        expect(agent.gaps()).toEqual([{ name: 'todo.completed', arguments: { project: '仕事' } }]),
+      )
     server.complete('牛乳')
     expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
   },
@@ -135,7 +138,10 @@ compare(
     if (who === 'polyfill') {
       await eventually(() => expect(agent.ended()).toBe('The schema changed'))
       await agent.subscribe('todo.completed')
-    } else await eventually(() => expect(agent.missed()).toBe(1))
+    } else
+      await eventually(() =>
+        expect(agent.gaps()).toEqual([{ name: 'todo.completed', arguments: { project: '仕事' } }]),
+      )
     server.complete('変わった後')
     expect(await titlesUntil(agent, '変わった後')).toEqual(['変わる前', '変わった後'])
   },

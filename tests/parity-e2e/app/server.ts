@@ -10,6 +10,7 @@ import {
   registerEventsTools,
   type BridgeMode,
   type SubscriptionEnd,
+  type SubscriptionGap,
 } from '@mcp-events-polyfill/tools'
 import { positionOf, registerTodoEvents, type Completions, type Todo } from './todo-events'
 
@@ -55,6 +56,7 @@ export function startServer({
   const told = {
     notified: [] as { id: string; principal: string }[],
     errors: [] as Error[],
+    gaps: [] as SubscriptionGap[],
     ends: [] as SubscriptionEnd[],
   }
   /** Where the clients that support MCP Events take webhooks, by origin. */
@@ -91,6 +93,7 @@ export function startServer({
         delete: async (key) => void cursors.delete(key),
       },
       notify: (ref, { principal }) => void told.notified.push({ id: ref.id, principal }),
+      onSubscriptionGap: (gap) => void told.gaps.push(gap),
       onSubscriptionEnd: (end) => void told.ends.push(end),
       onError: (error) => void told.errors.push(error),
     })

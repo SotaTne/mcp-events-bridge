@@ -72,6 +72,13 @@ export interface SubscriptionOptions {
     failed: { principal: string; ref: EventRef },
   ) => void | Promise<void>
   /**
+   * Some events of a subscription may have been missed, for example because the server restarted.
+   * Which ones, nobody can tell, and sometimes there were none. The subscription goes on, unlike
+   * after `onSubscriptionEnd`. Tell the principal from here to look at how things are now.
+   * Default: an error that names only the event type goes to `onError`.
+   */
+  onSubscriptionGap?: (gap: SubscriptionGap) => void | Promise<void>
+  /**
    * A subscription made through this bridge ended, so no more events come. A single failed
    * notification does not end one: see `onNotifyFail`. Tell the principal from here if
    * `reason` calls for it. Reconnecting and renewing do not count as an end. Default: the
@@ -81,6 +88,10 @@ export interface SubscriptionOptions {
    * use the bridge, and nothing in it tells the two apart, so it cannot know whom to tell.
    */
   onSubscriptionEnd?: (end: SubscriptionEnd) => void | Promise<void>
+}
+
+export interface SubscriptionGap extends SubscriptionTarget {
+  principal: string
 }
 
 export interface SubscriptionEnd extends SubscriptionTarget {

@@ -194,11 +194,11 @@ describe('サーバーから届いたもの', () => {
     expect(cursorStore.current()).toBe('4')
   })
 
-  it('抜けたという知らせは、どの種類かを伝える', async () => {
+  it('抜けたという知らせは、誰のどの購読かを伝える', async () => {
     const { subscribe, send, reportGap } = setUp()
     await subscribe('alice', target, alice)
     await send(gap)
-    expect(reportGap.mock.calls).toEqual([['todo.created']])
+    expect(reportGap.mock.calls).toEqual([[{ principal: 'alice', ...target }]])
   })
 
   it('終わったという知らせは、誰のどの購読かを、理由とともに伝える', async () => {
@@ -303,7 +303,7 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
 
 // 位置を頼まない更新では、サーバーは毎回「抜けた」と答えることがある。本当に抜けたら、別に知らせが届く。
 it.each([
-  ['頼んだ位置からの分がもうなければ、抜けたと伝える', '2', [['todo.created']]],
+  ['頼んだ位置からの分がもうなければ、抜けたと伝える', '2', [[{ principal: 'alice', ...target }]]],
   ['位置を頼んでいなければ、伝えない', undefined, []],
 ])('%s', async (_, cursor, expected) => {
   const { subscribe, subscribeWebhook, reportGap } = setUp()

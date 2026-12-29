@@ -65,7 +65,10 @@ export function createPushSubscriber({
       }
       return starting.authInfo
     })
-    const stream = await pipe.subscribePush({ ...params, onGap: () => reportGap(params.name) })
+    const stream = await pipe.subscribePush({
+      ...params,
+      onGap: () => reportGap({ principal, ...target }),
+    })
     return Object.assign(starting, { stream })
   }
 

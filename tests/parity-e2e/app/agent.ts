@@ -7,6 +7,11 @@ export interface TodoEvent {
   _meta?: unknown
 }
 
+export type SubscriptionTarget = {
+  name: string
+  arguments: { project: string }
+}
+
 export interface SubscribeOptions {
   project?: string
   cursor?: string
@@ -24,8 +29,8 @@ export interface Agent {
   renew(): Promise<void>
   /** Everything received so far. */
   events(): Promise<TodoEvent[]>
-  /** How often the agent, or the application for it, heard that events may have been missed. */
-  missed(): number
+  /** The subscriptions of which the agent, or the application for it, heard that events may have been missed. */
+  gaps(): SubscriptionTarget[]
   /** Why the subscription ended, once it has. */
   ended(): string | undefined
 }

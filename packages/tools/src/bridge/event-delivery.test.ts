@@ -2,7 +2,7 @@ import { createMemoryStore } from '@mcp-events-polyfill/core'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
-import type { SubscriptionEnd } from './types'
+import type { SubscriptionEnd, SubscriptionGap } from './types'
 
 const event = {
   eventId: 'upstream_1',
@@ -81,12 +81,38 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
   })
 })
 
-it('reportGap: 取りこぼしたかもしれないことを onError に伝える', () => {
-  const { reportGap, onError } = setUp()
-  reportGap('todo.created')
-  expect(onError.mock.calls).toMatchObject([
-    [{ message: 'Some todo.created events may have been missed' }],
-  ])
+describe('reportGap: イベントが抜けたかもしれないことを伝える', () => {
+  const gap: SubscriptionGap = {
+    principal: 'alice',
+    name: 'todo.created',
+    arguments: { project: '仕事' },
+  }
+
+  it('誰のどの購読かを onSubscriptionGap に伝え、同じことを onError には伝えない', () => {
+    const onSubscriptionGap = vi.fn()
+    const { reportGap, onError } = setUp({ onSubscriptionGap })
+    reportGap(gap)
+    expect(onSubscriptionGap.mock.calls).toEqual([[gap]])
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('onSubscriptionGap がなければ、onError に伝える', () => {
+    const { reportGap, onError } = setUp()
+    reportGap(gap)
+    expect(onError.mock.calls).toMatchObject([
+      [{ message: 'Some todo.created events may have been missed' }],
+    ])
+  })
+
+  it('onSubscriptionGap の失敗は onError に伝える', async () => {
+    const { reportGap, onError } = setUp({
+      onSubscriptionGap() {
+        throw nextFailure
+      },
+    })
+    reportGap(gap)
+    await vi.waitFor(() => expect(onError.mock.calls).toEqual([[nextFailure]]))
+  })
 })
 
 describe('reportEnd: 購読の終わりを伝える', () => {
