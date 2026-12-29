@@ -4,7 +4,7 @@ import {
   type EventSubscription,
 } from '@modelcontextprotocol/client/ext/events'
 import { vi } from 'vitest'
-import { authOf, type Agent, type TodoEvent } from './agent'
+import { authOf, type Agent, type SubscriptionTarget, type TodoEvent } from './agent'
 import { PROJECT, type TodoServer } from './server'
 
 /** An agent whose client supports MCP Events, as the SDK does it. */
@@ -30,7 +30,7 @@ export async function connectStandardAgent(server: TodoServer, user = 'alice'): 
 
   const received: TodoEvent[] = []
   const subscriptions = new Map<string, EventSubscription>()
-  let missed = 0
+  const gaps: SubscriptionTarget[] = []
   let ended: string | undefined
 
   async function receive(subscription: EventSubscription) {
@@ -48,11 +48,11 @@ export async function connectStandardAgent(server: TodoServer, user = 'alice'): 
       return (await events.list()).events
     },
     async subscribe(name, { project = PROJECT, ...position } = {}) {
+      const target = { name, arguments: { project } }
       const subscription = await events.subscribe({
-        name,
-        arguments: { project },
+        ...target,
         delivery: server.mode,
-        onGap: () => void (missed += 1),
+        onGap: () => void gaps.push(target),
         ...position,
       })
       subscriptions.set(name, subscription)
@@ -68,7 +68,7 @@ export async function connectStandardAgent(server: TodoServer, user = 'alice'): 
       await vi.waitUntil(() => count() > before, { timeout: 5000 })
     },
     events: async () => received,
-    missed: () => missed,
+    gaps: () => gaps,
     ended: () => ended,
   }
 }

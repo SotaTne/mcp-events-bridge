@@ -80,11 +80,11 @@ it('1 件渡せなくても、onError に伝えて、次を渡す', async () => 
   expect(reportEnd).not.toHaveBeenCalled()
 })
 
-it('サーバーが抜けたと言えば、どの種類かを伝える', async () => {
+it('サーバーが抜けたと言えば、誰のどの購読かを伝える', async () => {
   const { subscribe, connections, reportGap } = setUp()
   await subscribe('alice', target, alice)
   connections[0]!.params.onGap!('cursor')
-  expect(reportGap.mock.calls).toEqual([['todo.created']])
+  expect(reportGap.mock.calls).toEqual([[{ principal: 'alice', ...target }]])
 })
 
 describe('同じ内容で購読し直す', () => {

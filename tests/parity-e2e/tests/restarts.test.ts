@@ -15,7 +15,7 @@ compare(
     server.dropConnections()
     await server.create('切れている間')
     expect(await titlesUntil(agent, '切れている間')).toEqual(['切れる前', '切れている間'])
-    expect(agent.missed()).toBe(0)
+    expect(agent.gaps()).toEqual([])
     expect(agent.ended()).toBeUndefined()
   },
 )
@@ -31,7 +31,9 @@ compare(
     await server.start()
     await server.create('再起動の後')
     expect(await titlesUntil(agent, '再起動の後')).toEqual(['再起動の後'])
-    await eventually(() => expect(agent.missed()).toBe(1))
+    await eventually(() =>
+      expect(agent.gaps()).toEqual([{ name: 'todo.created', arguments: { project: '仕事' } }]),
+    )
   },
 )
 
@@ -48,10 +50,12 @@ compare(
     await server.start()
     server.setNetworkDown(false)
     await agent.renew()
-    await eventually(() => expect(agent.missed()).toBe(1))
+    await eventually(() =>
+      expect(agent.gaps()).toEqual([{ name: 'todo.created', arguments: { project: '仕事' } }]),
+    )
     await server.create('再起動の後')
     expect(await titlesUntil(agent, '再起動の後')).toEqual(['再起動の後'])
-    expect(agent.missed()).toBe(1)
+    expect(agent.gaps()).toEqual([{ name: 'todo.created', arguments: { project: '仕事' } }])
   },
 )
 
@@ -68,7 +72,9 @@ compare(
     await server.create('大'.repeat(100_000))
     await server.create('普通')
     expect(await titlesUntil(agent, '普通')).toEqual(['普通'])
-    await eventually(() => expect(agent.missed()).toBe(1))
+    await eventually(() =>
+      expect(agent.gaps()).toEqual([{ name: 'todo.created', arguments: { project: '仕事' } }]),
+    )
   },
 )
 
@@ -86,7 +92,7 @@ compare(
     await server.start()
     await agent.renew()
     expect(await titlesUntil(agent, '止まっていた間')).toEqual(['止まる前', '止まっていた間'])
-    expect(agent.missed()).toBe(0)
+    expect(agent.gaps()).toEqual([])
   },
 )
 

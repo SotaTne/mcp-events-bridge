@@ -14,7 +14,7 @@ compare(
     await titlesUntil(agent, '2')
     // webhook の順番は決まっていない。
     expect((await titlesUntil(agent, '3')).toSorted()).toEqual(['2', '3'])
-    expect(agent.missed()).toBe(0)
+    expect(agent.gaps()).toEqual([])
   },
 )
 
@@ -42,7 +42,7 @@ compare(
     const agent = await connect(server)
     await agent.subscribe('todo.completed', { cursor: server.positionAfter(0), maxAgeMs: 60_000 })
     expect(await titlesUntil(agent, '今')).toEqual(['今'])
-    expect(agent.missed()).toBe(1)
+    expect(agent.gaps()).toEqual([{ name: 'todo.completed', arguments: { project: '仕事' } }])
   },
 )
 
@@ -56,6 +56,23 @@ compare(
     const agent = await connect(server)
     await agent.subscribe('todo.completed', { cursor: server.positionAfter(0) })
     expect(await titlesUntil(agent, '3')).toEqual(['3'])
-    expect(agent.missed()).toBe(1)
+    expect(agent.gaps()).toEqual([{ name: 'todo.completed', arguments: { project: '仕事' } }])
+  },
+)
+
+compare(
+  '抜けたと知らせるのは、抜けた購読についてだけ',
+  { modes: ['poll', 'push', 'webhook'], because: 'どれが抜けたかわからないと、確かめ直せない' },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode })
+    for (const title of ['1', '2', '3']) server.complete(title, { project: '家事' })
+    server.forgetCompleted(2)
+    const [alice, bob] = await Promise.all([connect(server, 'alice'), connect(server, 'bob')])
+    await Promise.all([alice.subscribe('todo.created'), bob.subscribe('todo.completed')])
+    const cursor = server.positionAfter(0)
+    await alice.subscribe('todo.completed', { project: '家事', cursor })
+    await titlesUntil(alice, '3')
+    expect(alice.gaps()).toEqual([{ name: 'todo.completed', arguments: { project: '家事' } }])
+    expect(bob.gaps()).toEqual([])
   },
 )

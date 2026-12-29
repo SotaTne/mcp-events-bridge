@@ -16,7 +16,7 @@ compare(
     await agent.subscribe('todo.created')
     await server.create('後')
     expect(await titlesUntil(agent, '後')).toEqual(['後'])
-    expect(agent.missed()).toBe(0)
+    expect(agent.gaps()).toEqual([])
   },
 )
 

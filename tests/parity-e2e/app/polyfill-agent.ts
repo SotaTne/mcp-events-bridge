@@ -1,5 +1,11 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { authOf, type Agent, type SubscribeOptions, type TodoEvent } from './agent'
+import {
+  authOf,
+  type Agent,
+  type SubscribeOptions,
+  type SubscriptionTarget,
+  type TodoEvent,
+} from './agent'
 import { PROJECT, type TodoServer } from './server'
 
 interface PolledPage {
@@ -32,12 +38,12 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
     title: data.title,
     ...(_meta !== undefined && { _meta }),
   })
-  const targets = new Map<string, { name: string; arguments: { project: string } }>()
+  const targets = new Map<string, SubscriptionTarget>()
 
   /** Polls each event type until nothing is left, as the tool's description says to. */
   function createPolling() {
     const positions = new Map<string, { cursor: string | null; maxAgeMs?: number }>()
-    let truncations = 0
+    const gaps: SubscriptionTarget[] = []
     let refused: string | undefined
 
     async function pollAll(name: string) {
@@ -49,7 +55,7 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
       })
       refused = undefined
       received.push(...page.events.map(toEvent))
-      if (page.truncated) truncations += 1
+      if (page.truncated) gaps.push(targets.get(name)!)
       positions.set(name, { cursor: page.cursor, ...age })
       if (page.hasMore) await pollAll(name)
     }
@@ -65,7 +71,7 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
         for (const name of positions.keys()) await pollAll(name)
         return received
       },
-      missed: () => truncations,
+      gaps: () => gaps,
       /** There is nothing to end. The agent learns it from a poll that is refused. */
       ended: () => refused,
     }
@@ -94,8 +100,10 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
         }
         return received
       },
-      missed: () =>
-        server.told.errors.filter(({ message }) => message.includes('may have been missed')).length,
+      gaps: () =>
+        server.told.gaps
+          .filter(({ principal }) => principal === user)
+          .map(({ name, arguments: args }) => ({ name, arguments: args }) as SubscriptionTarget),
       ended() {
         const end = server.told.ends.find(({ principal }) => principal === user)
         return end && (end.error?.message ?? end.reason)
