@@ -51,7 +51,11 @@ export function createEventKeeperByPrincipal(store: BridgeEventStore): EventKeep
   }
 }
 
-/** Encoded, so that neither part can reach outside the principal's keys. */
+/**
+ * Where the store has an event. The principal is in it because an agent may read any ID it likes:
+ * someone else's then leads to nothing. Encoded, because an ID such as `../alice/evt_1` would
+ * otherwise get out of the principal's place in a store that takes keys for paths.
+ */
 const keyOf = (principal: string, id: string) =>
   `${encodeURIComponent(principal)}/${encodeURIComponent(id)}`
 
