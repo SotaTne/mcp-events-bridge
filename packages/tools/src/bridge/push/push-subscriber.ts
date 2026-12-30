@@ -56,9 +56,9 @@ export function createPushSubscriber({
     subscriptions.delete(key)
     const { recipient, target, stream } = subscription
     const closing = stream.cancel().catch(onError)
-    // Someone whose credentials expired can sign in again and go on. Forgotten before the report,
-    // so that the application can subscribe from there.
-    if (cause.reason !== 'expired') await cursors.forget(key)
+    // Not when the credentials expired, as one can sign in again and go on. Before the report, so
+    // that the application can subscribe from there.
+    if (cause.reason === 'terminated') await cursors.forget(key)
     void reportEnd({ ...recipient, ...target, ...cause })
     await closing
   }
@@ -144,13 +144,11 @@ export function createPushSubscriber({
   function unsubscribe(recipient: Recipient, target: SubscriptionTarget): Promise<boolean> {
     const key = subscriptionKey(recipient, target)
     return inTurn(key, async () => {
-      if (!subscriptions.has(key)) {
-        // One of a process that stopped may have left its cursor.
-        await cursors.forget(key)
-        return false
-      }
+      const existed = subscriptions.has(key)
       await endSubscription(key, { reason: 'unsubscribed' })
-      return true
+      // Even if it went with its process, as its cursor may still be there.
+      await cursors.forget(key)
+      return existed
     })
   }
 

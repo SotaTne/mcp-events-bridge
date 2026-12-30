@@ -313,11 +313,15 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     expect(cursorStore.current()).toBeNull()
   })
 
-  it('終わったと伝えられた所から購読し直すと、今から始まる', async () => {
-    const { subscribe, connections, reportEnd } = setUp({ cursorStore: createCursorStore() })
+  it.each<[string, (app: SetUp) => unknown]>([
+    ['サーバーが終わらせた', ({ connections }) => connections[0]!.server.error(failure)],
+    ['本人が解除した', ({ unsubscribe }) => unsubscribe(aliceOnCodex, target, alice)],
+  ])('%sと伝えられた所から購読し直すと、今から始まる', async (_, end) => {
+    const app = setUp({ cursorStore: createCursorStore() })
+    const { subscribe, connections, reportEnd } = app
     reportEnd.mockImplementation(async () => void (await subscribe(aliceOnCodex, target, alice)))
     await subscribe(aliceOnCodex, target, alice)
-    connections[0]!.server.error(failure)
+    await end(app)
     await vi.waitFor(() => expect(connections).toHaveLength(2))
     expect(connections[1]!.params.cursor).toBeNull()
   })
