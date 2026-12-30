@@ -20,6 +20,21 @@ compare(
   },
 )
 
+// 生存確認の合図が 3 回分途絶えると、SDK は切れたと考えてつなぎ直す。
+compare(
+  'イベントがしばらく来なくても、つなぎ直さずに待ち、次のイベントが届く',
+  { modes: ['push'], meets: ['events:push:heartbeat-grant'] },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode, heartbeatMs: 500 })
+    const agent = await connect(server)
+    await agent.subscribe('todo.created')
+    await wait(3000)
+    await server.create('牛乳')
+    expect(await titlesUntil(agent, '牛乳')).toEqual(['牛乳'])
+    expect(server.requestCount('events/stream')).toBe(1)
+  },
+)
+
 compare(
   '再起動の後も、購読し直さずに届く',
   { modes: ['webhook'], meets: ['typescript:events:store:restart'] },

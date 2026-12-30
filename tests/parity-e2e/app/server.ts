@@ -26,6 +26,8 @@ interface ServerOptions {
   webhookTtlMs?: number
   /** How many subscriptions the server takes. Each user gets a quarter. */
   maxSubscriptions?: number
+  /** How often the server says on a quiet push stream that it is still there. */
+  heartbeatMs?: number
   /** What the type of the events from `create` is called. */
   createdName?: string
   /** False for a server that does not know MCP Events. */
@@ -48,6 +50,7 @@ export function startServer({
   mode,
   webhookTtlMs = 600_000,
   maxSubscriptions,
+  heartbeatMs,
   createdName = 'todo.created',
   offersEvents = true,
 }: ServerOptions) {
@@ -119,6 +122,7 @@ export function startServer({
       checkIntervalMs: 10,
       webhookTtlMs,
       maxSubscriptions,
+      ...(heartbeatMs && { heartbeatMs }),
       webhookStore,
       webhookRetryDelaysMs: [1],
       webhookSender: async (request) =>
