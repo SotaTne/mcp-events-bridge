@@ -167,7 +167,7 @@ compare(
 )
 
 compare(
-  'サーバーが再起動したとき: polyfill の購読は一緒に消え、購読し直せば届く',
+  'サーバーが再起動したとき: polyfill の購読は一緒に消え、購読し直せば続きから届く',
   { modes: ['push'], because: 'push の購読はメモリにだけある。消えた後に始め直せないと困る' },
   async ({ mode, who, connect }) => {
     const server = startServer({ mode })
@@ -175,13 +175,14 @@ compare(
     await agent.subscribe('todo.created')
     server.stop()
     await server.start()
+    await server.create('再起動の後')
     if (who === 'polyfill') {
-      await server.create('再起動の後')
       expect(await agent.events()).toEqual([])
       await agent.subscribe('todo.created')
-    } else await eventually(() => expect(server.requestCount('events/stream')).toBe(2))
-    await wait(50)
+    }
+    await titlesUntil(agent, '再起動の後')
     await server.create('その後')
-    expect(await titlesUntil(agent, 'その後')).toEqual(['その後'])
+    expect(await titlesUntil(agent, 'その後')).toEqual(['再起動の後', 'その後'])
+    expect(agent.gaps()).toEqual([{ name: 'todo.created', arguments: { project: '仕事' } }])
   },
 )

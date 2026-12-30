@@ -80,7 +80,7 @@ compare(
 
 compare(
   '止まっていた間の分が、更新で届く',
-  { modes: ['webhook'], meets: ['typescript:events:store:restart'] },
+  { modes: ['push', 'webhook'], meets: ['typescript:events:store:restart'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)

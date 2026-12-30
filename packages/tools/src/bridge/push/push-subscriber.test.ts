@@ -3,6 +3,7 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EventDelivery } from '../event-delivery'
+import type { CursorStore } from '../types'
 import { createPushSubscriber } from './push-subscriber'
 
 const now = Date.parse('2026-01-01T00:00:00Z')
@@ -28,8 +29,19 @@ const eventOf = (title: string): EventOccurrence => ({
   cursor: null,
 })
 
+/** Remembers one cursor, as every test here has one subscription at most. */
+function createCursorStore(cursor: string | null = null) {
+  let current = cursor
+  return {
+    get: vi.fn<CursorStore['get']>(async () => current),
+    put: vi.fn<CursorStore['put']>(async (_, next) => void (current = next)),
+    delete: vi.fn<CursorStore['delete']>(async () => void (current = null)),
+    current: () => current,
+  }
+}
+
 /** A server that opens a stream for each request. The test sends on it, or breaks it. */
-function setUp() {
+function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
   const connections: {
     /** What the pipe asks before each request, so also when it reconnects. */
     authInfoNow: () => AuthInfo | undefined
@@ -47,7 +59,7 @@ function setUp() {
         const events = new ReadableStream<EventOccurrence>({ start: (it) => void (server = it) })
         const cancel = vi.fn(async () => {})
         connections.push({ authInfoNow, params, server, cancel })
-        return Object.assign(events.values(), { cursor: null, cancel })
+        return Object.assign(events.values(), { cursor: '3', cancel })
       },
     }) as Partial<EventPipe> as EventPipe
   const told = {
@@ -56,7 +68,12 @@ function setUp() {
     reportEnd: vi.fn<EventDelivery['reportEnd']>(async () => {}),
     onError: vi.fn(),
   }
-  return { ...told, ...createPushSubscriber({ pipeOf, ...told }), subscribePush, connections }
+  return {
+    ...told,
+    ...createPushSubscriber({ pipeOf, cursorStore, ...told }),
+    subscribePush,
+    connections,
+  }
 }
 
 beforeEach(() => {
@@ -197,6 +214,136 @@ describe('購読の終わり', () => {
     expect(reportEnd).not.toHaveBeenCalled()
     await subscribe(aliceOnCodex, target, alice)
     expect(connections).toHaveLength(1)
+  })
+})
+
+describe('cursorStore: どこまで届いたかを覚える', () => {
+  type SetUp = ReturnType<typeof setUp>
+  const milk = { ...eventOf('牛乳'), cursor: '5' }
+
+  it.each<[string, { cursor?: string | null }, string | null]>([
+    ['何も言わなければ、覚えた位置', {}, '5'],
+    ['位置を言えば、そこ', { cursor: '2' }, '2'],
+    ['null なら、今', { cursor: null }, null],
+  ])('どこから始めるか: %s', async (_, position, expected) => {
+    const { subscribe, connections } = setUp({ cursorStore: createCursorStore('5') })
+    await subscribe(aliceOnCodex, { ...target, ...position }, alice)
+    expect(connections[0]!.params.cursor).toBe(expected)
+  })
+
+  it('覚える場所は購読ごとに違い、読むのも書くのも消すのも同じ場所', async () => {
+    const cursorStore = createCursorStore()
+    const { subscribe, unsubscribe } = setUp({ cursorStore })
+    await subscribe(aliceOnCodex, target, alice)
+    await unsubscribe(aliceOnCodex, target, alice)
+    const [key] = cursorStore.get.mock.calls[0]!
+    expect(cursorStore.put.mock.calls).toEqual([[key, '3']])
+    expect(cursorStore.delete.mock.calls).toEqual([[key]])
+    await subscribe(bobOnCodex, target, alice)
+    expect(cursorStore.get.mock.lastCall![0]).not.toBe(key)
+  })
+
+  it.each<[string, (app: SetUp) => unknown, string | null]>([
+    ['始まった位置を覚える', () => {}, '3'],
+    ['イベントの位置を覚える', ({ connections }) => connections[0]!.server.enqueue(milk), '5'],
+    [
+      '位置のないイベントでは変えない',
+      ({ connections }) => connections[0]!.server.enqueue({ ...milk, cursor: null }),
+      '3',
+    ],
+    [
+      '渡せなかったイベントの位置は覚えない',
+      ({ connections, deliver }) => {
+        deliver.mockRejectedValue(failure)
+        connections[0]!.server.enqueue(milk)
+      },
+      '3',
+    ],
+    [
+      '認証が切れて届けなかったイベントの位置は覚えず、続きから始められるようにする',
+      ({ connections }) => {
+        vi.setSystemTime(now + 3600_000)
+        connections[0]!.server.enqueue(milk)
+      },
+      '3',
+    ],
+    [
+      'サーバーが終わらせたら忘れる',
+      ({ connections }) => connections[0]!.server.error(failure),
+      null,
+    ],
+    ['解除したら忘れる', ({ unsubscribe }) => unsubscribe(aliceOnCodex, target, alice), null],
+  ])('%s', async (_, happen, expected) => {
+    const cursorStore = createCursorStore()
+    const app = setUp({ cursorStore })
+    await app.subscribe(aliceOnCodex, target, alice)
+    await happen(app)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(cursorStore.current()).toBe(expected)
+  })
+
+  // イベントが長く来ないと、store の期限で消えていることがある。
+  it('更新すると、位置を覚え直す', async () => {
+    const cursorStore = createCursorStore()
+    const { subscribe } = setUp({ cursorStore })
+    await subscribe(aliceOnCodex, target, alice)
+    await cursorStore.delete('')
+    await subscribe(aliceOnCodex, target, alice)
+    expect(cursorStore.current()).toBe('3')
+  })
+
+  it('イベントを渡している途中に解除しても、忘れたまま', async () => {
+    const cursorStore = createCursorStore()
+    const { subscribe, unsubscribe, connections, deliver } = setUp({ cursorStore })
+    let finish!: () => void
+    deliver.mockReturnValue(new Promise((resolve) => void (finish = resolve)))
+    await subscribe(aliceOnCodex, target, alice)
+    connections[0]!.server.enqueue(milk)
+    await vi.waitFor(() => expect(deliver).toHaveBeenCalled())
+    await unsubscribe(aliceOnCodex, target, alice)
+    finish()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(cursorStore.current()).toBeNull()
+  })
+
+  it('再起動で消えた購読を解除しても、忘れる', async () => {
+    const cursorStore = createCursorStore('5')
+    const { unsubscribe } = setUp({ cursorStore })
+    expect(await unsubscribe(aliceOnCodex, target, alice)).toBe(false)
+    expect(cursorStore.current()).toBeNull()
+  })
+
+  it.each<[string, (app: SetUp) => unknown]>([
+    ['サーバーが終わらせた', ({ connections }) => connections[0]!.server.error(failure)],
+    ['本人が解除した', ({ unsubscribe }) => unsubscribe(aliceOnCodex, target, alice)],
+  ])('%sと伝えられた所から購読し直すと、今から始まる', async (_, end) => {
+    const app = setUp({ cursorStore: createCursorStore() })
+    const { subscribe, connections, reportEnd } = app
+    reportEnd.mockImplementation(async () => void (await subscribe(aliceOnCodex, target, alice)))
+    await subscribe(aliceOnCodex, target, alice)
+    await end(app)
+    await vi.waitFor(() => expect(connections).toHaveLength(2))
+    expect(connections[1]!.params.cursor).toBeNull()
+  })
+
+  it('位置を読めなければ、取りこぼしたまま続けずに断る', async () => {
+    const cursorStore = createCursorStore()
+    cursorStore.get.mockRejectedValue(failure)
+    const { subscribe, connections } = setUp({ cursorStore })
+    await expect(subscribe(aliceOnCodex, target, alice)).rejects.toBe(failure)
+    expect(connections).toEqual([])
+  })
+
+  it('位置を書けなくても、消せなくても、購読も解除もでき、onError に伝える', async () => {
+    const cursorStore = createCursorStore()
+    cursorStore.put.mockRejectedValue(failure)
+    cursorStore.delete.mockRejectedValue(failure)
+    const { subscribe, unsubscribe, connections, onError, reportEnd } = setUp({ cursorStore })
+    await subscribe(aliceOnCodex, target, alice)
+    expect(await unsubscribe(aliceOnCodex, target, alice)).toBe(true)
+    expect(onError.mock.calls).toEqual([[failure], [failure]])
+    expect(reportEnd).toHaveBeenCalledTimes(1)
+    expect(connections[0]!.cancel).toHaveBeenCalledTimes(1)
   })
 })
 

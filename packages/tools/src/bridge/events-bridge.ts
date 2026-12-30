@@ -144,6 +144,7 @@ function assembleSubscriptionOperations(
       createEventPipe({ fetch: async (request) => fetch(request, authInfoNow()), onError }),
     onError,
     ...delivery,
+    cursorStore,
   })
   return createSubscriptionOperations({ principalOf, connector, keeper, subscriber })
 }

@@ -119,6 +119,13 @@ export interface SubscriptionOptions {
    */
   store?: BridgeEventStore
   /**
+   * Remembers how far each subscription got, so events from while there was no subscription, as
+   * the server was down or the credentials had expired, can still come once the agent subscribes
+   * again. Default: nothing is remembered, and those events
+   * are lost.
+   */
+  cursorStore?: CursorStore
+  /**
    * Tells the agent about each stored event, and when events may have been missed or the server
    * ended the subscription.
    */
@@ -126,7 +133,8 @@ export interface SubscriptionOptions {
   /**
    * The connector failed to send one message. More events still come, unlike after
    * `onSubscriptionEnd`. An event stays stored, so its message can be sent again. The bridge does
-   * not retry unless the server sends the event again, and waits for this before the next event. Default: the error goes to `onError`.
+   * not retry unless the server sends the event again, and waits for this before the next event.
+   * Default: the error goes to `onError`.
    */
   onNotifyFail?: (error: Error, message: ConnectorMessage) => void | Promise<void>
   /**
@@ -187,12 +195,6 @@ export interface WebhookOptions {
    * the store can list by principal.
    */
   webhookStore: WebhookSubscriptionStore | WebhookSubscriptionStoreByPrincipal
-  /**
-   * Remembers how far each subscription got, so events from while the server was down or the
-   * subscription had lapsed can still come. Default: nothing is remembered, and those events
-   * are lost.
-   */
-  cursorStore?: CursorStore
 }
 
 /** One cursor per subscription, under a key the bridge makes. */
