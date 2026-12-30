@@ -121,7 +121,7 @@ The bridge decides nothing about who may see an event on the server. It forwards
 
 ### Subscribe by push
 
-With `push`, the bridge holds the stream for a caller. It stores each event and hands you a reference to pass on.
+With `push`, the bridge holds the stream for a caller. It stores each event and has your [connector](#connectors) pass a reference on to the agent.
 
 ```ts
 const bridge = createEventsBridge({
@@ -129,13 +129,8 @@ const bridge = createEventsBridge({
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
   store, // an EventStore; default: this process's memory
-  notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
-  onNotifyFail: (error, { principal, ref }) => retryLater(principal, ref),
-  onSubscriptionGap: ({ principal, name }) =>
-    sendMessage(principal, `Some ${name} events may have been missed. Check how things are now`),
-  onSubscriptionEnd: ({ principal, name, reason }) => {
-    if (reason === 'terminated') return sendMessage(principal, `No more ${name} events`)
-  },
+  connector: { sendMessage: ({ principal, text }) => sendToAgentOf(principal, text) },
+  onNotifyFail: (error, message) => retryLater(message),
 })
 
 // What events_subscribe, events_status, events_read_by_id and events_unsubscribe do for an agent.
@@ -151,11 +146,11 @@ Subscribing again with the same name and arguments renews the subscription: it g
 
 | | `onNotifyFail` | `onSubscriptionGap` | `onSubscriptionEnd` | `onError` |
 | --- | --- | --- | --- | --- |
-| What happened | `notify` failed for **one event** | **Some events** of the subscription may have been missed | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
+| What happened | The connector failed to send **one message** | **Some events** of the subscription may have been missed | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
 | Do more events come? | Yes | Yes | No, until the caller subscribes again | Yes, if the subscription is still there |
 | Says whose it is | Yes | Yes | Yes | No |
-| What to do | Send the `ref` again. The event is still stored | Tell the principal to look at how things are now, with your other tools | Tell the principal, if the reason calls for it | Log it |
-| When left out | The error goes to `onError` | An error that says only the event type goes to `onError` | The `error` of a `terminated` one goes to `onError` | `console.error` |
+| What to do | Send the message again. The event is still stored | Leave it out, or tell the agent in your own words | Leave it out, or tell the agent in your own words | Log it |
+| When left out | The error goes to `onError` | The connector tells the agent to check how things are now | When the server `terminated` it, the connector tells the agent, and the `error` goes to `onError` | `console.error` |
 
 The bridge does not retry a notification. It waits for `onNotifyFail` before the next event, so queue a retry there rather than wait for it.
 
@@ -179,26 +174,53 @@ Subscriptions live in the process that made them. They end without a report when
 
 `events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
-#### When an event comes twice
+#### Connectors
 
-The same event can come to a subscription again, for example when the server sends it twice or goes on from an older position. The bridge remembers no events, so it calls `notify` each time, but with the same `ref.id`. To tell the principal only once, remember the IDs you sent:
+A connector gets messages to agents. Only `sendMessage` is required. It receives the `principal`, the `text` to pass on as it is, and an `id`. Resolve once the message is handed over, without waiting for the agent to act on it, as the next event waits.
+
+A principal can use several agents, such as Codex and Muse, or two conversations of one. `destinationOf` tells them apart. It runs when an agent subscribes, unsubscribes or asks for the status, and what it answers comes back with each message. The request itself is long gone by then. The bridge does not look inside the string, but keeps the subscriptions of different destinations apart: one agent unsubscribing does not stop the other, and `events_status` lists only the caller's own.
+
+There is one connector, but it can hand over to others. Choose however you like:
 
 ```ts
-notify: async (ref, { principal }) => {
-  const key = `${principal}/${ref.id}`
-  if (await alreadySent(key)) return
-  await sendMessage(principal, formatEventRef(ref))
-  await rememberSent(key)
+const connector: Connector = {
+  destinationOf({ _meta }) {
+    const thread = codexThreadOf(_meta) // a tool call from Codex says which thread it is from
+    return thread && `codex:${thread}`
+  },
+  async sendMessage(message) {
+    if (message.destination?.startsWith('codex:')) return codex.sendMessage(message)
+    return muse.sendMessage(message)
+  },
+}
+```
+
+- Throw from `destinationOf` to refuse the call, for example when the principal has not said yet where to send. The agent sees the message of the error.
+- Answer the same for the same agent, or it loses sight of its subscriptions. They then go on until they expire.
+- `_meta` can say anything, so look up where to send by `principal`. A destination may only choose among what is theirs.
+- It goes into the callback URL of a webhook subscription, so put no secret in it, and keep it short.
+- Without an `McpServer`, pass the tool call's `_meta` yourself, after `authInfo`: `bridge.subscribe(params, authInfo, _meta)` or `tool.execute(args, authInfo, _meta)`.
+- An event stays with the principal, so any of their agents can read it by its ID.
+
+#### When an event comes twice
+
+The same event can come to a subscription again, for example when the server sends it twice or goes on from an older position. The bridge does not remember what it sent, so it calls `sendMessage` each time, but with the same `id`. To tell the agent only once, pass the `id` on as an idempotency key if the other side takes one. If not, remember the IDs you sent:
+
+```ts
+async sendMessage({ principal, text, id }) {
+  if (await alreadySent(id)) return
+  await sendToAgentOf(principal, text)
+  await rememberSent(id)
 },
 ```
 
 A process that stops between the last two lines sends it once more.
 
-The ID is a hash of the principal, the event type and arguments they subscribed to, the event's `eventId` and its `data`. So an event that comes to two subscriptions has two IDs. So does one whose `data` changed, as the principal has not seen the new data.
+The ID is a hash of the principal, the destination, the event type and arguments they subscribed to, the event's `eventId` and its `data`. So an event that comes to two subscriptions has two IDs. So does one whose `data` changed, as the principal has not seen the new data. A message about a gap or an end always has a new one.
 
 ### Subscribe by webhook
 
-With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `notify` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
+With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, the `connector` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
 
 ```ts
 const bridge = createEventsBridge({
@@ -206,7 +228,7 @@ const bridge = createEventsBridge({
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf,
   store, // shared by every process
-  notify: (ref, { principal }) => sendMessage(principal, formatEventRef(ref)),
+  connector,
   webhookMasterSecret, // openssl rand -base64 32
   webhookStore, // the server's, shared by every process
 })
@@ -252,7 +274,7 @@ What each store holds goes away at different times. Let every shared store expir
 | How far it got, in a [`cursorStore`](#remember-how-far-each-subscription-got) | Deleted | Kept, to go on from there |
 | The events it brought, in `store` | Kept, as they belong to the user | Kept |
 
-The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. The URL takes 2,048 characters, so very long arguments are refused.
+The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. So can what `destinationOf` answered. The URL takes 2,048 characters, so very long arguments are refused.
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
 

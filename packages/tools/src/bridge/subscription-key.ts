@@ -1,11 +1,11 @@
-import type { SubscriptionTarget } from './types'
+import type { Recipient, SubscriptionTarget } from './types'
 
 /** The same text for the same subscription, whatever order its arguments' keys are in. */
 export function subscriptionKey(
-  principal: string,
+  { principal, destination }: Recipient,
   { name, arguments: args = {} }: SubscriptionTarget,
 ): string {
-  return canonicalJson([principal, name, args])
+  return canonicalJson([principal, name, args, ...(destination === undefined ? [] : [destination])])
 }
 
 /** JSON with the keys of every object in order. */

@@ -46,7 +46,7 @@ export function registerEventsTools(server: McpServer, bridge: AnyEventsBridge):
       name,
       { ...toolConfig, inputSchema: fromJsonSchema<Record<string, unknown>>(inputSchema) },
       async (args, ctx) => {
-        const result = await execute(args, ctx.http?.authInfo)
+        const result = await execute(args, ctx.http?.authInfo, ctx.mcpReq._meta)
         return {
           content: [{ type: 'text', text: JSON.stringify(result) }],
           structuredContent: result,

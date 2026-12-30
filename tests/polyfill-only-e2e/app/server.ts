@@ -39,7 +39,9 @@ export function startServer({ mode = 'webhook', stores = inMemory() }: Options =
     webhookMasterSecret: 'a-master-secret-of-32-characters',
     principalOf: (authInfo) => authInfo?.clientId,
     ...stores,
-    notify: ({ id }, { principal }) => void notified.push({ id, principal }),
+    connector: {
+      sendMessage: ({ id, principal }) => void notified.push({ id, principal }),
+    },
   })
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
   const events = new EventsExtension({

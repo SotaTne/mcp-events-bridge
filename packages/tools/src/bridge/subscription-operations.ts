@@ -2,7 +2,9 @@ import { assertValidEventName } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
 import type {
+  ConnectorRequest,
   ReadOperations,
+  Recipient,
   SubscribeOperations,
   SubscribeParams,
   SubscriptionOptions,
@@ -21,21 +23,27 @@ export interface CurrentSubscription extends SubscriptionTarget {
 export interface Subscriber {
   /** Subscribes, or renews the same subscription. Answers when it ends, `null` for never. */
   subscribe(
-    principal: string,
+    recipient: Recipient,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null }>
   /** The subscriptions that still get events. */
-  subscriptionsOf(principal: string, authInfo: AuthInfo | undefined): Promise<CurrentSubscription[]>
+  subscriptionsOf(
+    recipient: Recipient,
+    authInfo: AuthInfo | undefined,
+  ): Promise<CurrentSubscription[]>
   /** False when there is no such subscription. */
   unsubscribe(
-    principal: string,
+    recipient: Recipient,
     target: SubscriptionTarget,
     authInfo: AuthInfo | undefined,
   ): Promise<boolean>
 }
 
-interface SubscriptionOperationsParts extends Pick<SubscriptionOptions, 'principalOf'> {
+interface SubscriptionOperationsParts extends Pick<
+  SubscriptionOptions,
+  'principalOf' | 'connector'
+> {
   keeper: EventKeeperByPrincipal
   subscriber: Subscriber
 }
@@ -43,6 +51,7 @@ interface SubscriptionOperationsParts extends Pick<SubscriptionOptions, 'princip
 /** Answers what callers ask for, once it is known who they are. */
 export function createSubscriptionOperations({
   principalOf,
+  connector,
   keeper,
   subscriber,
 }: SubscriptionOperationsParts): SubscribeOperations & ReadOperations {
@@ -52,20 +61,29 @@ export function createSubscriptionOperations({
     return principal
   }
 
+  const requireRecipient = async (
+    authInfo: AuthInfo | undefined,
+    _meta: ConnectorRequest['_meta'],
+  ): Promise<Recipient> => {
+    const principal = await requirePrincipal(authInfo)
+    const destination = await connector.destinationOf?.({ principal, authInfo, _meta })
+    return { principal, destination }
+  }
+
   return {
-    async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo) {
+    async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo, _meta) {
       // A name that cannot go into a reference would fail on every event instead.
       assertValidEventName(name)
       const { expiresAt } = await subscriber.subscribe(
-        await requirePrincipal(authInfo),
+        await requireRecipient(authInfo, _meta),
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )
       return { name, refreshBefore: refreshBeforeOf(expiresAt) }
     },
-    async status(authInfo) {
-      const principal = await requirePrincipal(authInfo)
-      const subscriptions = await subscriber.subscriptionsOf(principal, authInfo)
+    async status(authInfo, _meta) {
+      const recipient = await requireRecipient(authInfo, _meta)
+      const subscriptions = await subscriber.subscriptionsOf(recipient, authInfo)
       return {
         now: new Date().toISOString(),
         subscriptions: subscriptions.map(({ name, arguments: args = {}, ...rest }) => ({
@@ -77,9 +95,9 @@ export function createSubscriptionOperations({
         })),
       }
     },
-    async unsubscribe({ name, arguments: args }, authInfo) {
-      const principal = await requirePrincipal(authInfo)
-      if (!(await subscriber.unsubscribe(principal, { name, arguments: args }, authInfo))) {
+    async unsubscribe({ name, arguments: args }, authInfo, _meta) {
+      const recipient = await requireRecipient(authInfo, _meta)
+      if (!(await subscriber.unsubscribe(recipient, { name, arguments: args }, authInfo))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },

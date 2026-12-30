@@ -6,6 +6,7 @@ import type { CurrentSubscription, Subscriber } from '../subscription-operations
 import { createTurns } from '../turns'
 import type {
   OptionsForEveryMode,
+  Recipient,
   SubscribeParams,
   SubscriptionEnd,
   SubscriptionTarget,
@@ -13,7 +14,7 @@ import type {
 
 interface Subscription {
   readonly key: string
-  readonly principal: string
+  readonly recipient: Recipient
   readonly target: SubscriptionTarget
   readonly stream: PushStream
   readonly createdAt: Date
@@ -29,7 +30,7 @@ interface PushSubscriberOptions
   pipeOf: (authInfoNow: () => AuthInfo | undefined) => EventPipe
 }
 
-/** Holds push streams open in this process, one per principal, event type and arguments. */
+/** Holds push streams open in this process, one per recipient, event type and arguments. */
 export function createPushSubscriber({
   pipeOf,
   deliver,
@@ -45,19 +46,19 @@ export function createPushSubscriber({
     const subscription = subscriptions.get(key)
     if (!subscription) return
     subscriptions.delete(key)
-    const { principal, target, stream } = subscription
-    reportEnd({ principal, ...target, ...cause })
+    const { recipient, target, stream } = subscription
+    void reportEnd({ ...recipient, ...target, ...cause })
     await stream.cancel().catch(onError)
   }
 
   async function start(
     key: string,
-    principal: string,
+    recipient: Recipient,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<Subscription> {
     const target = { name: params.name, arguments: params.arguments }
-    const starting = { key, principal, target, authInfo }
+    const starting = { key, recipient, target, authInfo }
     // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
     const pipe = pipeOf(() => {
       if (isExpired(starting.authInfo)) {
@@ -68,19 +69,19 @@ export function createPushSubscriber({
     })
     const stream = await pipe.subscribePush({
       ...params,
-      onGap: () => reportGap({ principal, ...target }),
+      onGap: () => void reportGap({ ...recipient, ...target }),
     })
     return Object.assign(starting, { stream, createdAt: new Date() })
   }
 
   async function deliverEvents(subscription: Subscription): Promise<void> {
-    const { key, principal, target, stream } = subscription
+    const { key, recipient, target, stream } = subscription
     try {
       for await (const event of stream) {
         if (isExpired(subscription.authInfo)) {
           return void endSubscription(key, { reason: 'expired' })
         }
-        await deliver(principal, target, event).catch(onError)
+        await deliver(recipient, target, event).catch(onError)
       }
     } catch (error) {
       void endSubscription(key, { reason: 'terminated', error: error as Error })
@@ -88,17 +89,17 @@ export function createPushSubscriber({
   }
 
   function subscribe(
-    principal: string,
+    recipient: Recipient,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null }> {
-    const key = subscriptionKey(principal, params)
+    const key = subscriptionKey(recipient, params)
     return inTurn(key, async () => {
       const current = subscriptions.get(key)
       if (current) {
         renew(current, params, authInfo)
       } else {
-        const subscription = await start(key, principal, params, authInfo)
+        const subscription = await start(key, recipient, params, authInfo)
         subscriptions.set(key, subscription)
         void deliverEvents(subscription)
       }
@@ -106,9 +107,9 @@ export function createPushSubscriber({
     })
   }
 
-  async function subscriptionsOf(principal: string): Promise<CurrentSubscription[]> {
+  async function subscriptionsOf(recipient: Recipient): Promise<CurrentSubscription[]> {
     return Array.from(subscriptions.values())
-      .filter((it) => it.principal === principal && !isExpired(it.authInfo))
+      .filter((it) => isSameRecipient(it.recipient, recipient) && !isExpired(it.authInfo))
       .map(({ target, createdAt, authInfo }) => ({
         ...target,
         delivery: 'push',
@@ -117,8 +118,8 @@ export function createPushSubscriber({
       }))
   }
 
-  function unsubscribe(principal: string, target: SubscriptionTarget): Promise<boolean> {
-    const key = subscriptionKey(principal, target)
+  function unsubscribe(recipient: Recipient, target: SubscriptionTarget): Promise<boolean> {
+    const key = subscriptionKey(recipient, target)
     return inTurn(key, async () => {
       if (!subscriptions.has(key)) return false
       await endSubscription(key, { reason: 'unsubscribed' })
@@ -139,6 +140,10 @@ function renew(
   }
   if (isExpired(authInfo)) throw credentialsExpired()
   subscription.authInfo = authInfo
+}
+
+function isSameRecipient(one: Recipient, other: Recipient): boolean {
+  return one.principal === other.principal && one.destination === other.destination
 }
 
 /** When the credentials end. `null` means never. */

@@ -1,7 +1,7 @@
 import { createMemoryStore, type Event } from '@mcp-events-polyfill/core'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
-import type { SubscriptionTarget } from './types'
+import type { Recipient, SubscriptionTarget } from './types'
 
 const target = { name: 'todo.created', arguments: { project: '仕事', by: 'bob' } }
 const event = {
@@ -12,15 +12,21 @@ const event = {
 
 it('保存すると id だけの参照を返し、本人は id で中身を取り出せる', async () => {
   const keeper = createEventKeeperByPrincipal(createMemoryStore())
-  const ref = await keeper.keep('alice', target, event)
+  const ref = await keeper.keep({ principal: 'alice' }, target, event)
   expect(ref).toEqual({ id: expect.any(String), name: 'todo.created', tool: 'events_read_by_id' })
   expect(await keeper.read('alice', ref.id)).toMatchObject(event)
+})
+
+it('届け先が違っても、本人なら読める', async () => {
+  const keeper = createEventKeeperByPrincipal(createMemoryStore())
+  const { id } = await keeper.keep({ principal: 'alice', destination: 'codex' }, target, event)
+  expect(await keeper.read('alice', id)).toMatchObject(event)
 })
 
 it('他人の id を知っていても取り出せず、自分の場所の外も読めない', async () => {
   const store = createMemoryStore()
   const keeper = createEventKeeperByPrincipal(store)
-  const { id } = await keeper.keep('alice', target, event)
+  const { id } = await keeper.keep({ principal: 'alice' }, target, event)
   expect(await keeper.read('mallory', id)).toBeNull()
 
   // 保存先がキーをパスとして読む場合でも、自分の場所から出られない。
@@ -36,18 +42,18 @@ it('他人の id を知っていても取り出せず、自分の場所の外も
 describe('同じ購読に、同じイベントがもう一度届いたとき', () => {
   /** Keeps the event as `alice` first, then again. Answers both IDs. */
   async function keepTwice({
-    principal = 'alice',
+    recipient = { principal: 'alice' },
     subscribed = {},
     again = {},
   }: {
-    principal?: string
+    recipient?: Recipient
     subscribed?: Partial<SubscriptionTarget>
     again?: Partial<Event>
   }) {
     const keeper = createEventKeeperByPrincipal(createMemoryStore())
-    const first = await keeper.keep('alice', target, event)
+    const first = await keeper.keep({ principal: 'alice' }, target, event)
     const second = await keeper.keep(
-      principal,
+      recipient,
       { ...target, ...subscribed },
       { ...event, ...again },
     )
@@ -70,7 +76,8 @@ describe('同じ購読に、同じイベントがもう一度届いたとき', (
   })
 
   it.each<[string, Parameters<typeof keepTwice>[0]]>([
-    ['利用者', { principal: 'bob' }],
+    ['利用者', { recipient: { principal: 'bob' } }],
+    ['届け先', { recipient: { principal: 'alice', destination: 'codex' } }],
     ['購読した種類', { subscribed: { name: 'todo.viewed' } }],
     ['購読した条件', { subscribed: { arguments: {} } }],
     ['eventId', { again: { eventId: 'upstream_2' } }],

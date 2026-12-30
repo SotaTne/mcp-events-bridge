@@ -9,6 +9,7 @@ import {
   createEventsBridge,
   registerEventsTools,
   type BridgeMode,
+  type ConnectorMessage,
   type SubscriptionEnd,
   type SubscriptionGap,
 } from '@mcp-events-polyfill/tools'
@@ -16,6 +17,8 @@ import { positionOf, registerTodoEvents, type Completions, type Todo } from './t
 
 export type Mode = BridgeMode
 export const PROJECT = '仕事'
+/** Where an agent's client says which conversation a tool call comes from, as Codex's does. */
+export const THREAD = 'example.com/thread'
 
 interface ServerOptions {
   mode: Mode
@@ -55,7 +58,7 @@ export function startServer({
   const completions: Completions = { todos: [], firstKept: 0, schemaVersion: 1 }
   /** What the polyfill told the application. */
   const told = {
-    notified: [] as { id: string; principal: string }[],
+    notified: [] as ConnectorMessage[],
     errors: [] as Error[],
     gaps: [] as SubscriptionGap[],
     ends: [] as SubscriptionEnd[],
@@ -93,7 +96,10 @@ export function startServer({
         put: async (key, cursor) => void cursors.set(key, cursor),
         delete: async (key) => void cursors.delete(key),
       },
-      notify: (ref, { principal }) => void told.notified.push({ id: ref.id, principal }),
+      connector: {
+        sendMessage: (message) => void told.notified.push(message),
+        destinationOf: ({ _meta }) => _meta?.[THREAD] as string | undefined,
+      },
       onSubscriptionGap: (gap) => void told.gaps.push(gap),
       onSubscriptionEnd: (end) => void told.ends.push(end),
       onError: (error) => void told.errors.push(error),
