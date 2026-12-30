@@ -13,7 +13,7 @@ import type {
 } from './types'
 
 /** A subscription that still gets events. */
-export interface CurrentSubscription extends SubscriptionTarget {
+export interface CurrentSubscription extends SubscriptionTarget, Pick<Recipient, 'destination'> {
   delivery: SubscriptionsStatus['subscriptions'][number]['delivery']
   createdAt: Date
   expiresAt: Date | null
@@ -27,11 +27,8 @@ export interface Subscriber {
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null }>
-  /** The subscriptions that still get events. */
-  subscriptionsOf(
-    recipient: Recipient,
-    authInfo: AuthInfo | undefined,
-  ): Promise<CurrentSubscription[]>
+  /** The principal's subscriptions that still get events, whatever their destination. */
+  subscriptionsOf(principal: string, authInfo: AuthInfo | undefined): Promise<CurrentSubscription[]>
   /** False when there is no such subscription. */
   unsubscribe(
     recipient: Recipient,
@@ -83,20 +80,28 @@ export function createSubscriptionOperations({
     },
     async status(authInfo, _meta) {
       const recipient = await requireRecipient(authInfo, _meta)
-      const subscriptions = await subscriber.subscriptionsOf(recipient, authInfo)
+      const subscriptions = await subscriber.subscriptionsOf(recipient.principal, authInfo)
       return {
         now: new Date().toISOString(),
+        destination: recipient.destination ?? null,
         subscriptions: subscriptions.map(({ name, arguments: args = {}, ...rest }) => ({
           name,
           arguments: args,
+          destination: rest.destination ?? null,
           delivery: rest.delivery,
           createdAt: rest.createdAt.toISOString(),
           refreshBefore: refreshBeforeOf(rest.expiresAt),
         })),
       }
     },
-    async unsubscribe({ name, arguments: args }, authInfo, _meta) {
-      const recipient = await requireRecipient(authInfo, _meta)
+    async unsubscribe({ name, arguments: args, destination }, authInfo, _meta) {
+      const recipient =
+        destination === undefined
+          ? await requireRecipient(authInfo, _meta)
+          : {
+              principal: await requirePrincipal(authInfo),
+              ...(destination !== null && { destination }),
+            }
       if (!(await subscriber.unsubscribe(recipient, { name, arguments: args }, authInfo))) {
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }

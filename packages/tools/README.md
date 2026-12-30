@@ -135,7 +135,7 @@ const bridge = createEventsBridge({
 
 // What events_subscribe, events_status, events_read_by_id and events_unsubscribe do for an agent.
 const { refreshBefore } = await bridge.subscribe({ name: 'todo.created' }, authInfo)
-const { now, subscriptions } = await bridge.status(authInfo) // only the caller's own
+const { subscriptions } = await bridge.status(authInfo) // only the caller's own
 await bridge.read(id, authInfo) // only the caller's own events
 await bridge.unsubscribe({ name: 'todo.created' }, authInfo)
 ```
@@ -178,7 +178,16 @@ Subscriptions live in the process that made them. They end without a report when
 
 A connector gets messages to agents. Only `sendMessage` is required. It receives the `principal`, the `text` to pass on as it is, and an `id`. Resolve once the message is handed over, without waiting for the agent to act on it, as the next event waits.
 
-A principal can use several agents, such as Codex and Muse, or two conversations of one. `destinationOf` tells them apart. It runs when an agent subscribes, unsubscribes or asks for the status, and what it answers comes back with each message. The request itself is long gone by then. The bridge does not look inside the string, but keeps the subscriptions of different destinations apart: one agent unsubscribing does not stop the other, and `events_status` lists only the caller's own.
+A principal can use several agents, such as Codex and Muse, or two conversations of one. `destinationOf` tells them apart. It runs when an agent subscribes, unsubscribes or asks for the status, and what it answers comes back with each message. The request itself is long gone by then. The bridge does not look inside the string, but keeps the subscriptions of different destinations apart: one agent unsubscribing does not stop the other, and `events_status` lists only the agent's own.
+
+`bridge.status` lists all of the user's, each with its `destination`. So a settings page can show them, and end one whose conversation is long over. Pass on what `status` found:
+
+```ts
+const { subscriptions } = await bridge.status(authInfo)
+await bridge.unsubscribe(subscriptions[0], authInfo) // or each of them, to end them all
+```
+
+To show an agent only its own, as the tools do, keep those whose `destination` is the one `status` answers beside them. `status` asks `destinationOf` for that, with no `_meta` when a page calls it. Answer `undefined` then rather than throw.
 
 There is one connector, but it can hand over to others. Choose however you like:
 
@@ -196,7 +205,7 @@ const connector: Connector = {
 ```
 
 - Throw from `destinationOf` to refuse the call, for example when the principal has not said yet where to send. The agent sees the message of the error.
-- Answer the same for the same agent, or it loses sight of its subscriptions. They then go on until they expire.
+- Answer the same for the same agent, or it loses sight of its subscriptions. They then go on until they expire or `bridge.unsubscribe` ends them.
 - `_meta` can say anything, so look up where to send by `principal`. A destination may only choose among what is theirs.
 - It goes into the callback URL of a webhook subscription, so put no secret in it, and keep it short.
 - Without an `McpServer`, pass the tool call's `_meta` yourself, after `authInfo`: `bridge.subscribe(params, authInfo, _meta)` or `tool.execute(args, authInfo, _meta)`.

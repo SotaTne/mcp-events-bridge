@@ -369,33 +369,35 @@ describe('今ある購読', () => {
     await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
     await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, viewed), viewed))
     await webhookStore.put(recordOf(await webhookUrlOf(bobOnCodex, target), { principal: 'bob' }))
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
-      { ...target, delivery: 'webhook', ...times },
-      { ...viewed, delivery: 'webhook', ...times },
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, destination: 'codex', delivery: 'webhook', ...times },
+      { ...viewed, destination: 'codex', delivery: 'webhook', ...times },
     ])
     expect(pipeOf.mock.calls).toEqual([[alice]])
   })
 
-  it('同じ人の購読でも、届け先が違うものは入れない', async () => {
+  it('同じ人の購読は、届け先が違っても、どこに届くかと一緒に答える', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
     const aliceAnywhere = { principal: 'alice' }
     await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
     await webhookStore.put(recordOf(await webhookUrlOf(aliceAnywhere, viewed), viewed))
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toMatchObject([target])
-    expect(await subscriptionsOf(aliceAnywhere, alice)).toMatchObject([viewed])
+    expect(await subscriptionsOf('alice', alice)).toMatchObject([
+      { ...target, destination: 'codex' },
+      { ...viewed, destination: undefined },
+    ])
   })
 
   it('MCP Events に対応したクライアントが自分で始めた購読は、入れない', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
     await webhookStore.put(recordOf('https://client.example/hooks?principal=alice'))
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
   })
 
   it('期限を過ぎた購読は、サーバーがまだ覚えていても入れない', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
     const url = await webhookUrlOf(aliceOnCodex, target)
     await webhookStore.put(recordOf(url, { expiresAt: Date.now() - 1 }))
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
   })
 
   it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
@@ -416,8 +418,8 @@ describe('今ある購読', () => {
     const webhookStore = new DatabaseStore()
     const listEveryones = vi.spyOn(webhookStore, 'listByName')
     const { subscriptionsOf } = setUp({ webhookStore })
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
-      { ...target, delivery: 'webhook', ...times },
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      { ...target, destination: 'codex', delivery: 'webhook', ...times },
     ])
     expect(asked).toEqual(['alice'])
     expect(listEveryones).not.toHaveBeenCalled()
@@ -428,6 +430,6 @@ describe('今ある購読', () => {
     vi.spyOn(webhookStore, 'listByName').mockImplementation(() => {
       throw failure
     })
-    await expect(subscriptionsOf(aliceOnCodex, alice)).rejects.toBe(failure)
+    await expect(subscriptionsOf('alice', alice)).rejects.toBe(failure)
   })
 })

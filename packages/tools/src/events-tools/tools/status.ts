@@ -1,5 +1,6 @@
 import type { SubscribeOperations } from '../../bridge/types'
 import { OVERLAP_NOTE, readOnlyAnnotations, type EventsToolDefinition } from '../definition'
+import { ownStatusOf } from '../own-status'
 
 export function createStatusTool(bridge: SubscribeOperations): EventsToolDefinition {
   return {
@@ -9,7 +10,7 @@ export function createStatusTool(bridge: SubscribeOperations): EventsToolDefinit
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: readOnlyAnnotations,
     async execute(_, authInfo, _meta) {
-      return { ...(await bridge.status(authInfo, _meta)) }
+      return ownStatusOf(bridge, authInfo, _meta)
     },
   }
 }

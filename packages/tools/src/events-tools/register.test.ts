@@ -1,8 +1,9 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi } from 'vitest'
-import type { AnyEventsBridge } from '../bridge/types'
+import type { AnyEventsBridge, SubscribeOperations } from '../bridge/types'
 import { registerEventsTools } from './register'
+import { createUnsubscribeTool } from './tools/unsubscribe'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const pollParams = { ...target, cursor: '0', maxAgeMs: 1, maxEvents: 2 }
@@ -15,6 +16,15 @@ const current = {
     { ...target, delivery: 'push', createdAt: '2026-01-01T00:00:00.000Z', refreshBefore: null },
   ],
 }
+/** What the bridge says. An agent sees only what is its own. */
+const answered = {
+  ...current,
+  destination: 'codex',
+  subscriptions: ['codex', 'muse', null].map((destination) => ({
+    ...current.subscriptions[0]!,
+    destination,
+  })),
+}
 const stored = { refId: 'evt_1', name: 'todo.created', data: { title: '牛乳' } }
 
 const listing = () => ({ list: vi.fn(async () => listed) })
@@ -22,7 +32,7 @@ const polling = () => ({ poll: vi.fn(async () => page) })
 const subscribing = () => ({
   subscribe: vi.fn(async () => subscribed),
   unsubscribe: vi.fn(async () => {}),
-  status: vi.fn(async (): Promise<object> => current),
+  status: vi.fn(async (): Promise<object> => answered),
   read: vi.fn(async () => stored),
 })
 
@@ -124,12 +134,21 @@ it.each(['events_subscribe', 'events_status', 'events_unsubscribe'])(
   },
 )
 
+// 引数を確かめないフレームワークから呼ばれても、別の会話の購読を閉じさせない。
+it('events_unsubscribe は、エージェントが届け先を言っても Bridge に渡さない', async () => {
+  const bridge = subscribing()
+  const tool = createUnsubscribeTool(bridge as unknown as SubscribeOperations)
+  await tool.execute({ ...target, destination: 'muse' }, undefined)
+  expect((bridge.unsubscribe.mock.calls as unknown[][])[0]![0]).toEqual(target)
+})
+
 it('購読したら、今ある購読をすべて答える。二重にしていれば、その場でわかる', async () => {
   const bridge = subscribing()
   const everything = { ...current.subscriptions[0]!, arguments: {} }
   const both = { ...current, subscriptions: [everything, ...current.subscriptions] }
+  const inCodex = both.subscriptions.map((it) => ({ ...it, destination: 'codex' }))
   bridge.subscribe.mockImplementation(async () => {
-    bridge.status.mockResolvedValue(both)
+    bridge.status.mockResolvedValue({ ...answered, subscriptions: inCodex })
     return subscribed
   })
   const agent = await connectAgent({ ...listing(), ...bridge })

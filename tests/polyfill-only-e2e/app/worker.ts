@@ -49,15 +49,19 @@ function storesOn(kv: KVNamespace) {
   }
 }
 
-/** Does what the path says, as Alice: `/subscribe`, `/create?title=...` and so on. */
+/** Does what the path says, as Alice: `/subscribe?thread=...`, `/create?title=...` and so on. */
 async function answer(server: ReturnType<typeof startServer>, request: { url: string }) {
   const { pathname, searchParams } = new URL(request.url)
+  const _meta = { thread: searchParams.get('thread') ?? undefined }
   const operations: Record<string, () => unknown> = {
-    '/subscribe': () => server.bridge.subscribe(target, alice),
+    '/subscribe': () => server.bridge.subscribe(target, alice, _meta),
     '/status': () => server.bridge.status(alice),
-    '/unsubscribe': () => server.bridge.unsubscribe(target, alice),
+    '/unsubscribe': () => server.bridge.unsubscribe(target, alice, _meta),
+    /** What a settings page does: it closes one that it found, wherever that goes. */
+    '/close': () => server.bridge.unsubscribe(JSON.parse(searchParams.get('found')!), alice),
     '/create': () => server.create(searchParams.get('title')!),
     '/notified': () => server.notified.map(({ id }) => id),
+    '/told': () => server.notified.map(({ destination }) => destination),
     '/read': () => server.bridge.read(searchParams.get('id')!, alice),
   }
   return Response.json((await operations[pathname]!()) ?? null)

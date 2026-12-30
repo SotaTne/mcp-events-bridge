@@ -15,6 +15,15 @@ it('他人の購読は解除できず、他人のイベントは、id を知っ�
   expect(await bridge.read(id, mallory)).toBeNull()
 })
 
+it('他人の届け先を知っていても、購読は見えず、解除もできない', async () => {
+  const { bridge } = startServer()
+  await bridge.subscribe(target, alice, { thread: 'a' })
+  expect(await bridge.status(mallory, { thread: 'a' })).toMatchObject({ subscriptions: [] })
+  const { subscriptions } = await bridge.status(alice)
+  await expect(bridge.unsubscribe(subscriptions[0]!, mallory)).rejects.toThrow('Not subscribed')
+  expect(await bridge.status(alice)).toMatchObject({ subscriptions: [{ destination: 'a' }] })
+})
+
 // 宛先の URL は、利用者と種類と条件がわかれば組み立てられる。知られても困らないこと。
 it('他人の宛先の URL を知って、サーバーに直接頼んでも、購読も解除もできない', async () => {
   const { bridge, create, notified, sent, askDirectlyAs } = startServer()

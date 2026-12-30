@@ -6,6 +6,7 @@ import {
   subscriptionTargetSchema,
   type EventsToolDefinition,
 } from '../definition'
+import { ownStatusOf } from '../own-status'
 
 export function createSubscribeTool(bridge: SubscribeOperations): EventsToolDefinition {
   return {
@@ -16,7 +17,7 @@ export function createSubscribeTool(bridge: SubscribeOperations): EventsToolDefi
     annotations: subscriptionAnnotations,
     async execute(args, authInfo, _meta) {
       await bridge.subscribe(args as unknown as SubscriptionTarget, authInfo, _meta)
-      return { ...(await bridge.status(authInfo, _meta)) }
+      return ownStatusOf(bridge, authInfo, _meta)
     },
   }
 }

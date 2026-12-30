@@ -34,7 +34,7 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
     alice,
   )
   await operations.status(alice)
-  expect(subscriptionsOf).toHaveBeenCalledWith({ principal: 'alice' }, alice)
+  expect(subscriptionsOf).toHaveBeenCalledWith('alice', alice)
   const { ref } = await keeper.keep({ principal: 'alice' }, target, {
     name: 'todo.created',
     data: {},
@@ -54,11 +54,28 @@ it('コネクタが決めた届け先の購読として、購読、確認、解�
   await operations.subscribe(target, alice, _meta)
   await operations.status(alice, _meta)
   await operations.unsubscribe(target, alice, _meta)
-  for (const { mock } of [subscribe, subscriptionsOf, unsubscribe]) {
-    expect((mock.calls as unknown[][])[0]![0]).toEqual(recipient)
-  }
+  expect(subscribe.mock.calls[0]![0]).toEqual(recipient)
+  expect(subscriptionsOf.mock.calls).toEqual([['alice', alice]])
+  expect(unsubscribe.mock.calls[0]![0]).toEqual(recipient)
   const asked = [{ principal: 'alice', authInfo: alice, _meta }]
   expect(destinationOf.mock.calls).toEqual([asked, asked, asked])
+})
+
+it('見つけた購読をそのまま渡せば、別の届け先のものでも解除する', async () => {
+  const { operations, unsubscribe, subscriptionsOf } = setUp({ destinationOf: () => 'codex:1' })
+  const since = { delivery: 'push', createdAt: new Date(), expiresAt: null } as const
+  subscriptionsOf.mockResolvedValue([
+    { ...target, destination: 'codex:2', ...since },
+    { ...target, destination: undefined, ...since },
+  ])
+  const { destination, subscriptions } = await operations.status(alice)
+  expect(destination).toBe('codex:1')
+  expect(subscriptions).toMatchObject([{ destination: 'codex:2' }, { destination: null }])
+  for (const subscription of subscriptions) await operations.unsubscribe(subscription, alice)
+  expect(unsubscribe.mock.calls).toEqual([
+    [{ principal: 'alice', destination: 'codex:2' }, target, alice],
+    [{ principal: 'alice' }, target, alice],
+  ])
 })
 
 it('コネクタが断れば、その理由で断り、購読しない', async () => {
@@ -110,16 +127,18 @@ it('今ある購読と、それぞれの届き方と、いつ始まり、いつ�
   const now = '2026-01-01T00:50:00.000Z'
   const createdAt = new Date('2026-01-01T00:00:00Z')
   const { operations, subscriptionsOf } = setUp()
-  expect(await operations.status(alice)).toEqual({ now, subscriptions: [] })
+  expect(await operations.status(alice)).toEqual({ now, destination: null, subscriptions: [] })
   subscriptionsOf.mockResolvedValue([
     { ...target, delivery: 'webhook', createdAt, expiresAt: new Date('2026-01-01T01:00:00Z') },
     { name: 'todo.viewed', delivery: 'push', createdAt, expiresAt: null },
   ])
   expect(await operations.status(alice)).toEqual({
     now,
+    destination: null,
     subscriptions: [
       {
         ...target,
+        destination: null,
         delivery: 'webhook',
         createdAt: '2026-01-01T00:00:00.000Z',
         refreshBefore: '2026-01-01T01:00:00.000Z',
@@ -127,6 +146,7 @@ it('今ある購読と、それぞれの届き方と、いつ始まり、いつ�
       {
         name: 'todo.viewed',
         arguments: {},
+        destination: null,
         delivery: 'push',
         createdAt: '2026-01-01T00:00:00.000Z',
         refreshBefore: null,

@@ -355,34 +355,50 @@ describe('今ある購読', () => {
     await subscribe(aliceOnCodex, viewed, undefined)
     await subscribe(bobOnCodex, target, alice)
     const createdAt = new Date(now)
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
-      { ...target, delivery: 'push', createdAt, expiresAt: new Date('2026-01-01T01:00:00Z') },
-      { ...viewed, delivery: 'push', createdAt, expiresAt: null },
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      {
+        ...target,
+        destination: 'codex',
+        delivery: 'push',
+        createdAt,
+        expiresAt: new Date('2026-01-01T01:00:00Z'),
+      },
+      { ...viewed, destination: 'codex', delivery: 'push', createdAt, expiresAt: null },
     ])
     vi.setSystemTime(now + 60_000)
     await subscribe(aliceOnCodex, target, signedInFor(2)) // 更新しても、始まりは変わらない。
     await unsubscribe(aliceOnCodex, viewed, alice)
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
-      { ...target, delivery: 'push', createdAt, expiresAt: new Date('2026-01-01T02:00:00Z') },
+    expect(await subscriptionsOf('alice', alice)).toEqual([
+      {
+        ...target,
+        destination: 'codex',
+        delivery: 'push',
+        createdAt,
+        expiresAt: new Date('2026-01-01T02:00:00Z'),
+      },
     ])
   })
 
-  it('同じ人の同じ購読でも、届け先が違えば、答えも解除も別々', async () => {
+  it('同じ人の同じ購読でも、届け先が違えば別々に答え、別々に解除する', async () => {
     const { subscribe, unsubscribe, subscriptionsOf, connections } = setUp()
     const aliceAnywhere = { principal: 'alice' }
     await subscribe(aliceOnCodex, target, alice)
     await subscribe(aliceAnywhere, target, alice)
     expect(connections).toHaveLength(2)
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toHaveLength(1)
+    expect(await subscriptionsOf('alice', alice)).toMatchObject([
+      { ...target, destination: 'codex' },
+      { ...target, destination: undefined },
+    ])
     await unsubscribe(aliceOnCodex, target, alice)
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
-    expect(await subscriptionsOf(aliceAnywhere, alice)).toMatchObject([target])
+    expect(await subscriptionsOf('alice', alice)).toMatchObject([
+      { ...target, destination: undefined },
+    ])
   })
 
   it('認証が切れた購読は、もう届かないので、答えに入れない', async () => {
     const { subscribe, subscriptionsOf } = setUp()
     await subscribe(aliceOnCodex, target, alice)
     vi.setSystemTime(now + 3600_000)
-    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
   })
 })
