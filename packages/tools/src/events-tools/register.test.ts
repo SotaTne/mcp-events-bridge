@@ -1,9 +1,8 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it, vi } from 'vitest'
-import type { AnyEventsBridge, SubscribeOperations } from '../bridge/types'
-import { registerEventsTools } from './register'
-import { createUnsubscribeTool } from './tools/unsubscribe'
+import type { AnyEventsBridge } from '../bridge/types'
+import { createEventsToolDefinitions, registerEventsTools } from './register'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const pollParams = { ...target, cursor: '0', maxAgeMs: 1, maxEvents: 2 }
@@ -107,6 +106,18 @@ describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, 
     expect(bridge[operation as Operation]).not.toHaveBeenCalled()
   })
 
+  // destination を渡して、本人の別の会話の購読を閉じることも、これでできない。
+  it.each([
+    ['知らない引数', { ...args, destination: 'muse' }, 'additional properties'],
+    ['型の違う引数', { ...args, name: 1, id: 1 }, 'Invalid arguments'],
+  ])('引数を確かめないフレームワークから呼ばれても、%sは断る', async (_, wrong, reason) => {
+    const bridge = createBridge()
+    const tools = createEventsToolDefinitions(bridge as unknown as AnyEventsBridge)
+    const { execute } = tools.find(({ name }) => name === tool)!
+    await expect(execute(wrong, undefined)).rejects.toThrow(reason)
+    expect(bridge[operation as Operation]).not.toHaveBeenCalled()
+  })
+
   it('断られたら、理由を伝える', async () => {
     const bridge = createBridge()
     vi.mocked<() => Promise<unknown>>(bridge[operation as Operation]).mockRejectedValue(
@@ -133,14 +144,6 @@ it.each(['events_subscribe', 'events_status', 'events_unsubscribe'])(
     for (const call of calls) expect(call.at(-1)).toMatchObject(_meta)
   },
 )
-
-// 引数を確かめないフレームワークから呼ばれても、別の会話の購読を閉じさせない。
-it('events_unsubscribe は、エージェントが届け先を言っても Bridge に渡さない', async () => {
-  const bridge = subscribing()
-  const tool = createUnsubscribeTool(bridge as unknown as SubscribeOperations)
-  await tool.execute({ ...target, destination: 'muse' }, undefined)
-  expect((bridge.unsubscribe.mock.calls as unknown[][])[0]![0]).toEqual(target)
-})
 
 it('購読したら、今ある購読をすべて答える。二重にしていれば、その場でわかる', async () => {
   const bridge = subscribing()

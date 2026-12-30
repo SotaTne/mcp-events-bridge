@@ -1,7 +1,7 @@
-import type { AuthInfo, ToolAnnotations } from '@modelcontextprotocol/server'
+import { fromJsonSchema, type AuthInfo, type ToolAnnotations } from '@modelcontextprotocol/server'
 
 /** One tool, for frameworks that do not register tools on an `McpServer`. */
-export interface EventsToolDefinition {
+export interface EventsToolDefinition<Args = Record<string, unknown>> {
   name: string
   title: string
   description: string
@@ -9,14 +9,34 @@ export interface EventsToolDefinition {
   inputSchema: Record<string, unknown>
   annotations: ToolAnnotations
   /**
-   * Runs the tool. Check `args` against `inputSchema` first, as tool frameworks do. `_meta` is that
-   * of the tool call, for the connector to tell agents apart.
+   * Runs the tool. Rejects when `args` do not match `inputSchema`. `_meta` is that of the tool
+   * call, for the connector to tell agents apart.
    */
   execute: (
-    args: Record<string, unknown>,
+    args: Args,
     authInfo: AuthInfo | undefined,
     _meta?: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>
+}
+
+/**
+ * A tool that gets its arguments checked and typed. Nothing compares `Args` with the
+ * `inputSchema`, so change both together.
+ */
+export function defineTool<Args>({
+  execute,
+  ...tool
+}: EventsToolDefinition<Args>): EventsToolDefinition {
+  return {
+    ...tool,
+    async execute(args, ...rest) {
+      const checked = await fromJsonSchema<Args>(tool.inputSchema)['~standard'].validate(args)
+      if (checked.issues) {
+        throw new Error(`Invalid arguments: ${checked.issues.map((it) => it.message).join(', ')}`)
+      }
+      return execute(checked.value, ...rest)
+    },
+  }
 }
 
 export const readOnlyAnnotations: ToolAnnotations = {
