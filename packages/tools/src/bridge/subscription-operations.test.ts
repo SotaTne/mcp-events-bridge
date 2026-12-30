@@ -3,12 +3,16 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import { createSubscriptionOperations, type Subscriber } from './subscription-operations'
-import type { SubscriptionOptions } from './types'
+import type { Connector, SubscriptionOptions } from './types'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice: AuthInfo = { token: 'token', clientId: 'alice', scopes: [] }
 
-function setUp(principalOf: SubscriptionOptions['principalOf'] = async (info) => info?.clientId) {
+function setUp({
+  principalOf = async (info) => info?.clientId,
+  destinationOf,
+}: Partial<Pick<SubscriptionOptions, 'principalOf'>> & Pick<Connector, 'destinationOf'> = {}) {
+  const connector = { sendMessage() {}, ...(destinationOf && { destinationOf }) }
   const subscribe = vi.fn<Subscriber['subscribe']>(async () => ({ expiresAt: null }))
   const unsubscribe = vi.fn<Subscriber['unsubscribe']>(async () => true)
   const subscriptionsOf = vi.fn<Subscriber['subscriptionsOf']>(async () => [])
@@ -17,20 +21,51 @@ function setUp(principalOf: SubscriptionOptions['principalOf'] = async (info) =>
   return {
     ...subscriber,
     keeper,
-    operations: createSubscriptionOperations({ principalOf, keeper, subscriber }),
+    operations: createSubscriptionOperations({ principalOf, connector, keeper, subscriber }),
   }
 }
 
 it('利用者を調べるのを待ち、本人として購読、確認、読み取り、解除をする', async () => {
   const { operations, keeper, subscribe, unsubscribe, subscriptionsOf } = setUp()
   await operations.subscribe(target, alice)
-  expect(subscribe).toHaveBeenCalledWith('alice', expect.objectContaining(target), alice)
+  expect(subscribe).toHaveBeenCalledWith(
+    { principal: 'alice' },
+    expect.objectContaining(target),
+    alice,
+  )
   await operations.status(alice)
-  expect(subscriptionsOf).toHaveBeenCalledWith('alice', alice)
-  const { id } = await keeper.keep('alice', target, { name: 'todo.created', data: {} })
+  expect(subscriptionsOf).toHaveBeenCalledWith({ principal: 'alice' }, alice)
+  const { id } = await keeper.keep({ principal: 'alice' }, target, {
+    name: 'todo.created',
+    data: {},
+  })
   expect(await operations.read(id, alice)).not.toBeNull()
   await operations.unsubscribe(target, alice)
-  expect(unsubscribe).toHaveBeenCalledWith('alice', target, alice)
+  expect(unsubscribe).toHaveBeenCalledWith({ principal: 'alice' }, target, alice)
+})
+
+it('コネクタが決めた届け先の購読として、購読、確認、解除をする', async () => {
+  const destinationOf = vi.fn<NonNullable<Connector['destinationOf']>>(
+    async ({ _meta }) => `codex:${_meta?.thread}`,
+  )
+  const { operations, subscribe, unsubscribe, subscriptionsOf } = setUp({ destinationOf })
+  const _meta = { thread: '1' }
+  const recipient = { principal: 'alice', destination: 'codex:1' }
+  await operations.subscribe(target, alice, _meta)
+  await operations.status(alice, _meta)
+  await operations.unsubscribe(target, alice, _meta)
+  for (const { mock } of [subscribe, subscriptionsOf, unsubscribe]) {
+    expect((mock.calls as unknown[][])[0]![0]).toEqual(recipient)
+  }
+  const asked = [{ principal: 'alice', authInfo: alice, _meta }]
+  expect(destinationOf.mock.calls).toEqual([asked, asked, asked])
+})
+
+it('コネクタが断れば、その理由で断り、購読しない', async () => {
+  const refusal = new Error('Register where to notify you first')
+  const { operations, subscribe } = setUp({ destinationOf: () => Promise.reject(refusal) })
+  await expect(operations.subscribe(target, alice)).rejects.toBe(refusal)
+  expect(subscribe).not.toHaveBeenCalled()
 })
 
 it('誰かわからなければ、どれも断る', async () => {
@@ -46,7 +81,7 @@ it('誰かわからなければ、どれも断る', async () => {
 
 it('利用者を調べるのに失敗したら、その失敗で断る', async () => {
   const failure = new Error('database down')
-  const { operations, subscribe } = setUp(() => Promise.reject(failure))
+  const { operations, subscribe } = setUp({ principalOf: () => Promise.reject(failure) })
   await expect(operations.subscribe(target, alice)).rejects.toBe(failure)
   expect(subscribe).not.toHaveBeenCalled()
 })

@@ -110,6 +110,20 @@ describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, 
   })
 })
 
+it.each(['events_subscribe', 'events_status', 'events_unsubscribe'])(
+  '%s は、エージェントのクライアントが付けた _meta も渡す。どの会話かがわかる',
+  async (name) => {
+    const bridge = { ...listing(), ...subscribing() }
+    const agent = await connectAgent(bridge)
+    const _meta = { 'example.com/thread': '1' }
+    await agent.callTool({ name, arguments: name === 'events_status' ? {} : target, _meta })
+    const { subscribe, status, unsubscribe } = bridge
+    const calls = [subscribe, status, unsubscribe].flatMap(({ mock }) => mock.calls as unknown[][])
+    expect(calls).not.toEqual([])
+    for (const call of calls) expect(call.at(-1)).toMatchObject(_meta)
+  },
+)
+
 it('購読したら、今ある購読をすべて答える。二重にしていれば、その場でわかる', async () => {
   const bridge = subscribing()
   const everything = { ...current.subscriptions[0]!, arguments: {} }

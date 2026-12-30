@@ -18,7 +18,7 @@ it('push の購読は、別のプロセスからは見えず、解除もでき�
   expect(await first.bridge.status(alice)).toMatchObject({ subscriptions: [] })
 })
 
-it('同じイベントが 2 回出れば、2 回知らせる。ref の id が同じなので、2 回目だと見分けられる', async () => {
+it('同じイベントが 2 回出れば、2 回知らせる。id が同じなので、2 回目だと見分けられる', async () => {
   const server = startServer({ mode: 'webhook' })
   await server.bridge.subscribe(target, alice)
   await server.create('牛乳', { eventId: '1' })

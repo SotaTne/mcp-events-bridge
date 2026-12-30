@@ -13,6 +13,8 @@ import { createWebhookSubscriber } from './webhook-subscriber'
 import { webhookUrlOf } from './webhook-url'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
+const aliceOnCodex = { principal: 'alice', destination: 'codex' }
+const bobOnCodex = { principal: 'bob', destination: 'codex' }
 const housework = { name: 'todo.created', arguments: { project: '家事' } }
 const failure = new Error('down')
 const notFound = new EventsError('notFound', 'no such subscription')
@@ -67,8 +69,8 @@ function setUp({
   )
   const told = {
     deliver: vi.fn<EventDelivery['deliver']>(async () => {}),
-    reportGap: vi.fn(),
-    reportEnd: vi.fn(),
+    reportGap: vi.fn<EventDelivery['reportGap']>(async () => {}),
+    reportEnd: vi.fn<EventDelivery['reportEnd']>(async () => {}),
     onError: vi.fn(),
   }
   const masterSecret = 'a-master-secret-of-32-characters'
@@ -97,28 +99,26 @@ describe('購読と解除', () => {
       cursor: null,
       refreshBefore: '2026-01-01T00:10:00Z',
     })
-    expect(await subscribe('alice', { ...target, maxAgeMs: 1 }, alice)).toEqual({
+    expect(await subscribe(aliceOnCodex, { ...target, maxAgeMs: 1 }, alice)).toEqual({
       expiresAt: new Date('2026-01-01T00:10:00Z'),
     })
     const [params, { url }] = subscribeWebhook.mock.lastCall!
     expect(params).toMatchObject({ ...target, maxAgeMs: 1 })
-    expect(await unsubscribe('alice', target, alice)).toBe(true)
+    expect(await unsubscribe(aliceOnCodex, target, alice)).toBe(true)
     expect(unsubscribeWebhook.mock.calls).toEqual([[target, url]])
     expect(pipeOf.mock.calls).toEqual([[alice], [alice]])
   })
 
   it('解除できたら、本人が終わらせたと伝える', async () => {
     const { unsubscribe, reportEnd } = setUp()
-    await unsubscribe('alice', target, alice)
-    expect(reportEnd.mock.calls).toEqual([
-      [{ principal: 'alice', ...target, reason: 'unsubscribed' }],
-    ])
+    await unsubscribe(aliceOnCodex, target, alice)
+    expect(reportEnd.mock.calls).toEqual([[{ ...aliceOnCodex, ...target, reason: 'unsubscribed' }]])
   })
 
   it('サーバーにない購読を解除しても、終わったとは伝えない', async () => {
     const { unsubscribe, unsubscribeWebhook, reportEnd } = setUp()
     unsubscribeWebhook.mockRejectedValue(notFound)
-    expect(await unsubscribe('alice', target, alice)).toBe(false)
+    expect(await unsubscribe(aliceOnCodex, target, alice)).toBe(false)
     expect(reportEnd).not.toHaveBeenCalled()
   })
 
@@ -126,7 +126,7 @@ describe('購読と解除', () => {
     const cursorStore = createCursorStore('5')
     const { unsubscribe, unsubscribeWebhook, reportEnd } = setUp({ cursorStore })
     unsubscribeWebhook.mockRejectedValue(failure)
-    await expect(unsubscribe('alice', target, alice)).rejects.toBe(failure)
+    await expect(unsubscribe(aliceOnCodex, target, alice)).rejects.toBe(failure)
     expect(reportEnd).not.toHaveBeenCalled()
     expect(cursorStore.current()).toBe('5')
   })
@@ -151,9 +151,9 @@ describe('順番', () => {
       return {}
     })
     await Promise.all([
-      subscribe('alice', target, alice),
-      subscribe('alice', housework, alice),
-      unsubscribe('alice', target, alice),
+      subscribe(aliceOnCodex, target, alice),
+      subscribe(aliceOnCodex, housework, alice),
+      unsubscribe(aliceOnCodex, target, alice),
     ])
     expect(log).toEqual(['仕事 を購読', '返事', '家事 を購読', '返事', '仕事 を解除', '返事'])
   })
@@ -161,16 +161,16 @@ describe('順番', () => {
   it('返事が来ない人がいても、ほかの人は購読できる', async () => {
     const { subscribe, subscribeWebhook } = setUp()
     subscribeWebhook.mockReturnValueOnce(new Promise(() => {}))
-    void subscribe('alice', target, alice)
+    void subscribe(aliceOnCodex, target, alice)
     await vi.waitFor(() => expect(subscribeWebhook).toHaveBeenCalledTimes(1))
-    await subscribe('bob', target, signedInAs('bob'))
+    await subscribe(bobOnCodex, target, signedInAs('bob'))
   })
 
   it('1 つ断られても、次は購読できる', async () => {
     const { subscribe, subscribeWebhook } = setUp()
     subscribeWebhook.mockRejectedValueOnce(failure)
-    const refused = expect(subscribe('alice', target, alice)).rejects.toBe(failure)
-    await subscribe('alice', housework, alice)
+    const refused = expect(subscribe(aliceOnCodex, target, alice)).rejects.toBe(failure)
+    await subscribe(aliceOnCodex, housework, alice)
     await refused
   })
 })
@@ -179,15 +179,15 @@ describe('順番', () => {
 describe('サーバーから届いたもの', () => {
   it('イベントは、購読した人に渡す', async () => {
     const { subscribe, send, deliver } = setUp()
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     expect(await send(event)).toMatchObject({ status: 204 })
-    expect(deliver.mock.calls).toEqual([['alice', target, event]])
+    expect(deliver.mock.calls).toEqual([[aliceOnCodex, target, event]])
   })
 
   it('渡せなければ、onError に伝えて失敗を返し、サーバーに送り直してもらう。位置は進めない', async () => {
     const cursorStore = createCursorStore('4')
     const { subscribe, send, deliver, onError } = setUp({ cursorStore })
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     deliver.mockRejectedValue(failure)
     await expect(send(event)).rejects.toBe(failure)
     expect(onError.mock.calls).toEqual([[failure]])
@@ -196,18 +196,36 @@ describe('サーバーから届いたもの', () => {
 
   it('抜けたという知らせは、誰のどの購読かを伝える', async () => {
     const { subscribe, send, reportGap } = setUp()
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     await send(gap)
-    expect(reportGap.mock.calls).toEqual([[{ principal: 'alice', ...target }]])
+    expect(reportGap.mock.calls).toEqual([[{ ...aliceOnCodex, ...target }]])
+  })
+
+  // 応答した後に処理が止まる環境では、待たなければ送れない。
+  it.each([
+    ['抜けた', gap, 'reportGap'],
+    ['終わった', terminated, 'reportEnd'],
+  ] as const)('伝え終わってから、サーバーに答える: %s', async (_, content, report) => {
+    const { subscribe, send, ...told } = setUp()
+    await subscribe(aliceOnCodex, target, alice)
+    let finish!: () => void
+    told[report].mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    let answered = false
+    const answer = send(content).then(() => (answered = true))
+    await vi.waitFor(() => expect(told[report]).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(answered).toBe(false)
+    finish()
+    await answer
   })
 
   it('終わったという知らせは、誰のどの購読かを、理由とともに伝える', async () => {
     const { subscribe, send, reportEnd } = setUp()
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     await send(terminated)
     const error = expect.objectContaining({ message: 'revoked' })
     expect(reportEnd.mock.calls).toEqual([
-      [{ principal: 'alice', ...target, reason: 'terminated', error }],
+      [{ ...aliceOnCodex, ...target, reason: 'terminated', error }],
     ])
   })
 
@@ -218,7 +236,7 @@ describe('サーバーから届いたもの', () => {
   ])('署名の鍵が違えば断り、何も伝えず、位置も変えない: %s', async (_, content) => {
     const cursorStore = createCursorStore('4')
     const { subscribe, send, deliver, reportGap, reportEnd } = setUp({ cursorStore })
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     const signedWith = `whsec_${btoa('a-guessed-secret-of-32-characters')}`
     expect(await send(content, { signedWith })).toMatchObject({ status: 401 })
     for (const told of [deliver, reportGap, reportEnd]) expect(told).not.toHaveBeenCalled()
@@ -233,20 +251,20 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     ['null なら、今', { cursor: null }, null],
   ])('どこから始めるか: %s', async (_, position, expected) => {
     const { subscribe, subscribeWebhook } = setUp({ cursorStore: createCursorStore('5') })
-    await subscribe('alice', { ...target, ...position }, alice)
+    await subscribe(aliceOnCodex, { ...target, ...position }, alice)
     expect(subscribeWebhook.mock.lastCall![0].cursor).toBe(expected)
   })
 
   it('覚える場所は購読ごとに違い、読むのも書くのも消すのも同じ場所', async () => {
     const cursorStore = createCursorStore()
     const { subscribe, unsubscribe, send } = setUp({ cursorStore })
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     await send(event)
-    await unsubscribe('alice', target, alice)
+    await unsubscribe(aliceOnCodex, target, alice)
     const [key] = cursorStore.get.mock.calls[0]!
     expect(cursorStore.put.mock.calls).toEqual([[key, '5']])
     expect(cursorStore.delete.mock.calls).toEqual([[key]])
-    await subscribe('alice', housework, alice)
+    await subscribe(aliceOnCodex, housework, alice)
     expect(cursorStore.get.mock.lastCall![0]).not.toBe(key)
   })
 
@@ -256,12 +274,12 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     ['抜けた後の位置を覚える', ({ send }) => send(gap), '9'],
     ['位置のないイベントでは変えない', ({ send }) => send({ ...event, cursor: null }), '3'],
     ['終わったら忘れる', ({ send }) => send(terminated), null],
-    ['解除したら忘れる', ({ unsubscribe }) => unsubscribe('alice', target, alice), null],
+    ['解除したら忘れる', ({ unsubscribe }) => unsubscribe(aliceOnCodex, target, alice), null],
     [
       '期限が切れて、サーバーにない購読を解除しても忘れる',
       ({ unsubscribe, unsubscribeWebhook }) => {
         unsubscribeWebhook.mockRejectedValue(notFound)
-        return unsubscribe('alice', target, alice)
+        return unsubscribe(aliceOnCodex, target, alice)
       },
       null,
     ],
@@ -269,7 +287,7 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     const cursorStore = createCursorStore()
     const app = setUp({ cursorStore })
     app.subscribeWebhook.mockResolvedValue({ id: 'sub_1', cursor: '3', refreshBefore: null })
-    await app.subscribe('alice', target, alice)
+    await app.subscribe(aliceOnCodex, target, alice)
     await happen(app)
     expect(cursorStore.current()).toBe(expected)
   })
@@ -278,14 +296,14 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     const cursorStore = createCursorStore()
     cursorStore.get.mockRejectedValue(failure)
     const { subscribe, subscribeWebhook } = setUp({ cursorStore })
-    await expect(subscribe('alice', target, alice)).rejects.toBe(failure)
+    await expect(subscribe(aliceOnCodex, target, alice)).rejects.toBe(failure)
     expect(subscribeWebhook).not.toHaveBeenCalled()
   })
 
   it('位置を書けなくても、イベントは受け取ったと答え、onError に伝える', async () => {
     const cursorStore = createCursorStore()
     const { subscribe, send, onError } = setUp({ cursorStore })
-    await subscribe('alice', target, alice)
+    await subscribe(aliceOnCodex, target, alice)
     cursorStore.put.mockRejectedValue(failure)
     expect(await send(event)).toMatchObject({ status: 204 })
     expect(onError.mock.calls).toEqual([[failure]])
@@ -295,7 +313,7 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
     const cursorStore = createCursorStore()
     cursorStore.delete.mockRejectedValue(failure)
     const { unsubscribe, onError, reportEnd } = setUp({ cursorStore })
-    expect(await unsubscribe('alice', target, alice)).toBe(true)
+    expect(await unsubscribe(aliceOnCodex, target, alice)).toBe(true)
     expect(reportEnd).toHaveBeenCalledTimes(1)
     expect(onError.mock.calls).toEqual([[failure]])
   })
@@ -303,7 +321,7 @@ describe('cursorStore: どこまで届いたかを覚える', () => {
 
 // 位置を頼まない更新では、サーバーは毎回「抜けた」と答えることがある。本当に抜けたら、別に知らせが届く。
 it.each([
-  ['頼んだ位置からの分がもうなければ、抜けたと伝える', '2', [[{ principal: 'alice', ...target }]]],
+  ['頼んだ位置からの分がもうなければ、抜けたと伝える', '2', [[{ ...aliceOnCodex, ...target }]]],
   ['位置を頼んでいなければ、伝えない', undefined, []],
 ])('%s', async (_, cursor, expected) => {
   const { subscribe, subscribeWebhook, reportGap } = setUp()
@@ -313,8 +331,19 @@ it.each([
     refreshBefore: null,
     truncated: true,
   })
-  await subscribe('alice', { ...target, cursor }, alice)
+  await subscribe(aliceOnCodex, { ...target, cursor }, alice)
   expect(reportGap.mock.calls).toEqual(expected)
+})
+
+it('抜けたと伝えられた所から、同じ人が購読し直せる', async () => {
+  const { subscribe, subscribeWebhook, reportGap } = setUp()
+  const granted = { id: 'sub_1', cursor: '3', refreshBefore: null }
+  subscribeWebhook.mockResolvedValueOnce({ ...granted, truncated: true })
+  reportGap.mockImplementation(async () => {
+    await subscribe(aliceOnCodex, housework, alice)
+  })
+  await subscribe(aliceOnCodex, { ...target, cursor: '2' }, alice)
+  expect(subscribeWebhook).toHaveBeenCalledTimes(2)
 })
 
 describe('今ある購読', () => {
@@ -337,32 +366,41 @@ describe('今ある購読', () => {
 
   it('どの種類でも、サーバーが覚えている本人の購読だけを、始まりと期限と一緒に答える', async () => {
     const { subscriptionsOf, webhookStore, pipeOf } = setUp()
-    await webhookStore.put(recordOf(await webhookUrlOf('alice', target)))
-    await webhookStore.put(recordOf(await webhookUrlOf('alice', viewed), viewed))
-    await webhookStore.put(recordOf(await webhookUrlOf('bob', target), { principal: 'bob' }))
-    expect(await subscriptionsOf('alice', alice)).toEqual([
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, viewed), viewed))
+    await webhookStore.put(recordOf(await webhookUrlOf(bobOnCodex, target), { principal: 'bob' }))
+    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
       { ...target, delivery: 'webhook', ...times },
       { ...viewed, delivery: 'webhook', ...times },
     ])
     expect(pipeOf.mock.calls).toEqual([[alice]])
   })
 
+  it('同じ人の購読でも、届け先が違うものは入れない', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    const aliceAnywhere = { principal: 'alice' }
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceAnywhere, viewed), viewed))
+    expect(await subscriptionsOf(aliceOnCodex, alice)).toMatchObject([target])
+    expect(await subscriptionsOf(aliceAnywhere, alice)).toMatchObject([viewed])
+  })
+
   it('MCP Events に対応したクライアントが自分で始めた購読は、入れない', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
     await webhookStore.put(recordOf('https://client.example/hooks?principal=alice'))
-    expect(await subscriptionsOf('alice', alice)).toEqual([])
+    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
   })
 
   it('期限を過ぎた購読は、サーバーがまだ覚えていても入れない', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
-    const url = await webhookUrlOf('alice', target)
+    const url = await webhookUrlOf(aliceOnCodex, target)
     await webhookStore.put(recordOf(url, { expiresAt: Date.now() - 1 }))
-    expect(await subscriptionsOf('alice', alice)).toEqual([])
+    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([])
   })
 
   it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
     const ofAlice = [
-      recordOf(await webhookUrlOf('alice', target)),
+      recordOf(await webhookUrlOf(aliceOnCodex, target)),
       recordOf('https://client.example/hooks'),
     ]
     const asked: string[] = []
@@ -378,7 +416,7 @@ describe('今ある購読', () => {
     const webhookStore = new DatabaseStore()
     const listEveryones = vi.spyOn(webhookStore, 'listByName')
     const { subscriptionsOf } = setUp({ webhookStore })
-    expect(await subscriptionsOf('alice', alice)).toEqual([
+    expect(await subscriptionsOf(aliceOnCodex, alice)).toEqual([
       { ...target, delivery: 'webhook', ...times },
     ])
     expect(asked).toEqual(['alice'])
@@ -390,6 +428,6 @@ describe('今ある購読', () => {
     vi.spyOn(webhookStore, 'listByName').mockImplementation(() => {
       throw failure
     })
-    await expect(subscriptionsOf('alice', alice)).rejects.toBe(failure)
+    await expect(subscriptionsOf(aliceOnCodex, alice)).rejects.toBe(failure)
   })
 })

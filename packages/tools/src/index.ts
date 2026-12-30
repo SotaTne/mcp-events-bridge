@@ -1,6 +1,9 @@
 export { createEventsBridge } from './bridge/events-bridge'
 export type {
   BridgeMode,
+  Connector,
+  ConnectorMessage,
+  ConnectorRequest,
   CursorStore,
   EventsBridge,
   EventsBridgeOptions,
@@ -8,6 +11,7 @@ export type {
   ListOperations,
   PollOperations,
   PollParams,
+  Recipient,
   SubscribeOperations,
   SubscribeParams,
   SubscribeResult,

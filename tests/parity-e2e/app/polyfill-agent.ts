@@ -1,4 +1,5 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import type { Recipient } from '@mcp-events-polyfill/tools'
 import {
   authOf,
   type Agent,
@@ -6,7 +7,7 @@ import {
   type SubscriptionTarget,
   type TodoEvent,
 } from './agent'
-import { PROJECT, type TodoServer } from './server'
+import { PROJECT, THREAD, type TodoServer } from './server'
 
 interface PolledPage {
   events: TodoEvent[]
@@ -16,7 +17,12 @@ interface PolledPage {
 }
 
 /** An agent that knows nothing of MCP Events. It is told of an ID and calls tools. */
-export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): Promise<Agent> {
+export async function connectPolyfillAgent(
+  server: TodoServer,
+  user = 'alice',
+  thread = user,
+): Promise<Agent> {
+  const _meta = { [THREAD]: thread }
   let authInfo = authOf(user)
   const client = new Client({ name: user, version: '1' })
   await client.connect(
@@ -26,7 +32,11 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
   )
 
   async function callTool<T>(name: string, args: Record<string, unknown>): Promise<T> {
-    const { isError, content, structuredContent } = await client.callTool({ name, arguments: args })
+    const { isError, content, structuredContent } = await client.callTool({
+      name,
+      arguments: args,
+      _meta,
+    })
     if (isError) throw new Error((content as { text: string }[])[0]!.text)
     return structuredContent as T
   }
@@ -74,11 +84,14 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
   /** Subscribes, and reads what each notification refers to. */
   function createSubscribing() {
     let read = 0
+    const isMine = ({ principal, destination }: Recipient) =>
+      principal === user && destination === thread
     return {
       async subscribe(name: string, { cursor, maxAgeMs }: SubscribeOptions) {
         // The tool takes no position. The application on the server can give one.
         if (cursor !== undefined) {
-          await server.bridge().subscribe({ ...targets.get(name)!, cursor, maxAgeMs }, authInfo)
+          const params = { ...targets.get(name)!, cursor, maxAgeMs }
+          await server.bridge().subscribe(params, authInfo, _meta)
         } else await callTool('events_subscribe', targets.get(name)!)
       },
       async unsubscribe(name: string) {
@@ -88,7 +101,7 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
         for (const target of targets.values()) await callTool('events_subscribe', target)
       },
       async events() {
-        const mine = server.told.notified.filter(({ principal }) => principal === user)
+        const mine = server.told.notified.filter(isMine)
         for (; read < mine.length; read += 1) {
           // Two fields say how the bridge kept it.
           const {
@@ -105,10 +118,10 @@ export async function connectPolyfillAgent(server: TodoServer, user = 'alice'): 
       },
       gaps: () =>
         server.told.gaps
-          .filter(({ principal }) => principal === user)
+          .filter(isMine)
           .map(({ name, arguments: args }) => ({ name, arguments: args }) as SubscriptionTarget),
       ended() {
-        const end = server.told.ends.find(({ principal }) => principal === user)
+        const end = server.told.ends.find(isMine)
         return end && (end.error?.message ?? end.reason)
       },
     }

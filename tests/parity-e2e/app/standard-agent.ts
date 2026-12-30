@@ -8,9 +8,13 @@ import { authOf, type Agent, type SubscriptionTarget, type TodoEvent } from './a
 import { PROJECT, type TodoServer } from './server'
 
 /** An agent whose client supports MCP Events, as the SDK does it. */
-export async function connectStandardAgent(server: TodoServer, user = 'alice'): Promise<Agent> {
+export async function connectStandardAgent(
+  server: TodoServer,
+  user = 'alice',
+  thread = user,
+): Promise<Agent> {
   let authInfo = authOf(user)
-  const origin = `https://${user}.example`
+  const origin = `https://${thread}.example`
   const events = new EventsClientExtension({
     pollIntervalFloorMs: 20,
     ...(server.mode === 'webhook' && { webhook: { url: `${origin}/hooks` } }),

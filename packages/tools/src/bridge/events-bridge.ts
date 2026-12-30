@@ -101,7 +101,7 @@ function assembleSubscriptionOperations(
     onError,
     principalOf,
     store = createMemoryStore(),
-    notify,
+    connector,
     onNotifyFail,
     onSubscriptionGap,
     onSubscriptionEnd,
@@ -111,13 +111,13 @@ function assembleSubscriptionOperations(
   }: BridgePipeOptions & Partial<SubscriptionOptions & WebhookOptions>,
 ): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
   // The types already ask for these. This is for callers without them.
-  if (!principalOf || !notify) {
-    throw new TypeError('The push and webhook modes need principalOf and notify')
+  if (!principalOf || !connector) {
+    throw new TypeError('The push and webhook modes need principalOf and connector')
   }
   const keeper = createEventKeeperByPrincipal(store)
   const delivery = createEventDelivery({
     keeper,
-    notify,
+    connector,
     onNotifyFail,
     onSubscriptionGap,
     onSubscriptionEnd,
@@ -135,7 +135,7 @@ function assembleSubscriptionOperations(
       cursorStore,
     })
     return {
-      ...createSubscriptionOperations({ principalOf, keeper, subscriber }),
+      ...createSubscriptionOperations({ principalOf, connector, keeper, subscriber }),
       createWebhookSender: subscriber.createWebhookSender,
     }
   }
@@ -145,5 +145,5 @@ function assembleSubscriptionOperations(
     onError,
     ...delivery,
   })
-  return createSubscriptionOperations({ principalOf, keeper, subscriber })
+  return createSubscriptionOperations({ principalOf, connector, keeper, subscriber })
 }

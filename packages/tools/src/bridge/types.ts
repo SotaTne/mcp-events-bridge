@@ -1,4 +1,4 @@
-import type { EventRef, EventStore, StoredEvent } from '@mcp-events-polyfill/core'
+import type { EventStore, StoredEvent } from '@mcp-events-polyfill/core'
 import type {
   ListEventsResult,
   PollEventsRequestParams,
@@ -49,6 +49,51 @@ export interface OptionsForEveryMode {
 /** Nothing when the caller cannot be identified. */
 type PrincipalIfKnown = string | null | undefined
 
+/** Whom a subscription is for, and which of their agents. */
+export interface Recipient {
+  principal: string
+  /** What the connector's `destinationOf` answered when they subscribed. */
+  destination?: string | undefined
+}
+
+export interface ConnectorMessage extends Recipient {
+  /** To pass on as it is. It carries the ID of an event, never the data. */
+  text: string
+  /**
+   * The same when the same event comes to a subscription again, so an idempotency key for where
+   * the message goes. A message about anything else has an ID of its own.
+   */
+  id: string
+}
+
+/** What a call to the bridge says about who makes it. */
+export interface ConnectorRequest {
+  principal: string
+  authInfo: AuthInfo | undefined
+  /** What the agent's client sent along with the tool call. Anyone can write anything here. */
+  _meta: Record<string, unknown> | undefined
+}
+
+/**
+ * Gets messages to agents. One that picks another connector for each message is a connector too,
+ * so the bridge takes only one.
+ */
+export interface Connector {
+  /**
+   * Resolves once the message is handed over. Do not wait for the agent to act on it, as the next
+   * event waits for this.
+   */
+  sendMessage(message: ConnectorMessage): void | Promise<void>
+  /**
+   * What to remember of the request, to find the agent again later: which conversation it is, for
+   * example. No secrets, as it goes into the callback URL of a webhook subscription. The bridge
+   * keeps the subscriptions of different destinations apart, so answer the same for the same
+   * agent. Asked when the caller subscribes, unsubscribes or asks for the status. Throw to refuse
+   * the call. Without it, all agents of a principal share their subscriptions.
+   */
+  destinationOf?(request: ConnectorRequest): string | undefined | Promise<string | undefined>
+}
+
 export interface SubscriptionOptions {
   /**
    * Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID.
@@ -61,31 +106,28 @@ export interface SubscriptionOptions {
    */
   store?: EventStore
   /**
-   * Tells the principal about a stored event. The reference carries an ID, never the data. The same
-   * event may come to a subscription again, and then has the same `ref.id`.
+   * Tells the agent about each stored event, and when events may have been missed or the server
+   * ended the subscription.
    */
-  notify: (ref: EventRef, to: { principal: string }) => void | Promise<void>
+  connector: Connector
   /**
-   * `notify` failed for one event. More events still come, unlike after `onSubscriptionEnd`.
-   * The event stays stored, so its `ref` can be sent again. The bridge does not retry, and
-   * waits for this before the next event. Default: the error goes to `onError`.
+   * The connector failed to send one message. More events still come, unlike after
+   * `onSubscriptionEnd`. An event stays stored, so its message can be sent again. The bridge does
+   * not retry, and waits for this before the next event. Default: the error goes to `onError`.
    */
-  onNotifyFail?: (
-    error: Error,
-    failed: { principal: string; ref: EventRef },
-  ) => void | Promise<void>
+  onNotifyFail?: (error: Error, message: ConnectorMessage) => void | Promise<void>
   /**
    * Some events of a subscription may have been missed, for example because the server restarted.
    * Which ones, nobody can tell, and sometimes there were none. The subscription goes on, unlike
-   * after `onSubscriptionEnd`. Tell the principal from here to look at how things are now.
-   * Default: an error that names only the event type goes to `onError`.
+   * after `onSubscriptionEnd`. Default: the connector tells the agent to look at how things are
+   * now.
    */
   onSubscriptionGap?: (gap: SubscriptionGap) => void | Promise<void>
   /**
    * A subscription made through this bridge ended, so no more events come. A single failed
-   * notification does not end one: see `onNotifyFail`. Tell the principal from here if
-   * `reason` calls for it. Reconnecting and renewing do not count as an end. Default: the
-   * `error` of a terminated one goes to `onError`.
+   * notification does not end one: see `onNotifyFail`. Reconnecting and renewing do not count as
+   * an end. Default: when the server terminated it, the connector tells the agent, and the
+   * `error` goes to `onError`.
    *
    * An event's own `onUnsubscribe` cannot replace this. It also runs for clients that do not
    * use the bridge, and nothing in it tells the two apart, so it cannot know whom to tell.
@@ -93,12 +135,9 @@ export interface SubscriptionOptions {
   onSubscriptionEnd?: (end: SubscriptionEnd) => void | Promise<void>
 }
 
-export interface SubscriptionGap extends SubscriptionTarget {
-  principal: string
-}
+export interface SubscriptionGap extends SubscriptionTarget, Recipient {}
 
-export interface SubscriptionEnd extends SubscriptionTarget {
-  principal: string
+export interface SubscriptionEnd extends SubscriptionTarget, Recipient {
   /**
    * - `unsubscribed`: the principal asked for it.
    * - `expired`: their credentials ended. Noticed at the next event or reconnection. Only with
@@ -200,16 +239,27 @@ export interface SubscriptionsStatus {
   }[]
 }
 
+/** What came with the caller's request, for the connector's `destinationOf`. */
+type RequestMeta = ConnectorRequest['_meta']
+
 export interface SubscribeOperations {
   /** Subscribes the caller, or renews their subscription to the same event type and arguments. */
-  subscribe: (params: SubscribeParams, authInfo: AuthInfo | undefined) => Promise<SubscribeResult>
+  subscribe: (
+    params: SubscribeParams,
+    authInfo: AuthInfo | undefined,
+    _meta?: RequestMeta,
+  ) => Promise<SubscribeResult>
   /**
-   * The subscriptions the caller has now through this bridge. With `push`, only those of this
-   * process.
+   * The subscriptions the caller has now through this bridge, for the same destination. With
+   * `push`, only those of this process.
    */
-  status: (authInfo: AuthInfo | undefined) => Promise<SubscriptionsStatus>
+  status: (authInfo: AuthInfo | undefined, _meta?: RequestMeta) => Promise<SubscriptionsStatus>
   /** @throws {Error} when the caller has no such subscription. */
-  unsubscribe: (target: SubscriptionTarget, authInfo: AuthInfo | undefined) => Promise<void>
+  unsubscribe: (
+    target: SubscriptionTarget,
+    authInfo: AuthInfo | undefined,
+    _meta?: RequestMeta,
+  ) => Promise<void>
 }
 
 export interface WebhookOperations {

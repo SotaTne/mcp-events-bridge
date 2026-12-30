@@ -36,6 +36,29 @@ compare(
 )
 
 compare(
+  '同じ人が 2 つの会話で同じ購読をして、片方が解除しても、もう片方には届く',
+  {
+    modes: ['poll', 'push', 'webhook'],
+    because: '同じ人が Codex と Muse を使うように、片方の都合でもう片方が止まると困る',
+  },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode })
+    const [codex, muse] = await Promise.all([
+      connect(server, 'alice', 'codex'),
+      connect(server, 'alice', 'muse'),
+    ])
+    await Promise.all([codex.subscribe('todo.created'), muse.subscribe('todo.created')])
+    await server.create('牛乳')
+    expect(await titlesUntil(codex, '牛乳')).toEqual(['牛乳'])
+    expect(await titlesUntil(muse, '牛乳')).toEqual(['牛乳'])
+    await codex.unsubscribe('todo.created')
+    await server.create('パン')
+    expect(await titlesUntil(muse, 'パン')).toEqual(['牛乳', 'パン'])
+    expect((await codex.events()).map(({ data }) => data.title)).toEqual(['牛乳'])
+  },
+)
+
+compare(
   '解除すると止まる',
   { modes: ['push', 'webhook'], meets: ['events:push:cancel', 'events:webhook:unsubscribe'] },
   async ({ mode, connect }) => {

@@ -14,6 +14,7 @@ import { createTurns } from '../turns'
 import type {
   CursorStore,
   OptionsForEveryMode,
+  Recipient,
   SubscribeParams,
   SubscriptionTarget,
   WebhookOperations,
@@ -53,22 +54,22 @@ export function createWebhookSubscriber({
 
   function receive(request: Request): Promise<Response> {
     return withVerifiedWebhook(request, secrets.forRequest(request), async (verified) => {
-      const { principal, target } = subscriptionOf(request.url)
-      const key = subscriptionKey(principal, target)
+      const { recipient, target } = subscriptionOf(request.url)
+      const key = subscriptionKey(recipient, target)
       if (verified.kind === 'event') {
         try {
-          await deliver(principal, target, verified.event)
+          await deliver(recipient, target, verified.event)
         } catch (error) {
           onError(error as Error)
           throw error // The server sends the event again.
         }
         await rememberCursor(key, verified.event.cursor)
       } else if (verified.kind === 'gap') {
-        reportGap({ principal, ...target })
+        await reportGap({ ...recipient, ...target })
         await rememberCursor(key, verified.cursor)
       } else {
         await forgetCursor(key)
-        reportEnd({ principal, ...target, reason: 'terminated', error: verified.error })
+        await reportEnd({ ...recipient, ...target, reason: 'terminated', error: verified.error })
       }
     })
   }
@@ -84,31 +85,32 @@ export function createWebhookSubscriber({
   }
 
   async function subscribe(
-    principal: string,
+    recipient: Recipient,
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
-  ): Promise<{ expiresAt: Date | null }> {
-    const url = await webhookUrlOf(principal, params)
+  ): Promise<{ expiresAt: Date | null; hasGap: boolean }> {
+    const url = await webhookUrlOf(recipient, params)
     const secret = await secrets.forUrl(url)
-    const key = subscriptionKey(principal, params)
+    const key = subscriptionKey(recipient, params)
     const cursor = params.cursor === undefined ? await cursorStore?.get(key) : params.cursor
     const granted = await pipeOf(authInfo).subscribeWebhook({ ...params, cursor }, { url, secret })
-    // Without a cursor, the server may say so on every renewal, and tells us with a gap anyway.
-    if (cursor && granted.truncated) {
-      reportGap({ principal, name: params.name, arguments: params.arguments })
-    }
     await rememberCursor(key, granted.cursor)
     const { refreshBefore } = granted
-    return { expiresAt: refreshBefore ? new Date(refreshBefore) : null }
+    return {
+      expiresAt: refreshBefore ? new Date(refreshBefore) : null,
+      // Without a cursor, the server may say so on every renewal, and tells us with a gap anyway.
+      hasGap: Boolean(cursor && granted.truncated),
+    }
   }
 
   async function subscriptionsOf(
-    principal: string,
+    recipient: Recipient,
     authInfo: AuthInfo | undefined,
   ): Promise<CurrentSubscription[]> {
     const current: CurrentSubscription[] = []
-    for await (const record of recordsFor(principal, authInfo)) {
-      if (record.principal !== principal || !isWebhookUrl(record.url)) continue
+    for await (const record of recordsFor(recipient.principal, authInfo)) {
+      if (record.principal !== recipient.principal || !isWebhookUrl(record.url)) continue
+      if (subscriptionOf(record.url).recipient.destination !== recipient.destination) continue
       if (record.expiresAt <= Date.now()) continue
       current.push({
         name: record.name,
@@ -132,11 +134,11 @@ export function createWebhookSubscriber({
   }
 
   async function unsubscribe(
-    principal: string,
+    recipient: Recipient,
     target: SubscriptionTarget,
     authInfo: AuthInfo | undefined,
   ): Promise<boolean> {
-    const url = await webhookUrlOf(principal, target)
+    const url = await webhookUrlOf(recipient, target)
     let existed = true
     try {
       await pipeOf(authInfo).unsubscribeWebhook(target, url)
@@ -145,17 +147,27 @@ export function createWebhookSubscriber({
       existed = false
     }
     // Even if it had already lapsed, as its cursor may still be there.
-    await forgetCursor(subscriptionKey(principal, target))
-    if (existed) reportEnd({ principal, ...target, reason: 'unsubscribed' })
+    await forgetCursor(subscriptionKey(recipient, target))
+    if (existed) void reportEnd({ ...recipient, ...target, reason: 'unsubscribed' })
     return existed
   }
 
   return {
     // One at a time for each principal. The server verifies the URL of a new subscription, and
     // refuses more than 3 such at once.
-    subscribe: (principal, ...rest) => inTurn(principal, () => subscribe(principal, ...rest)),
+    async subscribe(recipient, params, authInfo) {
+      const { expiresAt, hasGap } = await inTurn(recipient.principal, () =>
+        subscribe(recipient, params, authInfo),
+      )
+      // After the turn, so that the application can subscribe from there.
+      if (hasGap) {
+        await reportGap({ ...recipient, name: params.name, arguments: params.arguments })
+      }
+      return { expiresAt }
+    },
     subscriptionsOf,
-    unsubscribe: (principal, ...rest) => inTurn(principal, () => unsubscribe(principal, ...rest)),
+    unsubscribe: (recipient, ...rest) =>
+      inTurn(recipient.principal, () => unsubscribe(recipient, ...rest)),
     createWebhookSender: (options) => createWebhookSender({ router, ...options }),
   }
 }

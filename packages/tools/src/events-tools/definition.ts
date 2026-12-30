@@ -8,10 +8,14 @@ export interface EventsToolDefinition {
   /** JSON Schema of the arguments. */
   inputSchema: Record<string, unknown>
   annotations: ToolAnnotations
-  /** Runs the tool. Check `args` against `inputSchema` first, as tool frameworks do. */
+  /**
+   * Runs the tool. Check `args` against `inputSchema` first, as tool frameworks do. `_meta` is that
+   * of the tool call, for the connector to tell agents apart.
+   */
   execute: (
     args: Record<string, unknown>,
     authInfo: AuthInfo | undefined,
+    _meta?: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>
 }
 
