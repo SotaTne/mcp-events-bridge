@@ -156,7 +156,7 @@ Waiting and trying again, as the SDK's client does, would hold up a tool call fo
 
 ## Lifetime and failures
 
-On Cloudflare Workers, push runs in a Durable Object, as in [this Worker](../tests/polyfill-only-e2e/app/worker.ts). A short request starts the subscription, and no second HTTP stream to its caller is needed. The live client cannot survive eviction. Restore authorized subscriptions explicitly and use a saved cursor where replay is available.
+On Cloudflare Workers, push runs in a Durable Object, as in [this Worker](../tests/polyfill-only-e2e/app/worker.ts). A short request starts the subscription, and no second HTTP stream to its caller is needed. The live client cannot survive eviction. Subscribe again for the caller, and pass a `cursorStore` to go on from where the subscription was, where replay is available.
 
 Pipe reports SDK client errors through the supplied non-throwing `onError`. Handle operation failures in the caller. Pipe provides no background retry scheduler. A webhook receiver returns 204 after the application processes the delivery. Handle duplicate deliveries if the sender retries.
 

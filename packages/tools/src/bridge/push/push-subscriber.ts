@@ -1,10 +1,12 @@
 import type { EventPipe, PushStream } from '@mcp-events-polyfill/pipe'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventDelivery } from '../event-delivery'
+import { createSubscriptionCursors } from '../subscription-cursors'
 import { subscriptionKey } from '../subscription-key'
 import type { CurrentSubscription, Subscriber } from '../subscription-operations'
 import { createTurns } from '../turns'
 import type {
+  CursorStore,
   OptionsForEveryMode,
   Recipient,
   SubscribeParams,
@@ -28,11 +30,16 @@ interface PushSubscriberOptions
   extends Pick<Required<OptionsForEveryMode>, 'onError'>, EventDelivery {
   /** Speaks to the server as whoever `authInfoNow` says on each request. Sends none if it throws. */
   pipeOf: (authInfoNow: () => AuthInfo | undefined) => EventPipe
+  cursorStore: CursorStore | undefined
 }
 
-/** Holds push streams open in this process, one per recipient, event type and arguments. */
+/**
+ * Holds push streams open in this process, one per recipient, event type and arguments. How far
+ * each one got goes to the `cursorStore`, so that the next process can go on from there.
+ */
 export function createPushSubscriber({
   pipeOf,
+  cursorStore,
   deliver,
   reportGap,
   reportEnd,
@@ -40,6 +47,7 @@ export function createPushSubscriber({
 }: PushSubscriberOptions): Subscriber {
   // A subscription is here from when its stream is open until it ends.
   const subscriptions = new Map<string, Subscription>()
+  const cursors = createSubscriptionCursors({ cursorStore, onError })
   const inTurn = createTurns()
 
   async function endSubscription(key: string, cause: EndCause): Promise<void> {
@@ -47,8 +55,12 @@ export function createPushSubscriber({
     if (!subscription) return
     subscriptions.delete(key)
     const { recipient, target, stream } = subscription
+    const closing = stream.cancel().catch(onError)
+    // Someone whose credentials expired can sign in again and go on. Forgotten before the report,
+    // so that the application can subscribe from there.
+    if (cause.reason !== 'expired') await cursors.forget(key)
     void reportEnd({ ...recipient, ...target, ...cause })
-    await stream.cancel().catch(onError)
+    await closing
   }
 
   async function start(
@@ -69,6 +81,7 @@ export function createPushSubscriber({
     })
     const stream = await pipe.subscribePush({
       ...params,
+      cursor: await cursors.startOf(key, params),
       onGap: () => void reportGap({ ...recipient, ...target }),
     })
     return Object.assign(starting, { stream, createdAt: new Date() })
@@ -81,7 +94,14 @@ export function createPushSubscriber({
         if (isExpired(subscription.authInfo)) {
           return void endSubscription(key, { reason: 'expired' })
         }
-        await deliver(recipient, target, event).catch(onError)
+        try {
+          await deliver(recipient, target, event)
+        } catch (error) {
+          onError(error as Error)
+          continue
+        }
+        // Unless it ended meanwhile, as its cursor is forgotten then.
+        if (subscriptions.get(key) === subscription) await cursors.remember(key, event.cursor)
       }
     } catch (error) {
       void endSubscription(key, { reason: 'terminated', error: error as Error })
@@ -98,9 +118,12 @@ export function createPushSubscriber({
       const current = subscriptions.get(key)
       if (current) {
         renew(current, params, authInfo)
+        // Once more, as the store may let an entry go when no event comes for long.
+        await cursors.remember(key, current.stream.cursor)
       } else {
         const subscription = await start(key, recipient, params, authInfo)
         subscriptions.set(key, subscription)
+        await cursors.remember(key, subscription.stream.cursor)
         void deliverEvents(subscription)
       }
       return { expiresAt: expiryOf(authInfo) }
@@ -121,7 +144,11 @@ export function createPushSubscriber({
   function unsubscribe(recipient: Recipient, target: SubscriptionTarget): Promise<boolean> {
     const key = subscriptionKey(recipient, target)
     return inTurn(key, async () => {
-      if (!subscriptions.has(key)) return false
+      if (!subscriptions.has(key)) {
+        // One of a process that stopped may have left its cursor.
+        await cursors.forget(key)
+        return false
+      }
       await endSubscription(key, { reason: 'unsubscribed' })
       return true
     })

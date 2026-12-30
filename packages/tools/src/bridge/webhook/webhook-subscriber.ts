@@ -8,6 +8,7 @@ import { deriveWebhookSecrets } from '../../webhook/secrets'
 import { createWebhookSender } from '../../webhook/sender'
 import { withVerifiedWebhook } from '../../webhook/with-verified-webhook'
 import type { EventDelivery } from '../event-delivery'
+import { createSubscriptionCursors } from '../subscription-cursors'
 import { subscriptionKey } from '../subscription-key'
 import type { CurrentSubscription, Subscriber } from '../subscription-operations'
 import { createTurns } from '../turns'
@@ -49,6 +50,7 @@ export function createWebhookSubscriber({
 }: WebhookSubscriberOptions): Subscriber & WebhookOperations {
   const secrets = deriveWebhookSecrets(masterSecret)
   const router = createWebhookRouter()
+  const cursors = createSubscriptionCursors({ cursorStore, onError })
   const inTurn = createTurns()
   router.attach(WEBHOOK_URL_HOSTS, receive)
 
@@ -63,25 +65,15 @@ export function createWebhookSubscriber({
           onError(error as Error)
           throw error // The server sends the event again.
         }
-        await rememberCursor(key, verified.event.cursor)
+        await cursors.remember(key, verified.event.cursor)
       } else if (verified.kind === 'gap') {
         await reportGap({ ...recipient, ...target })
-        await rememberCursor(key, verified.cursor)
+        await cursors.remember(key, verified.cursor)
       } else {
-        await forgetCursor(key)
+        await cursors.forget(key)
         await reportEnd({ ...recipient, ...target, reason: 'terminated', error: verified.error })
       }
     })
-  }
-
-  /** Never rejects: going on from an older cursor only makes some events come again. */
-  async function rememberCursor(key: string, cursor: string | null | undefined): Promise<void> {
-    if (cursor) await cursorStore?.put(key, cursor).catch(onError)
-  }
-
-  /** The next subscription starts from now, not from where this one ended. */
-  async function forgetCursor(key: string): Promise<void> {
-    await cursorStore?.delete(key).catch(onError)
   }
 
   async function subscribe(
@@ -92,9 +84,9 @@ export function createWebhookSubscriber({
     const url = await webhookUrlOf(recipient, params)
     const secret = await secrets.forUrl(url)
     const key = subscriptionKey(recipient, params)
-    const cursor = params.cursor === undefined ? await cursorStore?.get(key) : params.cursor
+    const cursor = await cursors.startOf(key, params)
     const granted = await pipeOf(authInfo).subscribeWebhook({ ...params, cursor }, { url, secret })
-    await rememberCursor(key, granted.cursor)
+    await cursors.remember(key, granted.cursor)
     const { refreshBefore } = granted
     return {
       expiresAt: refreshBefore ? new Date(refreshBefore) : null,
@@ -147,7 +139,7 @@ export function createWebhookSubscriber({
       existed = false
     }
     // Even if it had already lapsed, as its cursor may still be there.
-    await forgetCursor(subscriptionKey(recipient, target))
+    await cursors.forget(subscriptionKey(recipient, target))
     if (existed) void reportEnd({ ...recipient, ...target, reason: 'unsubscribed' })
     return existed
   }

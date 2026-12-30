@@ -161,7 +161,7 @@ The bridge does not retry a notification. It waits for `onNotifyFail` before the
 | Reason | When |
 | --- | --- |
 | `unsubscribed` | The caller unsubscribed |
-| `expired` | Only with `push`. The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects |
+| `expired` | Only with `push`. The credentials ended. The bridge has no timer, so it notices at the next event, which it drops, or when it reconnects. With a [`cursorStore`](#remember-how-far-each-subscription-got), the event comes after subscribing again |
 | `terminated` | The server ended the subscription or refused to go on. `error` says why |
 
 Reconnecting after a dropped connection is not an end, and neither is subscribing again, even when that fails.
@@ -172,7 +172,7 @@ Subscriptions live in the process that made them. They end without a report when
 
 **With more than one process, send each user to the same one every time**, such as to a Durable Object of their own on Cloudflare Workers. The others answer that there is no subscription, and an agent that then subscribes again gets every event twice. The bridge cannot tell. If you cannot route users that way, use `webhook`, which answers the same from any process.
 
-`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was, though a webhook subscription needs a [`cursorStore`](#remember-how-far-each-subscription-got) for that after a restart. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
+`events_subscribe` takes no cursor, so an agent cannot replay old events by mistake. A new subscription starts from now, and renewing goes on from where it was. After a restart, both need a [`cursorStore`](#remember-how-far-each-subscription-got) for that. To start elsewhere, call `bridge.subscribe` with a `cursor`. With `push`, unsubscribe first if there is a subscription already: renewing refuses a `cursor` or `maxAgeMs`.
 
 #### Connectors
 
@@ -271,7 +271,7 @@ const events = new EventsExtension({
 | | `push` | `webhook` |
 | --- | --- | --- |
 | Runs in | A long-lived process | Any process |
-| After a restart | Subscriptions are gone | They go on |
+| After a restart | Subscriptions are gone. With a `cursorStore`, subscribing again goes on from there | They go on |
 | `refreshBefore` | When the credentials end | After the server's `webhookTtlMs`, whenever the credentials end |
 | When it expires | `onSubscriptionEnd` with `expired` | Nobody is told. The server just stops |
 | An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
@@ -310,12 +310,11 @@ An event that cannot be stored is reported to `onError`, and the server sends it
 
 #### Remember how far each subscription got
 
-The server remembers the subscriptions, but not how far each one got after it restarts. MCP Events leaves that to the client. So without a `cursorStore`, events from while the server was down, or while the subscription had lapsed, are lost, and `onSubscriptionGap` may not hear of it. Pass one to pick up where the subscription left off:
+Without a `cursorStore`, a subscription that starts again starts from now, so events since it stopped are lost, and `onSubscriptionGap` may not hear of it. MCP Events leaves it to the client to remember how far it got. Pass a store to pick up where the subscription left off, with `push` as well as `webhook`:
 
 ```ts
 const bridge = createEventsBridge({
-  modes: ['webhook'],
-  // and the options above
+  // the options above, and:
   cursorStore: {
     get: (key) => redis.get(key),
     put: async (key, cursor) => void (await redis.set(key, cursor, { EX: 30 * 24 * 60 * 60 })),
@@ -324,7 +323,13 @@ const bridge = createEventsBridge({
 })
 ```
 
-The bridge writes to it after every event, and forgets the subscription when it is unsubscribed or terminated. Not when it lapses: subscribing again then brings everything since. How long you keep an entry limits how far back that goes.
+| What happened | `push` | `webhook` |
+| --- | --- | --- |
+| The server restarted | The agent has to subscribe again. That brings everything since | Renewing brings everything since |
+| The credentials expired, or the subscription lapsed | Subscribing again brings everything since | Subscribing again brings everything since |
+| The agent unsubscribed, or the server terminated the subscription | The position is forgotten. Subscribing again starts from now | The same |
+
+The bridge writes to it after every event and on every renewal. How long you keep an entry limits how far back a subscription can go. Nothing makes an agent subscribe again after a restart: with `push` it finds out from `events_status`.
 
 Whether it helps depends on how the server defines the event type:
 
