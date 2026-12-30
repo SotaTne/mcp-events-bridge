@@ -1,9 +1,14 @@
 import type { PollOperations, PollParams } from '../../bridge/types'
 import { UNTRUSTED_DATA_WARNING } from '../../untrusted-data'
-import { eventTypeProperties, readOnlyAnnotations, type EventsToolDefinition } from '../definition'
+import {
+  eventTypeProperties,
+  readOnlyAnnotations,
+  defineTool,
+  type EventsToolDefinition,
+} from '../definition'
 
 export function createPollTool(bridge: PollOperations): EventsToolDefinition {
-  return {
+  return defineTool<PollParams>({
     name: 'events_poll',
     title: 'Poll Events',
     description: `Get what happened since the last poll of an event type. The first poll starts from now, so it usually returns no events. Pass the returned cursor to the next poll with the same name and arguments. If hasMore is true, poll again at once. Otherwise wait nextPollMs. If truncated is true, some events were missed. ${UNTRUSTED_DATA_WARNING}`,
@@ -30,6 +35,6 @@ export function createPollTool(bridge: PollOperations): EventsToolDefinition {
       additionalProperties: false,
     },
     annotations: readOnlyAnnotations,
-    execute: (args, authInfo) => bridge.poll(args as PollParams, authInfo),
-  }
+    execute: (args, authInfo) => bridge.poll(args, authInfo),
+  })
 }

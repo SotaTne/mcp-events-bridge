@@ -107,7 +107,8 @@ The first poll starts from now. An event type without replay returns a null curs
 The same operations are available without an `McpServer`:
 
 ```ts
-// Plain tool definitions for another framework: name, description, JSON Schema and execute.
+// Plain tool definitions for another framework: name, description, JSON Schema and execute,
+// which refuses arguments that do not match.
 for (const tool of createEventsToolDefinitions(bridge)) register(tool)
 // Or direct calls.
 await bridge.poll({ name: 'todo.created', cursor }, authInfo)
