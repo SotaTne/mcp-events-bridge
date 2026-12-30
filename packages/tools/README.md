@@ -284,7 +284,7 @@ const events = new EventsExtension({
 | After a restart | Subscriptions are gone. With a `cursorStore`, subscribing again goes on from there | They go on |
 | `refreshBefore` | When the credentials end | After the server's `webhookTtlMs`, whenever the credentials end |
 | When it expires | `onSubscriptionEnd` with `expired` | Nobody is told. The server just stops |
-| An event that could not be stored | Goes to `onError` | Goes to `onError`, and the server sends it again |
+| An event that could not be stored | Goes to `onError`, and comes again. Those after it wait | Goes to `onError`, and comes again. Those after it do not wait |
 | Order of events | Kept | Not guaranteed |
 
 `status` finds the caller's subscriptions in the `webhookStore`. The tools `events_subscribe` and `events_status` both ask for it. The bridge never writes to that store. Give both the same one, even an `InMemoryWebhookSubscriptionStore` in a single process, or `status` finds none. `principalOf` must also return the very value `getPrincipal` does. A store that shows a write only after a while shows a new subscription late.
@@ -314,9 +314,13 @@ The callback URL says whose subscription it is and to what, in readable form, so
 
 The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
 
-#### After the `store` was down for long
+#### When the `store` is down
 
-An event that cannot be stored is reported to `onError`, and the server sends it again later. But when nearly all deliveries of a subscription fail for a while, the SDK's server stops sending to it, even once the `store` is back. Subscribing again resumes it, with the events that waited. An agent that renews before `refreshBefore` does so anyway.
+An event that cannot be stored is reported to `onError`, and is not lost right away. With `webhook`, the server sends it again after a while. With `push`, the bridge closes the stream and asks the server to go on from before that event. The events after it come later, in order. The waits are the ones the SDK's server uses for webhooks: 5 seconds, 30 seconds, 2 minutes and 5 minutes.
+
+`push` gives up on the event after the fifth failure, or after the first when the event type cannot send anything again (`replay: false`). Then `onSubscriptionGap` is told, and the next event is handed over.
+
+With `webhook`, when nearly all deliveries of a subscription fail for a while, the SDK's server stops sending to it, even once the `store` is back. Subscribing again resumes it, with the events that waited. An agent that renews before `refreshBefore` does so anyway.
 
 #### Remember how far each subscription got
 
