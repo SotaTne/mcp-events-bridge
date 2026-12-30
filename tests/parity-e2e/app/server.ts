@@ -54,6 +54,7 @@ export function startServer({
   // What outlives a process.
   const webhookStore = new InMemoryWebhookSubscriptionStore()
   const stored = new Map()
+  const notified = new Set<string>()
   const cursors = new Map<string, string>()
   const completions: Completions = { todos: [], firstKept: 0, schemaVersion: 1 }
   /** What the polyfill told the application. */
@@ -88,7 +89,11 @@ export function startServer({
       webhookMasterSecret: 'a-master-secret-of-32-characters',
       webhookStore,
       store: {
-        put: async (id, event) => void stored.set(id, event),
+        async putIfAbsent(id, event) {
+          if (!stored.has(id)) stored.set(id, event)
+          return { notified: notified.has(id) }
+        },
+        markNotified: async (id) => void notified.add(id),
         get: async (id) => stored.get(id) ?? null,
       },
       cursorStore: {

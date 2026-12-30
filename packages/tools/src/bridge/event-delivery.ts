@@ -1,6 +1,8 @@
 import { formatEventRef } from '@mcp-events-polyfill/core'
 import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
 import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
+import { subscriptionKey } from './subscription-key'
+import { createTurns } from './turns'
 import type {
   ConnectorMessage,
   OptionsForEveryMode,
@@ -32,7 +34,7 @@ type EventDeliveryOptions = Pick<
   Pick<Required<OptionsForEveryMode>, 'onError'> & { keeper: EventKeeperByPrincipal }
 
 /**
- * Keeps each event, and has the connector tell the agent about it, and about gaps in and the end
+ * Keeps each event, and has the connector tell the agent about it once, and about gaps in and the end
  * of a subscription.
  */
 export function createEventDelivery({
@@ -43,17 +45,21 @@ export function createEventDelivery({
   onSubscriptionEnd,
   onError,
 }: EventDeliveryOptions): EventDelivery {
-  /** Never rejects. */
+  const inTurn = createTurns()
+
+  /** Whether the connector sent it. Never rejects. */
   async function send(
     { principal, destination }: Recipient,
     content: Pick<ConnectorMessage, 'text' | 'id'>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const message = { principal, destination, ...content }
     try {
       await connector.sendMessage(message)
+      return true
     } catch (error) {
-      if (!onNotifyFail) return onError(error as Error)
-      await tellApplication(() => onNotifyFail(error as Error, message))
+      if (onNotifyFail) await tellApplication(() => onNotifyFail(error as Error, message))
+      else onError(error as Error)
+      return false
     }
   }
 
@@ -70,8 +76,18 @@ export function createEventDelivery({
   // take them for instructions. Subscribing checks the name.
   return {
     async deliver(recipient, target, event) {
-      const ref = await keeper.keep(recipient, target, event)
-      await send(recipient, { text: formatEventRef(ref), id: ref.id })
+      // In turn, or the same event sent twice at once would find neither told yet.
+      await inTurn(
+        JSON.stringify([subscriptionKey(recipient, target), event.eventId]),
+        async () => {
+          const { ref, notified } = await keeper.keep(recipient, target, event)
+          if (notified) return
+          // Marked only now. If the process stops before, the event is told when it comes again.
+          if (await send(recipient, { text: formatEventRef(ref), id: ref.id })) {
+            await keeper.markNotified(recipient.principal, ref.id).catch(onError)
+          }
+        },
+      )
     },
     async reportGap(gap) {
       if (onSubscriptionGap) return tellApplication(() => onSubscriptionGap(gap))

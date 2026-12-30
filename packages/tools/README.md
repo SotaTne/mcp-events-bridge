@@ -128,7 +128,7 @@ const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
-  store, // an EventStore; default: this process's memory
+  store, // see "The store"; default: the latest 1,000 events in this process's memory
   connector: { sendMessage: ({ principal, text }) => sendToAgentOf(principal, text) },
   onNotifyFail: (error, message) => retryLater(message),
 })
@@ -202,19 +202,45 @@ const connector: Connector = {
 - Without an `McpServer`, pass the tool call's `_meta` yourself, after `authInfo`: `bridge.subscribe(params, authInfo, _meta)` or `tool.execute(args, authInfo, _meta)`.
 - An event stays with the principal, so any of their agents can read it by its ID.
 
-#### When an event comes twice
+#### The store
 
-The same event can come to a subscription again, for example when the server sends it twice or goes on from an older position. The bridge does not remember what it sent, so it calls `sendMessage` each time, but with the same `id`. To tell the agent only once, pass the `id` on as an idempotency key if the other side takes one. If not, remember the IDs you sent:
+`store` holds the events until the agent reads them, and remembers which ones the agent was told of. It has one method for each thing the bridge needs, so that each can be a single command to your database:
 
 ```ts
-async sendMessage({ principal, text, id }) {
-  if (await alreadySent(id)) return
-  await sendToAgentOf(principal, text)
-  await rememberSent(id)
-},
+const store: BridgeEventStore = {
+  async putIfAbsent(key, event) {
+    // The update changes nothing, but makes the row come back when it was there already.
+    const row = await db.one(
+      `INSERT INTO events (key, event) VALUES ($1, $2)
+       ON CONFLICT (key) DO UPDATE SET key = excluded.key
+       RETURNING notified`, // a boolean column, false by default
+      [key, JSON.stringify(event)],
+    )
+    return { notified: row.notified }
+  },
+  async markNotified(key) {
+    await db.query('UPDATE events SET notified = true WHERE key = $1', [key])
+  },
+  async get(key) {
+    const row = await db.oneOrNone('SELECT event FROM events WHERE key = $1', [key])
+    return row && JSON.parse(row.event)
+  },
+}
 ```
 
-A process that stops between the last two lines sends it once more.
+The bridge makes the keys, and keeps users apart in them. Let old events expire.
+
+#### When an event comes twice
+
+The server can send the same event again, for example when it resumes from an older position. The bridge tells the agent only once. It marks an event in the `store` once the connector sent the message, and skips a marked one.
+
+If the process stops before that, or the connector fails, the event is told when it comes again. So nothing is lost, but the agent is told twice in three rare cases:
+
+- The process stopped after sending the message and before marking the event.
+- The event came to two processes at once.
+- The event came again after the `store` let it go.
+
+The message then has the same `id`. Pass it on as an idempotency key if the other side takes one.
 
 The ID is a hash of the principal, the destination, the event type and arguments they subscribed to, the event's `eventId` and its `data`. So an event that comes to two subscriptions has two IDs. So does one whose `data` changed, as the principal has not seen the new data. A message about a gap or an end always has a new one.
 
@@ -308,7 +334,7 @@ Whether it helps depends on how the server defines the event type:
 | `emitOnly` | They are gone with the server's memory. `onSubscriptionGap` is told, sometimes when none were missed |
 | `emitOnly` with `replay: false` | They are gone, and nobody is told. A `cursorStore` changes nothing |
 
-An event can then [come twice](#when-an-event-comes-twice). Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
+An event the subscription already brought can come again, but the agent is [told only once](#when-an-event-comes-twice). Rarely, an event that arrives while you unsubscribe leaves its cursor behind, and the next subscription starts from there.
 
 Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onSubscriptionGap` is told.
 

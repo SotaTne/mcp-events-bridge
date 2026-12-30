@@ -368,9 +368,6 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261217.1
         version: 5.20261217.1
-      '@mcp-events-polyfill/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@mcp-events-polyfill/pipe':
         specifier: workspace:*
         version: link:../../packages/pipe

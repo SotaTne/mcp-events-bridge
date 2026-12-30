@@ -75,7 +75,7 @@ compare(
 
 compare(
   '同じイベントが 2 回出ても、1 回だけ届く',
-  { modes: ['push'], meets: ['events:client:dedupe'] },
+  { modes: ['push', 'webhook'], meets: ['events:client:dedupe'] },
   async ({ mode, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
@@ -83,7 +83,7 @@ compare(
     await server.create('牛乳', { eventId: '1' })
     await server.create('牛乳', { eventId: '1' })
     await server.create('パン', { eventId: '2' })
-    expect(await titlesUntil(agent, 'パン')).toEqual(['牛乳', 'パン'])
+    expect((await titlesUntil(agent, 'パン')).toSorted()).toEqual(['パン', '牛乳'])
   },
 )
 

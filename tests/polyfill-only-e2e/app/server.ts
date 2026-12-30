@@ -5,9 +5,8 @@ import {
   type WebhookSendRequest,
   type WebhookSubscriptionStore,
 } from '@modelcontextprotocol/server/ext/events'
-import type { EventStore, StoredEvent } from '@mcp-events-polyfill/core'
 import { createEventPipe } from '@mcp-events-polyfill/pipe'
-import { createEventsBridge } from '@mcp-events-polyfill/tools'
+import { createEventsBridge, type BridgeEventStore } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
 export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user, scopes: [] })
@@ -15,20 +14,14 @@ export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user
 interface Options {
   mode?: 'push' | 'webhook'
   /** What outlives a process. Processes given the same are one server. */
-  stores?: { webhookStore: WebhookSubscriptionStore; store: EventStore }
-}
-
-function inMemory() {
-  const stored = new Map<string, StoredEvent>()
-  const store: EventStore = {
-    put: async (id, event) => void stored.set(id, event),
-    get: async (id) => stored.get(id) ?? null,
-  }
-  return { webhookStore: new InMemoryWebhookSubscriptionStore(), store }
+  stores?: { webhookStore: WebhookSubscriptionStore; store?: BridgeEventStore }
 }
 
 /** A todo server with a bridge to it. */
-export function startServer({ mode = 'webhook', stores = inMemory() }: Options = {}) {
+export function startServer({
+  mode = 'webhook',
+  stores = { webhookStore: new InMemoryWebhookSubscriptionStore() },
+}: Options = {}) {
   /** Whom the bridge told of which event. */
   const notified: { id: string; principal: string }[] = []
   /** Every webhook the server sent, those that verify a URL included. */

@@ -1,7 +1,7 @@
-import { createMemoryStore } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createMemoryEventStore } from './memory-event-store'
 import { createSubscriptionOperations, type Subscriber } from './subscription-operations'
 import type { Connector, SubscriptionOptions } from './types'
 
@@ -16,7 +16,7 @@ function setUp({
   const subscribe = vi.fn<Subscriber['subscribe']>(async () => ({ expiresAt: null }))
   const unsubscribe = vi.fn<Subscriber['unsubscribe']>(async () => true)
   const subscriptionsOf = vi.fn<Subscriber['subscriptionsOf']>(async () => [])
-  const keeper = createEventKeeperByPrincipal(createMemoryStore())
+  const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
   const subscriber = { subscribe, unsubscribe, subscriptionsOf }
   return {
     ...subscriber,
@@ -35,11 +35,11 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
   )
   await operations.status(alice)
   expect(subscriptionsOf).toHaveBeenCalledWith({ principal: 'alice' }, alice)
-  const { id } = await keeper.keep({ principal: 'alice' }, target, {
+  const { ref } = await keeper.keep({ principal: 'alice' }, target, {
     name: 'todo.created',
     data: {},
   })
-  expect(await operations.read(id, alice)).not.toBeNull()
+  expect(await operations.read(ref.id, alice)).not.toBeNull()
   await operations.unsubscribe(target, alice)
   expect(unsubscribe).toHaveBeenCalledWith({ principal: 'alice' }, target, alice)
 })
