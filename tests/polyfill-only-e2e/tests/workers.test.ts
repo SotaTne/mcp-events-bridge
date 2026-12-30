@@ -33,7 +33,8 @@ beforeAll(async () => {
         exports: { PushServer: { type: 'durable-object', storage: 'sqlite' } },
         env: {
           KV: { type: 'kv', id: 'shared' },
-          PUSH: { type: 'durable-object', worker: name, exportName: 'PushServer' },
+          // Every Worker sends a user to the same one, as the README says to.
+          PUSH: { type: 'durable-object', worker: 'first', exportName: 'PushServer' },
         },
       },
     })),
@@ -88,4 +89,46 @@ it('push は、Durable Object の中で購読して読め、解除すると止�
   await server('subscribe')
   await server('create?title=卵')
   await vi.waitFor(async () => expect(await titles()).toEqual(['牛乳', '卵']))
+  await server('unsubscribe')
 })
+
+it.each(['push', 'webhook'] as const)(
+  '%s は、2 台の Worker と 2 つの会話で購読しても、どちらの Worker からも全部見つけて閉じられる',
+  async (mode) => {
+    const first = (path: string) => ask('first', mode, path)
+    const second = (path: string) => ask('second', mode, path)
+    const close = (found: object) =>
+      second(`close?found=${encodeURIComponent(JSON.stringify(found))}`)
+    /** The conversations the first Worker has told so far. */
+    const told = async () => (await first('told')).filter((thread: string | null) => thread)
+    const a = { ...target, destination: 'a', delivery: mode }
+    const b = { ...target, destination: 'b', delivery: mode }
+
+    await first('subscribe?thread=a')
+    await second('subscribe?thread=b')
+    for (const worker of [first, second]) {
+      const { subscriptions } = await worker('status?thread=b')
+      expect(subscriptions).toHaveLength(2)
+      expect(subscriptions).toMatchObject(
+        expect.arrayContaining([a, b].map((it) => expect.objectContaining(it))),
+      )
+    }
+    await first('create?title=牛乳')
+    await vi.waitFor(async () => expect((await told()).toSorted()).toEqual(['a', 'b']))
+
+    // 1 台目の会話 a で始めたものを、2 台目から閉じる。
+    const { subscriptions } = await second('status')
+    await close(
+      subscriptions.find(({ destination }: { destination: string }) => destination === 'a'),
+    )
+    expect(await first('status')).toMatchObject({ subscriptions: [b] })
+    await first('create?title=パン')
+    await first('create?title=卵')
+    await vi.waitFor(async () => expect((await told()).slice(2)).toEqual(['b', 'b']))
+
+    for (const found of (await second('status')).subscriptions) await close(found)
+    expect(await first('status')).toMatchObject({ subscriptions: [] })
+    await first('create?title=解除した後')
+    expect(await told()).toHaveLength(4)
+  },
+)

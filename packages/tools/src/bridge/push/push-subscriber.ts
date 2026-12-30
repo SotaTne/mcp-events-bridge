@@ -130,11 +130,12 @@ export function createPushSubscriber({
     })
   }
 
-  async function subscriptionsOf(recipient: Recipient): Promise<CurrentSubscription[]> {
+  async function subscriptionsOf(principal: string): Promise<CurrentSubscription[]> {
     return Array.from(subscriptions.values())
-      .filter((it) => isSameRecipient(it.recipient, recipient) && !isExpired(it.authInfo))
-      .map(({ target, createdAt, authInfo }) => ({
+      .filter((it) => it.recipient.principal === principal && !isExpired(it.authInfo))
+      .map(({ recipient, target, createdAt, authInfo }) => ({
         ...target,
+        destination: recipient.destination,
         delivery: 'push',
         createdAt,
         expiresAt: expiryOf(authInfo),
@@ -165,10 +166,6 @@ function renew(
   }
   if (isExpired(authInfo)) throw credentialsExpired()
   subscription.authInfo = authInfo
-}
-
-function isSameRecipient(one: Recipient, other: Recipient): boolean {
-  return one.principal === other.principal && one.destination === other.destination
 }
 
 /** When the credentials end. `null` means never. */

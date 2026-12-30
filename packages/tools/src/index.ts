@@ -21,6 +21,7 @@ export type {
   SubscriptionGap,
   SubscriptionOptions,
   SubscriptionTarget,
+  UnsubscribeTarget,
   WebhookOperations,
   WebhookOptions,
   WebhookSubscriptionStoreByPrincipal,

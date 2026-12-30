@@ -14,9 +14,10 @@ export function createUnsubscribeTool(bridge: SubscribeOperations): EventsToolDe
     inputSchema: subscriptionTargetSchema,
     annotations: subscriptionAnnotations,
     async execute(args, authInfo, _meta) {
-      const target = args as unknown as SubscriptionTarget
-      await bridge.unsubscribe(target, authInfo, _meta)
-      return { name: target.name, status: 'unsubscribed' }
+      const { name, arguments: eventArguments } = args as unknown as SubscriptionTarget
+      // Nothing else, or an agent could end a subscription of the principal's other agents.
+      await bridge.unsubscribe({ name, arguments: eventArguments }, authInfo, _meta)
+      return { name, status: 'unsubscribed' }
     },
   }
 }

@@ -96,17 +96,17 @@ export function createWebhookSubscriber({
   }
 
   async function subscriptionsOf(
-    recipient: Recipient,
+    principal: string,
     authInfo: AuthInfo | undefined,
   ): Promise<CurrentSubscription[]> {
     const current: CurrentSubscription[] = []
-    for await (const record of recordsFor(recipient.principal, authInfo)) {
-      if (record.principal !== recipient.principal || !isWebhookUrl(record.url)) continue
-      if (subscriptionOf(record.url).recipient.destination !== recipient.destination) continue
+    for await (const record of recordsFor(principal, authInfo)) {
+      if (record.principal !== principal || !isWebhookUrl(record.url)) continue
       if (record.expiresAt <= Date.now()) continue
       current.push({
         name: record.name,
         arguments: record.arguments,
+        destination: subscriptionOf(record.url).recipient.destination,
         delivery: 'webhook',
         createdAt: new Date(record.createdAt),
         expiresAt: new Date(record.expiresAt),

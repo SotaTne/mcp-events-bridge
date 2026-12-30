@@ -242,9 +242,13 @@ export interface SubscribeResult {
 export interface SubscriptionsStatus {
   /** The server's clock, to compare the other times with. An agent may not know the time. */
   now: string
+  /** The caller's own, as the connector's `destinationOf` answered. `null` when it named none. */
+  destination: string | null
   subscriptions: {
     name: string
     arguments: Record<string, unknown>
+    /** Where its events go. `null` when there was no destination to name. */
+    destination: string | null
     /** How its events come. */
     delivery: Exclude<BridgeMode, 'poll'>
     /** When it was first made. Renewing does not change it. */
@@ -252,6 +256,15 @@ export interface SubscriptionsStatus {
     /** As in `SubscribeResult`. */
     refreshBefore: string | null
   }[]
+}
+
+/** One of the caller's subscriptions, as `status` lists them. */
+export interface UnsubscribeTarget extends SubscriptionTarget {
+  /**
+   * Where its events go, `null` when it has no destination. Without this field, the connector's
+   * `destinationOf` is asked.
+   */
+  destination?: string | null | undefined
 }
 
 /** What came with the caller's request, for the connector's `destinationOf`. */
@@ -265,13 +278,13 @@ export interface SubscribeOperations {
     _meta?: RequestMeta,
   ) => Promise<SubscribeResult>
   /**
-   * The subscriptions the caller has now through this bridge, for the same destination. With
-   * `push`, only those of this process.
+   * The subscriptions the caller has now through this bridge, whichever destination they are for.
+   * With `push`, only those of this process.
    */
   status: (authInfo: AuthInfo | undefined, _meta?: RequestMeta) => Promise<SubscriptionsStatus>
   /** @throws {Error} when the caller has no such subscription. */
   unsubscribe: (
-    target: SubscriptionTarget,
+    target: UnsubscribeTarget,
     authInfo: AuthInfo | undefined,
     _meta?: RequestMeta,
   ) => Promise<void>
