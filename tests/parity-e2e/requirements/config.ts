@@ -17,50 +17,53 @@ export const source: Source = {
   prefixes: ['events:', 'typescript:events:'],
 }
 
-/** Official requirements left untested here on purpose, and why. */
+/**
+ * Official requirements left untested here on purpose, and why. Each was tried once, with the
+ * standard client and the polyfill where both could. One is kept as a test when it is the only one
+ * to notice something broken in the polyfill.
+ */
 export const untested: Record<string, string> = {
-  // サーバーの SDK だけで決まる。polyfill はここに手を入れない。
+  // サーバーの SDK だけで決まる。試すと SDK は要件どおりで、polyfill のコードは通らなかった。
   'events:capability:declared': 'サーバーの SDK が宣言する',
   'typescript:events:capability:empty': 'サーバーの SDK が宣言する',
   'events:fallback:method-not-found':
-    'polyfill は、対応していないサーバーに events/* を送る前に断る。断ることは events:client:gating で確かめている',
-  'typescript:events:delivery:inferred': 'サーバーの SDK が設定から決める',
+    '対応していないサーバーは -32601 で断る。polyfill はその前に断る。events:client:gating で確かめている',
   'typescript:events:definition:kinds': 'サーバーの SDK が registerEvent で断る',
   'typescript:events:extensions:rules': 'SDK の組み立て方の決まり',
   'typescript:events:experimental:subpaths': 'SDK のパッケージの公開のしかた',
-  'typescript:events:emit-only:no-replay':
-    '位置を渡しても今から始めるのは、サーバーの SDK。polyfill を壊して、これだけが見つける誤りはなかった',
-  'events:push:heartbeat-grant': 'サーバーの SDK が送る',
-  'events:webhook:https-required':
-    'サーバーの SDK が断る。polyfill が作る URL は、いつも https で始まる',
   'typescript:events:trusted-origins':
-    'サーバーの SDK の設定。polyfill が作る URL は https なので使わない',
-  'events:webhook:secret-format':
-    'サーバーの SDK が断る。polyfill が作る秘密の形式は、tools の secrets.test.ts で確かめている',
+    'サーバーの SDK の設定。polyfill の URL は https なので使わない',
+
+  // 標準のクライアントと同じ結果だった。polyfill を壊すと、すでにあるテストも気づいた。
+  'typescript:events:delivery:inferred':
+    '使えない方式まで見せるように壊すと、events:list:delivery の場面が気づく',
+  'typescript:events:emit-only:no-replay':
+    '位置のないイベントを捨てるように壊すと、todo.viewed を使う場面が気づく',
+  'events:push:active-first': '始める位置を捨てるように壊すと、events:poll:replay の場面が気づく',
+  'events:mcp-name': '種類の名前を変えるように壊すと、webhook を解除する場面が気づく',
+  'events:webhook:https-required': 'URL を http に壊すと、webhook の購読が 1 つも始まらない',
+  'events:webhook:secret-format': '秘密を短く壊すと、webhook の購読が 1 つも始まらない',
   'typescript:events:webhook:no-expiry-refused':
-    'サーバーの SDK が期限を決める。polyfill は無期限を頼まない',
-  'events:webhook:webhook-id': 'サーバーの SDK が付ける',
-  'typescript:events:webhook:retry-schedule': 'サーバーの SDK が送り直す',
-  'typescript:events:webhook:settled': 'サーバーの SDK の関数',
-
-  // 受け取る側だが、SDK に任せている。
-  'events:push:active-first': '順番を確かめるのは、polyfill も使うクライアントの SDK',
-  'events:mcp-name': 'クライアントの SDK が付ける。polyfill も SDK を通して送る',
+    '無期限を頼むように壊すと、pipe の webhook.test.ts が気づく。頼まれても SDK が期限を付ける',
   'events:webhook:verification':
-    '待つのはサーバーの SDK、応答するのはクライアントの SDK。応答しなければ webhook の購読は 1 つも始まらない',
-
-  // 標準のクライアントとは比べられない。
-  'events:client:mode-selection': 'polyfill では、方式をアプリケーションが modes で選ぶ',
-  'events:webhook:auth-required':
-    'polyfill は送る前に断る。tools の subscription-operations.test.ts で確かめている',
-  'events:webhook:signature':
-    '偽の署名は、標準のクライアントには届け方がない。tools の webhook-subscriber.test.ts で確かめている',
-  'typescript:events:webhook:verify-request':
-    '受け口を自分で作る人のための関数。tools の with-verified-webhook.test.ts で、使った結果を確かめている',
-
-  // まだ確かめていない。
+    '合言葉を返すのはクライアントの SDK。返せなければ webhook の購読は 1 つも始まらない',
+  'events:webhook:webhook-id': 'webhook-id を変えるように壊すと、署名が合わず、1 つも届かない',
+  'typescript:events:webhook:retry-schedule':
+    '失敗しても受け取ったと答えるように壊すと、tools の webhook-subscriber.test.ts が気づく',
   'events:webhook:final-statuses':
-    'polyfill の受け口が 410 や 413 を返す場面を、まだ調べていない。送り直さないのはサーバーの SDK',
+    '失敗を 410 や 413 と答えるように壊すと、tools の sender.test.ts が気づく。1 通だけ失われ、購読は続く',
+  'typescript:events:webhook:settled':
+    '預ける前に答えるように壊すと、tools の webhook-subscriber.test.ts が気づく',
   'typescript:events:webhook:redelivery':
-    'webhookRetryQueue を使う構成は、まだ試していない。プロセスの凍結を試すときに一緒に確かめる',
+    'プロセスが止まり、別のプロセスが送り直しても届く。購読したプロセスでしか受け取らないように壊すと、typescript:events:store:restart の場面が気づく',
+  'events:webhook:signature':
+    '署名を確かめないように壊すと、tools の webhook-subscriber.test.ts が気づく。途中で書き換えたものは、どちらも 401 で断る',
+  'events:webhook:auth-required':
+    '名無しでも通すように壊すと、tools の subscription-operations.test.ts が気づく',
+  'typescript:events:webhook:verify-request':
+    '受け口を自分で作る人のための関数。Bridge も withVerifiedWebhook を通して使うので、webhook の場面すべてが通る',
+
+  // 比べられない。
+  'events:client:mode-selection':
+    'polyfill では、クライアントではなくアプリケーションが modes で選ぶ',
 }
