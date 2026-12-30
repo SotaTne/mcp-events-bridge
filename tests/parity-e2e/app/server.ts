@@ -74,6 +74,7 @@ export function startServer({
 
   let connection = new AbortController()
   let failures = 0
+  let storeFailures = 0
   let networkIsDown = false
 
   const deliverOverNetwork: WebhookSender = async ({ url, headers, body }) => {
@@ -93,6 +94,10 @@ export function startServer({
       webhookStore,
       store: {
         async putIfAbsent(id, event) {
+          if (storeFailures > 0) {
+            storeFailures -= 1
+            throw new Error('The store is down')
+          }
           if (!stored.has(id)) stored.set(id, event)
           return { notified: notified.has(id) }
         },
@@ -220,6 +225,8 @@ export function startServer({
 
     /** The next Events requests get a 503. */
     failNext: (count = 1) => void (failures = count),
+    /** The next event does not get kept. Only the polyfill keeps events outside the agent. */
+    failStore: () => void (storeFailures = 1),
     dropConnections,
     setNetworkDown: (isDown: boolean) => void (networkIsDown = isDown),
     /** The oldest completed todos are not kept any longer. */

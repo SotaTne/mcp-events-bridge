@@ -33,6 +33,27 @@ compare(
 )
 
 compare(
+  'イベントを 1 回保存できなくても、全部届く',
+  {
+    modes: ['push', 'webhook'],
+    because: '保存先が一瞬止まっただけで、イベントを黙って失うと困る',
+  },
+  async ({ mode, connect }) => {
+    const server = startServer({ mode })
+    const agent = await connect(server)
+    await agent.subscribe('todo.created')
+    server.failStore()
+    await server.create('牛乳')
+    await server.create('パン')
+    await titlesUntil(agent, '牛乳')
+    const titles = await titlesUntil(agent, 'パン')
+    expect(titles).toHaveLength(2)
+    // webhook は順番を約束しない。
+    if (mode === 'push') expect(titles).toEqual(['牛乳', 'パン'])
+  },
+)
+
+compare(
   '権限を取り消されると、理由とともに終わる',
   { modes: ['push', 'webhook'], meets: ['events:push:terminated', 'events:webhook:terminated'] },
   async ({ mode, connect }) => {

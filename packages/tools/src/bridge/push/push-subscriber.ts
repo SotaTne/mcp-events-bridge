@@ -18,11 +18,21 @@ interface Subscription {
   readonly key: string
   readonly recipient: Recipient
   readonly target: SubscriptionTarget
-  readonly stream: PushStream
   readonly createdAt: Date
   /** All that renewing changes. The stream stays open, and uses these when it reconnects. */
   authInfo: AuthInfo | undefined
+  stream: PushStream
+  /** Replaces the stream with one that goes on from the same position. */
+  reopen: () => Promise<void>
+  /** Aborted when the subscription ends. */
+  readonly ended: AbortController
 }
+
+/**
+ * The waits before asking the server for an event again. They are what the SDK's server waits by
+ * default before it sends a webhook again.
+ */
+const retryDelaysMs = [5_000, 30_000, 120_000, 300_000]
 
 type EndCause = Pick<SubscriptionEnd, 'reason' | 'error'>
 
@@ -50,11 +60,14 @@ export function createPushSubscriber({
   const cursors = createSubscriptionCursors({ cursorStore, onError })
   const inTurn = createTurns()
 
-  async function endSubscription(key: string, cause: EndCause): Promise<void> {
+  /** Does nothing when it is no longer, or not yet, the one with its key. */
+  async function endSubscription(ending: { readonly key: string }, cause: EndCause): Promise<void> {
+    const { key } = ending
     const subscription = subscriptions.get(key)
-    if (!subscription) return
+    if (!subscription || subscription !== ending) return
     subscriptions.delete(key)
-    const { recipient, target, stream } = subscription
+    const { recipient, target, stream, ended } = subscription
+    ended.abort()
     const closing = stream.cancel().catch(onError)
     // Not when the credentials expired, as one can sign in again and go on. Before the report, so
     // that the application can subscribe from there.
@@ -70,41 +83,79 @@ export function createPushSubscriber({
     authInfo: AuthInfo | undefined,
   ): Promise<Subscription> {
     const target = { name: params.name, arguments: params.arguments }
-    const starting = { key, recipient, target, authInfo }
+    const createdAt = new Date()
+    const starting = { key, recipient, target, createdAt, authInfo, ended: new AbortController() }
     // Pipe reopens a dropped stream by itself, and would retry expired credentials forever.
     const pipe = pipeOf(() => {
       if (isExpired(starting.authInfo)) {
-        void endSubscription(key, { reason: 'expired' })
+        void endSubscription(starting, { reason: 'expired' })
         throw credentialsExpired()
       }
       return starting.authInfo
     })
-    const stream = await pipe.subscribePush({
-      ...params,
-      cursor: await cursors.startOf(key, params),
-      onGap: () => void reportGap({ ...recipient, ...target }),
+    const onGap = () => void reportGap({ ...recipient, ...target })
+    const cursor = await cursors.startOf(key, params)
+    const stream = await pipe.subscribePush({ ...params, cursor, onGap })
+    const subscription: Subscription = Object.assign(starting, {
+      stream,
+      async reopen() {
+        const { maxAgeMs } = params
+        const reopened = await pipe.subscribePush({
+          ...target,
+          cursor: subscription.stream.cursor,
+          // Counts from when the request is made, but the caller meant when they subscribed.
+          ...(maxAgeMs !== undefined && { maxAgeMs: maxAgeMs + Date.now() - createdAt.getTime() }),
+          onGap,
+        })
+        if (subscription.ended.signal.aborted) await reopened.cancel().catch(onError)
+        else subscription.stream = reopened
+      },
     })
-    return Object.assign(starting, { stream, createdAt: new Date() })
+    return subscription
   }
 
+  /**
+   * Hands over the events one by one. The position says that all before it were kept, so it stays
+   * before one that could not be, and the server sends that one again on a new stream.
+   */
   async function deliverEvents(subscription: Subscription): Promise<void> {
-    const { key, recipient, target, stream } = subscription
-    try {
-      for await (const event of stream) {
+    const { recipient, target, ended } = subscription
+    let failed: { eventId: string; times: number } | undefined
+
+    /** Whether it stopped at an event to ask for again. */
+    async function deliverUntilFailure(): Promise<boolean> {
+      for await (const event of subscription.stream) {
         if (isExpired(subscription.authInfo)) {
-          return void endSubscription(key, { reason: 'expired' })
+          void endSubscription(subscription, { reason: 'expired' })
+          return false
         }
         try {
           await deliver(recipient, target, event)
         } catch (error) {
           onError(error as Error)
+          if (ended.signal.aborted) return false
+          const { eventId } = event
+          failed = { eventId, times: failed?.eventId === eventId ? failed.times + 1 : 1 }
+          // Without a position, the server cannot send it again.
+          if (subscription.stream.cursor !== null && failed.times <= retryDelaysMs.length)
+            return true
+          void reportGap({ ...recipient, ...target })
           continue
         }
         // Unless it ended meanwhile, as its cursor is forgotten then.
-        if (subscriptions.get(key) === subscription) await cursors.remember(key, event.cursor)
+        if (!ended.signal.aborted) await cursors.remember(subscription.key, event.cursor)
+      }
+      return false
+    }
+
+    try {
+      while (await deliverUntilFailure()) {
+        await waitUnlessAborted(retryDelaysMs[failed!.times - 1]!, ended.signal)
+        if (ended.signal.aborted) return
+        await subscription.reopen()
       }
     } catch (error) {
-      void endSubscription(key, { reason: 'terminated', error: error as Error })
+      void endSubscription(subscription, { reason: 'terminated', error: error as Error })
     }
   }
 
@@ -145,11 +196,11 @@ export function createPushSubscriber({
   function unsubscribe(recipient: Recipient, target: SubscriptionTarget): Promise<boolean> {
     const key = subscriptionKey(recipient, target)
     return inTurn(key, async () => {
-      const existed = subscriptions.has(key)
-      await endSubscription(key, { reason: 'unsubscribed' })
+      const subscription = subscriptions.get(key)
+      if (subscription) await endSubscription(subscription, { reason: 'unsubscribed' })
       // Even if it went with its process, as its cursor may still be there.
       await cursors.forget(key)
-      return existed
+      return subscription !== undefined
     })
   }
 
@@ -179,3 +230,17 @@ function isExpired(authInfo: AuthInfo | undefined): boolean {
 }
 
 const credentialsExpired = () => new Error('The credentials have expired')
+
+/** Resolves after the wait, or at once when aborted. */
+function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    function finish() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    // oxlint-disable-next-line no-restricted-globals -- push already needs a process that stays, for its stream.
+    const timer = setTimeout(finish, ms)
+    signal.addEventListener('abort', finish)
+  })
+}

@@ -41,7 +41,10 @@ function createCursorStore(cursor: string | null = null) {
 }
 
 /** A server that opens a stream for each request. The test sends on it, or breaks it. */
-function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
+function setUp({
+  cursorStore,
+  cursor = '3',
+}: { cursorStore?: CursorStore; cursor?: string | null } = {}) {
   const connections: {
     /** What the pipe asks before each request, so also when it reconnects. */
     authInfoNow: () => AuthInfo | undefined
@@ -59,7 +62,7 @@ function setUp({ cursorStore }: { cursorStore?: CursorStore } = {}) {
         const events = new ReadableStream<EventOccurrence>({ start: (it) => void (server = it) })
         const cancel = vi.fn(async () => {})
         connections.push({ authInfoNow, params, server, cancel })
-        return Object.assign(events.values(), { cursor: '3', cancel })
+        return Object.assign(events.values(), { cursor, cancel })
       },
     }) as Partial<EventPipe> as EventPipe
   const told = {
@@ -83,27 +86,209 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('1 件渡せなくても、onError に伝えて、次を渡す', async () => {
-  const { subscribe, connections, deliver, onError, reportEnd } = setUp()
-  deliver.mockRejectedValueOnce(failure)
-  await subscribe(aliceOnCodex, target, alice)
-  connections[0]!.server.enqueue(eventOf('1'))
-  connections[0]!.server.enqueue(eventOf('2'))
-  await vi.waitFor(() =>
-    expect(deliver.mock.calls).toEqual([
-      [aliceOnCodex, target, eventOf('1')],
-      [aliceOnCodex, target, eventOf('2')],
-    ]),
-  )
-  expect(onError.mock.calls).toEqual([[failure]])
-  expect(reportEnd).not.toHaveBeenCalled()
-})
-
 it('サーバーが抜けたと言えば、誰のどの購読かを伝える', async () => {
   const { subscribe, connections, reportGap } = setUp()
   await subscribe(aliceOnCodex, target, alice)
   connections[0]!.params.onGap!('cursor')
   expect(reportGap.mock.calls).toEqual([[{ ...aliceOnCodex, ...target }]])
+})
+
+describe('イベントを渡せない', () => {
+  type SetUp = ReturnType<typeof setUp>
+  const missed = { ...aliceOnCodex, ...target }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now })
+  })
+
+  /** Opens a stream, on which each of these events comes. */
+  async function receive({ connections }: SetUp, ...titles: string[]) {
+    const { server } = connections.at(-1)!
+    for (const title of titles) server.enqueue(eventOf(title))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const delivered = ({ deliver }: SetUp) => deliver.mock.calls.map(([, , { eventId }]) => eventId)
+
+  it('次へ進まずに接続を閉じ、間をおいて、手前の位置からつなぎ直す', async () => {
+    const app = setUp()
+    app.deliver.mockRejectedValueOnce(failure)
+    await app.subscribe(aliceOnCodex, { ...target, cursor: '1' }, alice)
+    await receive(app, '4', '5')
+    expect(delivered(app)).toEqual(['4'])
+    expect(app.onError.mock.calls).toEqual([[failure]])
+    expect(() => app.connections[0]!.server.enqueue(eventOf('6'))).toThrow()
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(app.connections).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(app.connections[1]!.params).toMatchObject({ ...target, cursor: '3' })
+    await receive(app, '4', '5')
+    expect(delivered(app)).toEqual(['4', '4', '5'])
+    expect(app.reportGap).not.toHaveBeenCalled()
+    expect(app.reportEnd).not.toHaveBeenCalled()
+  })
+
+  it('同じイベントを 5 回渡せなければ、抜けたと伝え、次へ進む', async () => {
+    const app = setUp()
+    app.deliver.mockImplementation(async (_, __, { eventId }) => {
+      if (eventId === '4') throw failure
+    })
+    await app.subscribe(aliceOnCodex, target, alice)
+    for (const wait of [5_000, 30_000, 120_000, 300_000]) {
+      await receive(app, '4', '5')
+      expect(app.reportGap).not.toHaveBeenCalled()
+      const opened = app.connections.length
+      await vi.advanceTimersByTimeAsync(wait - 1)
+      expect(app.connections).toHaveLength(opened)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(app.connections).toHaveLength(opened + 1)
+    }
+    await receive(app, '4', '5')
+    expect(delivered(app)).toEqual(['4', '4', '4', '4', '4', '5'])
+    expect(app.reportGap.mock.calls).toEqual([[missed]])
+    expect(app.connections).toHaveLength(5)
+  })
+
+  it('つなぎ直した先で、サーバーが抜けたと言えば伝える', async () => {
+    const app = setUp()
+    app.deliver.mockRejectedValueOnce(failure)
+    await app.subscribe(aliceOnCodex, target, alice)
+    await receive(app, '4')
+    await vi.advanceTimersByTimeAsync(5_000)
+    app.connections[1]!.params.onGap!('cursor')
+    expect(app.reportGap.mock.calls).toEqual([[missed]])
+  })
+
+  it.each([['3'], [null]])(
+    '渡している途中に解除されていれば、何もしない: 位置が %s',
+    async (cursor) => {
+      const app = setUp({ cursor })
+      let fail!: (error: Error) => void
+      app.deliver.mockReturnValueOnce(new Promise((_, reject) => void (fail = reject)))
+      await app.subscribe(aliceOnCodex, target, alice)
+      await receive(app, '4')
+      await app.unsubscribe(aliceOnCodex, target, alice)
+      fail(failure)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.getTimerCount()).toBe(0)
+      expect(app.reportGap).not.toHaveBeenCalled()
+    },
+  )
+
+  it('回数は、イベントごとに数える', async () => {
+    const app = setUp()
+    app.deliver.mockRejectedValue(failure)
+    await app.subscribe(aliceOnCodex, target, alice)
+    await receive(app, '4')
+    await vi.advanceTimersByTimeAsync(5_000)
+    app.deliver.mockResolvedValueOnce()
+    await receive(app, '4', '5')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(app.connections).toHaveLength(3)
+  })
+
+  it('位置を持たない種類は、送り直してもらえないので、抜けたと伝え、次へ進む', async () => {
+    const app = setUp({ cursor: null })
+    app.deliver.mockRejectedValueOnce(failure)
+    await app.subscribe(aliceOnCodex, target, alice)
+    await receive(app, '4', '5')
+    expect(delivered(app)).toEqual(['4', '5'])
+    expect(app.reportGap.mock.calls).toEqual([[missed]])
+    expect(app.connections).toHaveLength(1)
+  })
+
+  it('古いものを飛ばす設定は、つなぎ直しても、購読した時から数える', async () => {
+    const app = setUp()
+    app.deliver.mockRejectedValueOnce(failure)
+    await app.subscribe(aliceOnCodex, { ...target, cursor: '1', maxAgeMs: 1_000 }, alice)
+    await receive(app, '4')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(app.connections[1]!.params.maxAgeMs).toBe(6_000)
+  })
+
+  describe('つなぎ直すのを待つ間', () => {
+    async function waiting(cursorStore?: CursorStore) {
+      const app = setUp({ cursorStore })
+      app.deliver.mockRejectedValueOnce(failure)
+      await app.subscribe(aliceOnCodex, target, alice)
+      await receive(app, '4')
+      return app
+    }
+
+    it('解除すれば、つなぎ直さない', async () => {
+      const app = await waiting()
+      expect(await app.unsubscribe(aliceOnCodex, target, alice)).toBe(true)
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.connections).toHaveLength(1)
+      expect(app.reportEnd.mock.calls).toEqual([[{ ...ended, reason: 'unsubscribed' }]])
+    })
+
+    it('解除して購読し直しても、新しい購読を邪魔しない', async () => {
+      const app = await waiting()
+      await app.unsubscribe(aliceOnCodex, target, alice)
+      await app.subscribe(aliceOnCodex, target, alice)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.connections).toHaveLength(2)
+      await receive(app, '5')
+      expect(delivered(app)).toEqual(['4', '5'])
+      expect(app.reportEnd).toHaveBeenCalledTimes(1)
+    })
+
+    it('今ある購読に入れ、更新もでき、新しい認証でつなぎ直す', async () => {
+      const cursorStore = createCursorStore()
+      const app = await waiting(cursorStore)
+      expect(await app.subscriptionsOf('alice', alice)).toMatchObject([target])
+      await app.subscribe(aliceOnCodex, target, signedInFor(2))
+      expect(cursorStore.current()).toBe('3')
+      expect(app.connections).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.connections[1]!.authInfoNow()).toEqual(signedInFor(2))
+    })
+
+    it('認証が切れれば、つなぎ直さずに終わる', async () => {
+      const app = await waiting()
+      vi.setSystemTime(now + 3600_000)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.connections).toHaveLength(1)
+      expect(app.reportEnd.mock.calls).toEqual([[{ ...ended, reason: 'expired' }]])
+    })
+
+    it('つなぎ直しを断られれば、理由とともに終わる', async () => {
+      const app = await waiting()
+      const refused = new Error('refused')
+      app.subscribePush.mockRejectedValueOnce(refused)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.reportEnd.mock.calls).toEqual([
+        [{ ...ended, reason: 'terminated', error: refused }],
+      ])
+    })
+
+    it('つなぎ直している途中に解除して購読し直せば、前のつなぎ直しを断られても、新しい購読は続く', async () => {
+      const app = await waiting()
+      let refuse!: (error: Error) => void
+      app.subscribePush.mockReturnValueOnce(new Promise((_, reject) => void (refuse = reject)))
+      await vi.advanceTimersByTimeAsync(5_000)
+      await app.unsubscribe(aliceOnCodex, target, alice)
+      await app.subscribe(aliceOnCodex, target, alice)
+      refuse(failure)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await app.subscriptionsOf('alice', alice)).toHaveLength(1)
+      expect(app.reportEnd).toHaveBeenCalledTimes(1)
+    })
+
+    it('つなぎ直している途中に解除すれば、つながった後に閉じる', async () => {
+      const app = await waiting()
+      let open!: () => void
+      app.subscribePush.mockReturnValueOnce(new Promise((resolve) => void (open = resolve)))
+      await vi.advanceTimersByTimeAsync(5_000)
+      await app.unsubscribe(aliceOnCodex, target, alice)
+      open()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(app.connections[1]!.cancel).toHaveBeenCalledTimes(1)
+      expect(app.reportEnd).toHaveBeenCalledTimes(1)
+    })
+  })
 })
 
 describe('同じ内容で購読し直す', () => {
