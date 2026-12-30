@@ -19,7 +19,15 @@ function storesOn(kv: KVNamespace) {
   const put = (key: string, value: unknown) => kv.put(key, JSON.stringify(value))
   return {
     store: {
-      put: (id: string, event: unknown) => put(`event:${id}`, event),
+      async putIfAbsent(id: string, event: unknown) {
+        const [known, notified] = await Promise.all([
+          kv.get(`event:${id}`),
+          kv.get(`notified:${id}`),
+        ])
+        if (known === null) await put(`event:${id}`, event)
+        return { notified: notified !== null }
+      },
+      markNotified: (id: string) => put(`notified:${id}`, true),
       get: (id: string) => kv.get<never>(`event:${id}`, 'json'),
     },
     webhookStore: {

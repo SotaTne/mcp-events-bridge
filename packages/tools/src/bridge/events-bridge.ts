@@ -1,8 +1,8 @@
-import { createMemoryStore } from '@mcp-events-polyfill/core'
 import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createCallerPipe } from './caller-pipe'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createMemoryEventStore } from './memory-event-store'
 import { createPushSubscriber } from './push/push-subscriber'
 import { createSubscriptionOperations } from './subscription-operations'
 import type {
@@ -100,7 +100,7 @@ function assembleSubscriptionOperations(
     fetch,
     onError,
     principalOf,
-    store = createMemoryStore(),
+    store = createMemoryEventStore(),
     connector,
     onNotifyFail,
     onSubscriptionGap,

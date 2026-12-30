@@ -24,8 +24,8 @@ compare(
 )
 
 compare(
-  '同じイベントが 2 回出たとき: polyfill は、届いたものを覚えていないので 2 回届ける',
-  { modes: ['poll', 'webhook'], meets: ['events:client:dedupe'] },
+  '同じイベントが 2 回出たとき: poll の polyfill は、答えたものを覚えていないので 2 回答える',
+  { modes: ['poll'], meets: ['events:client:dedupe'] },
   async ({ mode, who, connect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)

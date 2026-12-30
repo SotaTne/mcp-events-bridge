@@ -1,7 +1,7 @@
-import { createMemoryStore } from '@mcp-events-polyfill/core'
 import { describe, expect, it, vi } from 'vitest'
 import { createEventDelivery } from './event-delivery'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createMemoryEventStore } from './memory-event-store'
 import type { Connector, SubscriptionEnd, SubscriptionGap } from './types'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
@@ -19,7 +19,7 @@ const nextFailure = new Error('queue down')
 type Options = Partial<Parameters<typeof createEventDelivery>[0]>
 
 function setUp(options: Options = {}) {
-  const keeper = createEventKeeperByPrincipal(createMemoryStore())
+  const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
   const sendMessage = vi.fn<Connector['sendMessage']>()
   const onError = vi.fn()
   return {
@@ -44,8 +44,9 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
   })
 
   it('預けられなければ、もう一度送ってもらえるように失敗を返し、誰にも知らせない', async () => {
-    const put = vi.fn().mockRejectedValue(failure)
-    const keeper = createEventKeeperByPrincipal({ put, get: async () => null })
+    const store = createMemoryEventStore()
+    vi.spyOn(store, 'putIfAbsent').mockRejectedValue(failure)
+    const keeper = createEventKeeperByPrincipal(store)
     const onNotifyFail = vi.fn()
     const { deliver, sendMessage, onError } = setUp({ keeper, onNotifyFail })
     await expect(deliver(aliceOnCodex, target, event)).rejects.toBe(failure)
@@ -85,6 +86,58 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
       await deliver(aliceOnCodex, target, event)
       expect(onError.mock.calls).toEqual([[expected]])
     })
+  })
+})
+
+describe('deliver: 同じイベントがもう一度届いたとき', () => {
+  it('知らせ終えていれば、別のプロセスでも、もう知らせない', async () => {
+    const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
+    const [first, second] = [setUp({ keeper }), setUp({ keeper })]
+    await first.deliver(aliceOnCodex, target, event)
+    await second.deliver(aliceOnCodex, target, event)
+    expect(first.sendMessage).toHaveBeenCalledTimes(1)
+    expect(second.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('知らせ終える前に止まっていれば、別のプロセスが同じ id で知らせる', async () => {
+    const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
+    const [first, second] = [setUp({ keeper }), setUp({ keeper })]
+    first.sendMessage.mockReturnValue(new Promise(() => {}))
+    void first.deliver(aliceOnCodex, target, event)
+    await vi.waitFor(() => expect(first.sendMessage).toHaveBeenCalled())
+    await second.deliver(aliceOnCodex, target, event)
+    expect(second.sendMessage.mock.calls).toEqual(first.sendMessage.mock.calls)
+  })
+
+  it('知らせるのに失敗していれば、もう一度試す', async () => {
+    const { deliver, sendMessage } = setUp()
+    sendMessage.mockRejectedValueOnce(failure)
+    for (let count = 0; count < 3; count += 1) await deliver(aliceOnCodex, target, event)
+    expect(sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('同時に届いても、知らせるのは 1 回だけ', async () => {
+    const { deliver, sendMessage } = setUp()
+    await Promise.all([1, 2].map(() => deliver(aliceOnCodex, target, event)))
+    expect(sendMessage).toHaveBeenCalledTimes(1)
+  })
+
+  it('知らせるのに時間がかかっても、ほかのイベントやほかの人は待たせない', async () => {
+    const { deliver, sendMessage } = setUp()
+    sendMessage.mockReturnValueOnce(new Promise(() => {}))
+    void deliver(aliceOnCodex, target, event)
+    await deliver(aliceOnCodex, target, { ...event, eventId: 'upstream_2' })
+    await deliver({ principal: 'bob' }, target, event)
+    expect(sendMessage).toHaveBeenCalledTimes(3)
+  })
+
+  // もう知らせてあるので、サーバーに送り直してもらう必要はない。
+  it('印を付けられなくても、失敗を返さず、onError に伝える', async () => {
+    const store = createMemoryEventStore()
+    vi.spyOn(store, 'markNotified').mockRejectedValue(failure)
+    const { deliver, onError } = setUp({ keeper: createEventKeeperByPrincipal(store) })
+    await deliver(aliceOnCodex, target, event)
+    expect(onError.mock.calls).toEqual([[failure]])
   })
 })
 

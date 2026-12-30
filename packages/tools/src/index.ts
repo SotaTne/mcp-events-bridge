@@ -1,5 +1,6 @@
 export { createEventsBridge } from './bridge/events-bridge'
 export type {
+  BridgeEventStore,
   BridgeMode,
   Connector,
   ConnectorMessage,

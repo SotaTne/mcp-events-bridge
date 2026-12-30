@@ -1,4 +1,4 @@
-import type { EventStore, StoredEvent } from '@mcp-events-polyfill/core'
+import type { StoredEvent } from '@mcp-events-polyfill/core'
 import type {
   ListEventsResult,
   PollEventsRequestParams,
@@ -60,8 +60,8 @@ export interface ConnectorMessage extends Recipient {
   /** To pass on as it is. It carries the ID of an event, never the data. */
   text: string
   /**
-   * The same when the same event comes to a subscription again, so an idempotency key for where
-   * the message goes. A message about anything else has an ID of its own.
+   * The same if the bridge has to send the same event to a subscription once more, so an
+   * idempotency key for where the message goes. A message about anything else has an ID of its own.
    */
   id: string
 }
@@ -94,6 +94,19 @@ export interface Connector {
   destinationOf?(request: ConnectorRequest): string | undefined | Promise<string | undefined>
 }
 
+/** Events the agent can read, and which of them it was told of. The bridge makes the keys. */
+export interface BridgeEventStore {
+  /**
+   * Stores the event, or leaves the one that is there as it is. `notified` says whether
+   * `markNotified` was called for the key.
+   */
+  putIfAbsent(key: string, event: StoredEvent): Promise<{ notified: boolean }>
+  /** Does nothing when the event is gone. */
+  markNotified(key: string): Promise<void>
+  /** `null` when there is no such event. */
+  get(key: string): Promise<StoredEvent | null>
+}
+
 export interface SubscriptionOptions {
   /**
    * Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID.
@@ -104,7 +117,7 @@ export interface SubscriptionOptions {
    * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
    * Default: this process's memory, up to 1,000 events.
    */
-  store?: EventStore
+  store?: BridgeEventStore
   /**
    * Tells the agent about each stored event, and when events may have been missed or the server
    * ended the subscription.
@@ -113,7 +126,7 @@ export interface SubscriptionOptions {
   /**
    * The connector failed to send one message. More events still come, unlike after
    * `onSubscriptionEnd`. An event stays stored, so its message can be sent again. The bridge does
-   * not retry, and waits for this before the next event. Default: the error goes to `onError`.
+   * not retry unless the server sends the event again, and waits for this before the next event. Default: the error goes to `onError`.
    */
   onNotifyFail?: (error: Error, message: ConnectorMessage) => void | Promise<void>
   /**
