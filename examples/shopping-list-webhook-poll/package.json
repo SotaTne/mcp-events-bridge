@@ -21,6 +21,7 @@
     "@cloudflare/workers-types": "5.20261217.1",
     "@mcp-events-polyfill/typescript-config": "workspace:*",
     "@tailwindcss/cli": "^4.3.5",
+    "daisyui": "^5.8.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",

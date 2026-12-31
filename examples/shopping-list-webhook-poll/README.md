@@ -8,7 +8,7 @@ A shopping list for a household. When someone adds something, the agents of the 
 >
 > Agent: Bob added milk. Do you want to pick it up on the way home?
 
-It is built with [Hono](https://hono.dev) and Tailwind CSS, and runs on Cloudflare Workers, so your computer can be off.
+It is built with [Hono](https://hono.dev) and [daisyUI](https://daisyui.com), and runs on Cloudflare Workers, so your computer can be off.
 
 Every agent connects to the same address, `/mcp`:
 

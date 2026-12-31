@@ -1,5 +1,9 @@
 import { env, waitUntil } from 'cloudflare:workers'
-import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
+import {
+  createEventsBridge,
+  registerEventsTools,
+  type BridgeEventStore,
+} from '@mcp-events-polyfill/tools'
 import {
   createMcpHandler,
   McpServer,
@@ -19,14 +23,25 @@ import { registerListTools } from './tools'
 const memberOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId ?? null
 const getPrincipal = (ctx: ServerContext) => memberOf(ctx.http?.authInfo)
 
-const subscriptions = async () => (await household().subscriptions()) as WebhookSubscriptionRecord[]
+const read = async <T>(key: string) => ((await household().get(key)) ?? null) as T | null
+
 const webhookStore: WebhookSubscriptionStore = {
-  get: async (id) => (await subscriptions()).find((record) => record.id === id),
-  put: (record) => household().putSubscription(record),
-  delete: (id) => household().deleteSubscription(id),
+  get: async (id) => (await read<WebhookSubscriptionRecord>(`subscription:${id}`)) ?? undefined,
+  put: (record) => household().put(`subscription:${record.id}`, record),
+  delete: (id) => household().delete(`subscription:${id}`),
   async *listByName(name) {
-    yield* (await subscriptions()).filter((record) => record.name === name)
+    const records: WebhookSubscriptionRecord[] = await household().all('subscription:')
+    yield* records.filter((record) => record.name === name)
   },
+}
+
+const store: BridgeEventStore = {
+  get: (key) => read(`event:${key}`),
+  async putIfAbsent(key, event) {
+    if (!(await store.get(key))) await household().put(`event:${key}`, event)
+    return { notified: (await read(`notified:${key}`)) ?? false }
+  },
+  markNotified: (key) => household().put(`notified:${key}`, true),
 }
 
 /** Tools for agents that do not support MCP Events. */
@@ -41,11 +56,7 @@ const bridge = createEventsBridge({
     }
     return { sendMessage: (message) => household().tellMuse({ principal, ...message }) }
   },
-  store: {
-    putIfAbsent: (key, event) => household().putEvent(key, event),
-    markNotified: (key) => household().markNotified(key),
-    get: (key) => household().event(key),
-  },
+  store,
   webhookStore,
   webhookMasterSecret: env.WEBHOOK_MASTER_SECRET,
 })
