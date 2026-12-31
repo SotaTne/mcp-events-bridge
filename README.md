@@ -63,9 +63,10 @@ Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool.
 
 ## Example
 
-A shopping list: when someone in your household adds something, your agent is told. There are two, and you can try both on your own computer.
+A shopping list: when someone in your household adds something, your agent hears of it. There are three, one for each way to deliver an event.
 
 - [By webhook only](examples/shopping-list-only-webhook/README.md), on Cloudflare Workers — for dots and Muse
+- [By poll only](examples/shopping-list-only-poll/README.md), on Cloudflare Workers — for any agent, which asks by itself
 - [By push only](examples/shopping-list-only-push/README.md), on a Node.js server of your own — for Claude Code and Muse
 
 ## Roadmap

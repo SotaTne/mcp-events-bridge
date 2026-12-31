@@ -63,9 +63,10 @@ inboxごとに一意な `toolName` を指定してください。読むための
 
 ## 例
 
-買い物リストの例が 2 つあります。家族が何かを足すと、自分のエージェントに知らせが届きます。どちらも手元のパソコンで試せます。
+買い物リストの例です。家族が何かを足すと、自分のエージェントにわかります。イベントの届け方ごとに 3 つあります。
 
 - [webhook だけ](examples/shopping-list-only-webhook/README.md)：Cloudflare Workers で動きます。dots と Muse 向けです
+- [poll だけ](examples/shopping-list-only-poll/README.md)：Cloudflare Workers で動きます。エージェントが自分から聞きに行くので、どのエージェントでも使えます
 - [push だけ](examples/shopping-list-only-push/README.md)：自分で動かす Node.js サーバーです。Claude Code と Muse 向けです
 
 ## ロードマップ
