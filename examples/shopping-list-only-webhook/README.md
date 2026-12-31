@@ -77,7 +77,7 @@ The app runs in the Worker, which remembers nothing between requests. What has t
 
 ## Why no poll and no push
 
-- **Poll** would miss events here. An event that you `emit()` is only kept in memory for poll, and Workers forget it when they rest. To answer poll from your database, the SDK has `check`. But an event with `check` cannot send webhooks from Workers, as its timer stops when they rest. So on Workers, choose one of them for each event. The SDK [knows of this](https://github.com/modelcontextprotocol/typescript-sdk/issues/3394).
+- **Poll** would miss events here. An event that you `emit()` is only kept in memory for poll, and Workers forget it when they rest. To answer poll from your database, the SDK has `check`. But an event with `check` cannot send webhooks from Workers, as its timer stops when they rest. So on Workers, choose one of them for each event. The SDK [knows of this](https://github.com/modelcontextprotocol/typescript-sdk/issues/3394). See [the example with poll only](../shopping-list-only-poll/README.md).
 - **Push** needs a server that keeps running, and Workers stop when nobody uses them. See [the example with push only](../shopping-list-only-push/README.md).
 
 ## Do the same in your own server
