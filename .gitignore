@@ -6,3 +6,4 @@ coverage
 *.tsbuildinfo
 .dev.vars
 .wrangler
+examples/*/public

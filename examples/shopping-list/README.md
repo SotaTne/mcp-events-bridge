@@ -8,7 +8,7 @@ A shopping list for a household. When someone adds something, the agents of the 
 >
 > Agent: Bob added milk. Do you want to pick it up on the way home?
 
-It is built with [Hono](https://hono.dev) and Hono JSX, and runs on Cloudflare Workers, so your computer can be off.
+It is built with [Hono](https://hono.dev) and Tailwind CSS, and runs on Cloudflare Workers, so your computer can be off.
 
 Every agent connects to the same address, `/mcp`:
 
@@ -49,27 +49,28 @@ pnpm dev
    ```
 
 2. Ask it: "Tell me when something is added to the shopping list."
-3. Open <http://localhost:8787>, sign in as Bob with `bob-token`, and add milk.
-4. Sign out, and sign in as Alice with `alice-token`. The page shows the message for Alice's agent.
+3. Open <http://localhost:8787>, sign in as `bob` with the password `bob-token`, and add milk.
+4. Ask your agent: "Is there anything new?" It asks with `events_poll`.
 
-The page stands in for the agent, as nothing connects the two yet. Paste the message to your agent and it reads the event. To have messages arrive by themselves, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `#createConnector`.
+To be told without asking, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `#createConnector`.
 
 ## Send to your Muse
 
 Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connector/README.md#pair-with-muse) of your own Muse.
 
-1. Put the server where Muse can reach it. Give every member a long random token, such as from `openssl rand -hex 32`:
+1. Put the server where Muse can reach it, and set the values of [`.dev.vars.example`](.dev.vars.example). Give every member a long random token, such as from `openssl rand -hex 32`:
 
    ```sh
    pnpm run deploy
    pnpm wrangler secret put MEMBERS
    pnpm wrangler secret put WEBHOOK_MASTER_SECRET
+   pnpm wrangler secret put MUSE_PAIRINGS
    ```
 
-2. Sign in, and enter the pairing under **Settings**. The server refreshes it from now on, so nothing else may.
-3. Add `https://YOUR-WORKER/mcp` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
+2. The server refreshes the pairing from now on, so nothing else may.
+3. Add `https://YOUR-WORKER/mcp` to Muse as a connector, with the token of that member. Then ask Muse to tell you when something is added.
 
-Muse may be asleep. The server then wakes it up and sends the message again, every minute for up to 5 times.
+Muse may be asleep. The server then wakes it up and sends the message again, for about 2 minutes.
 
 ## Connect dots
 
@@ -79,19 +80,18 @@ Muse may be asleep. The server then wakes it up and sends the message again, eve
 
 Nothing stays awake on Workers, so this follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
 
-- **Poll and push** read a log in the storage, from where the agent got to. So it gets what it missed.
-- **Webhooks** go out the moment something is added. One that fails is sent again later, by an alarm.
+- **Poll and push** look at the list, from where the agent got to. So it also gets what was added while it was away.
+- **Webhooks** go out the moment something is added. The SDK sends one that fails again, as long as the server is awake.
 - **The polyfill** offers poll and webhook, but not push. A subscription by push lives in the memory of the server, which Workers clear when nobody uses the list. The agent gets the same message either way.
 
 ## Where to look
 
 | File | What it does |
 | --- | --- |
-| `src/shopping-server.ts` | The list, its MCP tools, the event, and the bridge. **Start here** |
-| `src/household.ts` | A Durable Object with everything the household shares. Says where messages go, and when to try again |
-| `src/stores.ts` | Keeps subscriptions, events and the log |
-| `src/send-webhook.ts` | Sends webhooks to agents that support MCP Events |
-| `src/index.tsx` | The routes, and who is asking |
-| `src/pages.tsx` | The pages |
+| `src/events.ts` | The event, and the polyfill. **Start here** |
+| `src/app.tsx` | The routes and the MCP tools |
+| `src/household.ts` | The Worker. Says how to reach Muse, and tries again when it sleeps |
+| `src/stores.ts` | Keeps subscriptions and events |
+| `src/list.ts`, `src/page.tsx` | The list and its page |
 
 Left out to stay small: signing in with an account, and deleting old events.

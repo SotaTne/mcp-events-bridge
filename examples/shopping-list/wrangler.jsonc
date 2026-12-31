@@ -1,7 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shopping-list",
-  "main": "src/index.tsx",
+  "main": "src/household.ts",
+  "build": { "command": "tailwindcss --input src/style.css --output public/style.css" },
+  "assets": { "directory": "public" },
   "compatibility_date": "2026-07-01",
   // Notices when an agent that receives by push goes away.
   "compatibility_flags": ["enable_request_signal"],
