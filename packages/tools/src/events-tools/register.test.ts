@@ -69,6 +69,15 @@ it.each([
   expect(tools.map(({ name }) => name)).toEqual(names)
 })
 
+it('MCP Events に対応したエージェントには、受け取り始めるツールで、そちらを使うよう勧める', async () => {
+  const bridge = { ...listing(), ...polling(), ...subscribing() }
+  const { tools } = await (await connectAgent(bridge)).listTools()
+  const advising = tools.filter(({ description }) =>
+    description?.includes('If you can receive MCP Events without these tools, do that instead.'),
+  )
+  expect(advising.map(({ name }) => name)).toEqual(['events_poll', 'events_subscribe'])
+})
+
 describe.each<[string, keyof AnyEventsBridge, Record<string, unknown>, unknown, unknown]>([
   ['events_list', 'list', {}, undefined, listed],
   ['events_poll', 'poll', pollParams, pollParams, page],
