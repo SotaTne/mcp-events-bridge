@@ -87,8 +87,10 @@ it('画面で足し、完了にし、未完に戻し、消せる', async () => {
   expect(await (await browse(`/remove/${milk.id}`, {})).text()).not.toContain('牛乳')
 })
 
-it('Muse をつないでいない人が購読すると、先につなぐよう伝える', async () => {
-  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow('MUSE_PAIRINGS')
+it('Muse をつないでいない人が購読すると、サーバーの持ち主が設定するものだと伝える', async () => {
+  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow(
+    'owner of the server',
+  )
 })
 
 it('休んでいた後でも、ほかの人が足したものだけが届く', async () => {

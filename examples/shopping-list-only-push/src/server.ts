@@ -49,7 +49,13 @@ const bridge = createEventsBridge({
   destinationOf: () => undefined,
   // How to send a message to the agent of this member.
   createConnector({ principal }) {
-    if (!pairings.data[principal]) throw new Error('Add your Muse to muse.jsonl first.')
+    if (!pairings.data[principal]) {
+      // The agent reads this. It cannot fix it, but may have MCP Events of its own.
+      throw new Error(
+        'This server cannot message you. The owner of the server has to connect your Muse to it. ' +
+          'If you support MCP Events yourself, subscribe with that instead of this tool.',
+      )
+    }
     return {
       sendMessage: (message) =>
         // Muse may be asleep, and takes a while to wake up.
