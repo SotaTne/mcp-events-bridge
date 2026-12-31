@@ -6,7 +6,7 @@ import {
   type MusePairing,
 } from '@mcp-events-polyfill/muse-connector'
 import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
 import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { Hono } from 'hono'
 import { open } from 'lowdb'
@@ -16,10 +16,14 @@ import { createPage, type Item } from './page'
 
 // The names of the members, by their tokens.
 const members: Record<string, string> = JSON.parse(process.env.MEMBERS!)
+
+// Who an agent acts for. The events and the polyfill have to agree on it.
+const principalOf = (authInfo?: AuthInfo) => authInfo?.clientId ?? null
+
 const list = open('list.jsonl', { lastId: 0, items: [] as Item[] })
 
 // 1. Say which event you have. This is all that agents with MCP Events need, such as Claude Code.
-const events = new EventsExtension({ getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null })
+const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
 const itemAdded = events.registerEvent('item.added', {
   description: 'Somebody else added something to the shopping list.',
   payloadSchema: z.object({ name: z.string(), addedBy: z.string() }),
@@ -41,7 +45,7 @@ const bridge = createEventsBridge({
   modes: ['push'],
   // It subscribes to your own MCP server, on behalf of the agent.
   fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
-  principalOf: (authInfo) => authInfo?.clientId ?? null,
+  principalOf,
   destinationOf: () => undefined,
   // How to send a message to the agent of this member.
   createConnector({ principal }) {
@@ -83,7 +87,7 @@ const mcp = createMcpHandler(() => {
     'shopping_list_add',
     { description: 'Add something to buy.', inputSchema: z.object({ name: z.string().min(1) }) },
     async ({ name }, ctx) => {
-      await addItem(name, ctx.http!.authInfo!.clientId)
+      await addItem(name, principalOf(ctx.http?.authInfo)!)
       return { content: [{ type: 'text', text: `Added ${name}` }] }
     },
   )
