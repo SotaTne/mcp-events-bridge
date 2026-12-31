@@ -1,4 +1,4 @@
-# Shopping list
+# Shopping list, by webhook and poll
 
 A shopping list for a household. When someone adds something, the agents of the others are told, even if those agents do not support MCP Events.
 
@@ -14,8 +14,12 @@ Every agent connects to the same address, `/mcp`:
 
 | Your agent | How it hears of an event |
 | --- | --- |
-| Supports MCP Events, such as dots | By webhook, push or poll, whichever it uses |
-| Does not, such as Muse or Claude Code | A message through a connector, or it asks with `events_poll`. It uses the `events_*` tools of the polyfill |
+| dots, which supports MCP Events | By webhook |
+| Claude Code, [with MCP Events turned on](https://code.claude.com/docs/en/mcp#mcp-events) | By poll |
+| Muse, which does not support them | A message, through the polyfill and its Muse connector |
+| Any other without them | It asks with `events_poll`, a tool of the polyfill |
+
+There is no push, as that needs a server that keeps running, and Workers stop when nobody uses them.
 
 For an agent without MCP Events, it goes like this:
 
@@ -37,7 +41,7 @@ In the root of this repository, with nothing to sign up for:
 
 ```sh
 pnpm install
-cd examples/shopping-list
+cd examples/shopping-list-webhook-poll
 cp .dev.vars.example .dev.vars
 pnpm dev
 ```
@@ -52,7 +56,7 @@ pnpm dev
 3. Open <http://localhost:8787>, sign in as `bob` with the password `bob-token`, and add milk.
 4. Ask your agent: "Is there anything new?" It asks with `events_poll`.
 
-To be told without asking, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `#createConnector`.
+To be told without asking, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `createConnector`.
 
 ## Send to your Muse
 
@@ -76,22 +80,21 @@ Muse may be asleep. The server then wakes it up and sends the message again, for
 
 **Not possible yet.** ChatGPT does not take a fixed token for a server of your own, but wants [OAuth](https://developers.openai.com/plugins/build/auth), which this example does not have. The other half is there: dots receives events [by webhook](https://developers.openai.com/plugins/build/mcp-events), and `/mcp` sends them.
 
-## How each way works on Workers
+## How it works on Workers
 
-Nothing stays awake on Workers, so this follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
+The app runs in the Worker, which remembers nothing between requests. What has to last is in a Durable Object. This follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
 
-- **Poll and push** look at the list, from where the agent got to. So it also gets what was added while it was away.
-- **Webhooks** go out the moment something is added. The SDK sends one that fails again, as long as the server is awake.
-- **The polyfill** offers poll and webhook, but not push. A subscription by push lives in the memory of the server, which Workers clear when nobody uses the list. The agent gets the same message either way.
+- **Poll** looks at the list, from where the agent got to. So it also gets what was added while it was away.
+- **Webhooks** go out the moment something is added. One that fails is sent again after 1 and 5 seconds, as a Worker goes on for only about 30 seconds after it answered.
+- **Messages to Muse** are sent by an alarm of the Durable Object, as Muse can take longer to wake up.
 
 ## Where to look
 
 | File | What it does |
 | --- | --- |
-| `src/events.ts` | The event, and the polyfill. **Start here** |
-| `src/app.tsx` | The routes and the MCP tools |
-| `src/household.ts` | The Worker. Says how to reach Muse, and tries again when it sleeps |
-| `src/stores.ts` | Keeps subscriptions and events |
-| `src/list.ts`, `src/page.tsx` | The list and its page |
+| `src/mcp.ts` | The MCP server with its event, and the polyfill. **Start here** |
+| `src/tools.ts` | The tools of the list |
+| `src/index.tsx`, `src/page.tsx` | The routes, and the page |
+| `src/household.ts` | The Durable Object: keeps everything, and sends to Muse |
 
 Left out to stay small: signing in with an account, and deleting old events.

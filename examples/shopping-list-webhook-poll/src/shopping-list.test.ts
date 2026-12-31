@@ -113,16 +113,6 @@ it('MCP Events の webhook: 休んでいた後に足されても届く', async (
   expect(await firstOf(subscription)).toEqual({ name: 'ぶどう', addedBy: 'bob' })
 })
 
-it('MCP Events の push: つなぎ直すと、切れていた間に足されたものも届く', async () => {
-  const events = await connectWithEvents()
-  const target = { name: 'item.added', delivery: 'push' } as const
-  const before = await events.subscribe(target)
-  await before.cancel()
-  await browse('/items', { name: 'もも' })
-  const after = await events.subscribe({ ...target, cursor: before.cursor })
-  expect(await firstOf(after)).toEqual({ name: 'もも', addedBy: 'bob' })
-})
-
 it('家族でなければ、画面もツールも使えない', async () => {
   const mallory = { Authorization: `Basic ${btoa('bob:mallory-token')}` }
   expect((await browse('/', undefined, mallory)).status).toBe(401)

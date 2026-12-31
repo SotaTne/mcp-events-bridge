@@ -1,5 +1,5 @@
 import { raw } from 'hono/html'
-import type { Item } from './list'
+import type { Item } from './household'
 
 export const Page = ({ items }: { items: Item[] }) => (
   <>

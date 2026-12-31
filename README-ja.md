@@ -63,7 +63,7 @@ inboxごとに一意な `toolName` を指定してください。読むための
 
 ## 例
 
-[買い物リスト](examples/shopping-list/README.md) — 家族が何かを足すと、自分のエージェントに知らせが届きます。Cloudflare Workers で動き、手元のパソコンでも試せます。
+[買い物リスト](examples/shopping-list-webhook-poll/README.md) — 家族が何かを足すと、自分のエージェントに知らせが届きます。Cloudflare Workers で動き、手元のパソコンでも試せます。
 
 ## ロードマップ
 

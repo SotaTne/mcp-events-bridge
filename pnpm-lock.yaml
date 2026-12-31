@@ -207,7 +207,7 @@ importers:
         specifier: ^7.1.2000
         version: 7.1.2000
 
-  examples/shopping-list:
+  examples/shopping-list-webhook-poll:
     dependencies:
       '@hono/zod-validator':
         specifier: ^0.9.3
