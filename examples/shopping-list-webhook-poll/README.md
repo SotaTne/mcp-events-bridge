@@ -88,13 +88,15 @@ The app runs in the Worker, which remembers nothing between requests. What has t
 - **Webhooks** go out the moment something is added. One that fails is sent again after 1 and 5 seconds, as a Worker goes on for only about 30 seconds after it answered.
 - **Messages to Muse** are sent by an alarm of the Durable Object, as Muse can take longer to wake up.
 
-## Where to look
+## Do the same in your own server
 
-| File | What it does |
-| --- | --- |
-| `src/mcp.ts` | The MCP server with its event, and the polyfill. **Start here** |
-| `src/tools.ts` | The tools of the list |
-| `src/index.tsx`, `src/page.tsx` | The routes, and the page |
-| `src/household.ts` | The Durable Object: keeps everything, and sends to Muse |
+Read [`src/server.ts`](src/server.ts) from top to bottom:
+
+1. Create the bridge, and say how to send a message to an agent. Here that is Muse, but it can be [anything that takes a message](../../packages/tools/README.md#connectors).
+2. Register your event, by poll and by webhook, and emit it when it happens.
+3. Give your MCP server the event as an extension, and call `registerEventsTools`.
+4. Serve it as you do now.
+
+`src/storage.ts` has the two stores that both need on Workers, next to the list itself. The page for people is in `src/page.tsx`, and has nothing to do with events.
 
 Left out to stay small: signing in with an account, and deleting old events.

@@ -1,12 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shopping-list-webhook-poll",
-  "main": "src/index.tsx",
+  "main": "src/server.ts",
   "build": { "command": "tailwindcss --input src/style.css --output public/style.css" },
   "assets": { "directory": "public" },
   "compatibility_date": "2026-07-01",
-  "durable_objects": { "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Household"] }],
+  "durable_objects": { "bindings": [{ "name": "STORAGE", "class_name": "Storage" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Storage"] }],
   // The tokens of a Muse pairing last about 4 hours.
   "triggers": { "crons": ["0 */3 * * *"] },
 }
