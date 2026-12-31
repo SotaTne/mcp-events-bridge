@@ -43,7 +43,7 @@ Not tried with a real Claude Code yet, only with the client of the MCP SDK. Its 
    CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1 claude
    ```
 
-3. Ask it: "Tell me when something is added to the shopping list."
+3. Ask it: "Subscribe to item.added with your own MCP events." If it uses `events_subscribe` instead, that is a tool of the polyfill, which only reaches a Muse. Then check that you have [what MCP Events need](https://code.claude.com/docs/en/mcp#mcp-events).
 4. Open <http://localhost:8787>, sign in as `bob` with the password `bob-token`, and add milk.
 
 ## Send to your Muse

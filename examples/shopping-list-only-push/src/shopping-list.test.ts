@@ -103,9 +103,11 @@ it('Muse が眠っていたら、起きるころに送り直す', async () => {
   expect(told).toHaveLength(1)
 })
 
-it('Muse を登録していない人が購読すると、登録するよう伝える', async () => {
+it('Muse をつないでいない人が購読すると、サーバーの持ち主が設定するものだと伝える', async () => {
   const call = await connect(new Client(info), 'bob-token')
-  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow('Add your Muse')
+  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow(
+    'owner of the server',
+  )
 })
 
 it('画面で足し、完了にし、未完に戻し、消せて、ファイルに残る', async () => {
