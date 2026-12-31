@@ -265,7 +265,7 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
-  examples/shopping-list-webhook-poll:
+  examples/shopping-list-only-webhook:
     dependencies:
       '@hono/zod-validator':
         specifier: ^0.9.3
@@ -4283,7 +4283,7 @@ snapshots:
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 24.19.5
+      '@types/node': 18.19.130
       form-data: 4.0.7
 
   '@types/node@18.19.130':

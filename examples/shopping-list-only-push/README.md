@@ -76,7 +76,7 @@ The list stays, but subscriptions are gone, and nobody is told what was added in
 
 Because of the cost. Push needs a server that keeps running. On Cloudflare that is a Durable Object that never rests, and [you pay for all the time it is awake](https://developers.cloudflare.com/durable-objects/platform/pricing/).
 
-By the prices of December 2026, one of them fits in what the paid plan includes. But 100 of them, one for each household, come to about $400 a month, even when nobody adds anything. That is not practical for a shopping list. On Workers, use [webhook and poll](../shopping-list-webhook-poll/README.md), where the Durable Object rests until something happens.
+By the prices of December 2026, one of them fits in what the paid plan includes. But 100 of them, one for each household, come to about $400 a month, even when nobody adds anything. That is not practical for a shopping list. On Workers, use [webhooks](../shopping-list-only-webhook/README.md), where the Durable Object rests until something happens.
 
 ## Do the same in your own server
 
