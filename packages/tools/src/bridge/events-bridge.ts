@@ -38,6 +38,24 @@ interface AnyEventsBridgeOptions
  * })
  * registerEventsTools(server, bridge)
  * ```
+ *
+ * @example
+ * To also tell the agent about events by itself:
+ * ```ts
+ * const bridge = createEventsBridge({
+ *   modes: ['push'],
+ *   // Runs for every request to the MCP server.
+ *   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
+ *   // Runs on every tool call about a subscription or a stored event: who is asking?
+ *   principalOf: (authInfo) => userOf(authInfo),
+ *   // Runs when the agent subscribes, unsubscribes or asks for the status: from which
+ *   // conversation? The answer is kept with the subscription.
+ *   destinationOf: (request) => conversationOf(request._meta),
+ *   // Runs when the agent subscribes, to see that it can be reached, and for every message to it,
+ *   // with what the two above answered back then.
+ *   createConnector: ({ principal, destination }) => connectorTo(principal, destination),
+ * })
+ * ```
  */
 export function createEventsBridge(options: EventsBridgeOptions<'poll'>): EventsBridge<'poll'>
 export function createEventsBridge(options: EventsBridgeOptions<'push'>): EventsBridge<'push'>
@@ -100,8 +118,9 @@ function assembleSubscriptionOperations(
     fetch,
     onError,
     principalOf,
+    destinationOf,
+    createConnector,
     store = createMemoryEventStore(),
-    connector,
     onNotifyFail,
     onSubscriptionGap,
     onSubscriptionEnd,
@@ -111,13 +130,16 @@ function assembleSubscriptionOperations(
   }: BridgePipeOptions & Partial<SubscriptionOptions & WebhookOptions>,
 ): SubscribeOperations & ReadOperations & Partial<WebhookOperations> {
   // The types already ask for these. This is for callers without them.
-  if (!principalOf || !connector) {
-    throw new TypeError('The push and webhook modes need principalOf and connector')
+  if (!principalOf || !destinationOf || !createConnector) {
+    throw new TypeError(
+      'The push and webhook modes need principalOf, destinationOf and createConnector',
+    )
   }
   const keeper = createEventKeeperByPrincipal(store)
+  const operationsParts = { principalOf, destinationOf, createConnector, keeper }
   const delivery = createEventDelivery({
     keeper,
-    connector,
+    createConnector,
     onNotifyFail,
     onSubscriptionGap,
     onSubscriptionEnd,
@@ -135,7 +157,7 @@ function assembleSubscriptionOperations(
       cursorStore,
     })
     return {
-      ...createSubscriptionOperations({ principalOf, connector, keeper, subscriber }),
+      ...createSubscriptionOperations({ ...operationsParts, subscriber }),
       createWebhookSender: subscriber.createWebhookSender,
     }
   }
@@ -146,5 +168,5 @@ function assembleSubscriptionOperations(
     ...delivery,
     cursorStore,
   })
-  return createSubscriptionOperations({ principalOf, connector, keeper, subscriber })
+  return createSubscriptionOperations({ ...operationsParts, subscriber })
 }

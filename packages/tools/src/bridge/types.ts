@@ -49,14 +49,22 @@ export interface OptionsForEveryMode {
 /** Nothing when the caller cannot be identified. */
 type PrincipalIfKnown = string | null | undefined
 
+/** What a call to the bridge says about who makes it. */
+export interface CallerRequest {
+  principal: string
+  authInfo: AuthInfo | undefined
+  /** What the agent's client sent along with the tool call. Anyone can write anything here. */
+  _meta: Record<string, unknown> | undefined
+}
+
 /** Whom a subscription is for, and which of their agents. */
 export interface Recipient {
   principal: string
-  /** What the connector's `destinationOf` answered when they subscribed. */
+  /** What `destinationOf` answered when they subscribed. */
   destination?: string | undefined
 }
 
-export interface ConnectorMessage extends Recipient {
+export interface ConnectorMessage {
   /** To pass on as it is. It carries the ID of an event, never the data. */
   text: string
   /**
@@ -66,32 +74,13 @@ export interface ConnectorMessage extends Recipient {
   id: string
 }
 
-/** What a call to the bridge says about who makes it. */
-export interface ConnectorRequest {
-  principal: string
-  authInfo: AuthInfo | undefined
-  /** What the agent's client sent along with the tool call. Anyone can write anything here. */
-  _meta: Record<string, unknown> | undefined
-}
-
-/**
- * Gets messages to agents. One that picks another connector for each message is a connector too,
- * so the bridge takes only one.
- */
+/** Gets messages to one recipient, the one it was created for. */
 export interface Connector {
   /**
    * Resolves once the message is handed over. Do not wait for the agent to act on it, as the next
    * event waits for this.
    */
   sendMessage(message: ConnectorMessage): void | Promise<void>
-  /**
-   * What to remember of the request, to find the agent again later: which conversation it is, for
-   * example. No secrets, as it goes into the callback URL of a webhook subscription. The bridge
-   * keeps the subscriptions of different destinations apart, so answer the same for the same
-   * agent. Asked when the caller subscribes, unsubscribes or asks for the status. Throw to refuse
-   * the call. Without it, all agents of a principal share their subscriptions.
-   */
-  destinationOf?(request: ConnectorRequest): string | undefined | Promise<string | undefined>
 }
 
 /** Events the agent can read, and which of them it was told of. The bridge makes the keys. */
@@ -110,9 +99,33 @@ export interface BridgeEventStore {
 export interface SubscriptionOptions {
   /**
    * Who the caller is, exactly as the server's `getPrincipal` says. Never a shared client ID.
-   * Asked on every call to the bridge, and not again while a subscription runs.
+   *
+   * Runs when the caller subscribes, unsubscribes, asks for the status or reads an event. Not when
+   * an event comes.
    */
   principalOf: (authInfo: AuthInfo | undefined) => PrincipalIfKnown | Promise<PrincipalIfKnown>
+  /**
+   * Which of the caller's agents or conversations the request is from, to send its messages back
+   * there. The bridge keeps the subscriptions of different destinations apart, so answer the same
+   * for the same one. No secrets, as it goes into the callback URL of a webhook subscription.
+   * Throw to refuse the call. Answer `undefined` when all of a principal's agents may share their
+   * subscriptions.
+   *
+   * Runs when the caller subscribes, unsubscribes or asks for the status. Not when an event comes:
+   * the request is long gone by then, so `createConnector` gets what this answered.
+   */
+  destinationOf: (request: CallerRequest) => string | undefined | Promise<string | undefined>
+  /**
+   * Creates the connector that gets messages to this recipient. It may choose among several kinds,
+   * or leave that to another function like it. Throw when there is no way to reach them, such as
+   * before they registered, and say what to do about it.
+   *
+   * Runs when the caller subscribes, sending nothing, so that the agent hears at once why messages
+   * could not come. Then runs for every message: about each stored event, and about a gap in or
+   * the end of the subscription when `onSubscriptionGap` or `onSubscriptionEnd` is left out. If it
+   * throws then, `onNotifyFail` is told.
+   */
+  createConnector: (recipient: Recipient) => Connector | Promise<Connector>
   /**
    * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
    * Default: this process's memory, up to 1,000 events.
@@ -126,17 +139,12 @@ export interface SubscriptionOptions {
    */
   cursorStore?: CursorStore
   /**
-   * Tells the agent about each stored event, and when events may have been missed or the server
-   * ended the subscription.
-   */
-  connector: Connector
-  /**
-   * The connector failed to send one message. More events still come, unlike after
+   * One message could not be sent, or its connector not created. More events still come, unlike after
    * `onSubscriptionEnd`. An event stays stored, so its message can be sent again. The bridge does
    * not retry unless the server sends the event again, and waits for this before the next event.
    * Default: the error goes to `onError`.
    */
-  onNotifyFail?: (error: Error, message: ConnectorMessage) => void | Promise<void>
+  onNotifyFail?: (error: Error, message: UnsentMessage) => void | Promise<void>
   /**
    * Some events of a subscription may have been missed, for example because the server restarted.
    * Which ones, nobody can tell, and sometimes there were none. The subscription goes on, unlike
@@ -155,6 +163,9 @@ export interface SubscriptionOptions {
    */
   onSubscriptionEnd?: (end: SubscriptionEnd) => void | Promise<void>
 }
+
+/** What could not be sent, and to whom. */
+export interface UnsentMessage extends Recipient, ConnectorMessage {}
 
 export interface SubscriptionGap extends SubscriptionTarget, Recipient {}
 
@@ -242,7 +253,7 @@ export interface SubscribeResult {
 export interface SubscriptionsStatus {
   /** The server's clock, to compare the other times with. An agent may not know the time. */
   now: string
-  /** The caller's own, as the connector's `destinationOf` answered. `null` when it named none. */
+  /** The caller's own, as `destinationOf` answered. `null` when it named none. */
   destination: string | null
   subscriptions: {
     name: string
@@ -261,14 +272,14 @@ export interface SubscriptionsStatus {
 /** One of the caller's subscriptions, as `status` lists them. */
 export interface UnsubscribeTarget extends SubscriptionTarget {
   /**
-   * Where its events go, `null` when it has no destination. Without this field, the connector's
-   * `destinationOf` is asked.
+   * Where its events go, `null` when it has no destination. Without this field, `destinationOf` is
+   * asked.
    */
   destination?: string | null | undefined
 }
 
-/** What came with the caller's request, for the connector's `destinationOf`. */
-type RequestMeta = ConnectorRequest['_meta']
+/** What came with the caller's request, for `destinationOf`. */
+type RequestMeta = CallerRequest['_meta']
 
 export interface SubscribeOperations {
   /** Subscribes the caller, or renews their subscription to the same event type and arguments. */

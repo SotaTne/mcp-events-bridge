@@ -61,7 +61,7 @@ compare(
 compare(
   '購読や更新で 503 が返ったとき: polyfill は失敗を返し、もう一度頼めば届く',
   { modes: ['webhook'], because: '頼み直せば続けられるとわからないと、エージェントが諦めてしまう' },
-  async ({ mode, who, connect }) => {
+  async ({ mode, who, connect, expect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
     /** 標準は自分で頼み直すので、それを待つ。 */
@@ -107,7 +107,7 @@ compare(
 compare(
   '認証が切れたとき: polyfill では、更新を断られてわかる',
   { modes: ['webhook'], because: '届かなくなったと気づけないと、認証をやり直せない' },
-  async ({ mode, who, connect }) => {
+  async ({ mode, who, connect, expect }) => {
     const server = startServer({ mode, webhookTtlMs: 2000 })
     const agent = await connect(server)
     agent.signInAgain(2000)
@@ -121,7 +121,7 @@ compare(
 compare(
   '種類の定義が変わり、覚えた位置を断られたとき: polyfill は断り、位置なしで頼めば今から届く',
   { modes: ['poll'], because: '断られた後に続ける方法がないと、購読が止まったままになる' },
-  async ({ mode, who, connect }) => {
+  async ({ mode, who, connect, expect }) => {
     const server = startServer({ mode })
     const agent = await connect(server)
     await agent.subscribe('todo.completed')

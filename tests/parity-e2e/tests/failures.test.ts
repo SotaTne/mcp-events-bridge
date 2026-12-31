@@ -73,7 +73,7 @@ compare(
     modes: ['poll', 'push', 'webhook'],
     meets: ['events:poll:errors', 'typescript:events:errors'],
   },
-  async ({ mode, connect }) => {
+  async ({ mode, connect, expect }) => {
     const agent = await connect(startServer({ mode }))
     await expect(agent.subscribe('todo.unknown')).rejects.toThrow(/not found|todo\.unknown/)
     const invalid = 1 as unknown as string
@@ -139,7 +139,7 @@ compare(
 compare(
   '使えない相手に頼むと、理由とともに断られる',
   { modes: ['poll', 'push', 'webhook'], meets: ['events:client:gating'] },
-  async ({ mode, connect }) => {
+  async ({ mode, connect, expect }) => {
     const agent = await connect(startServer({ mode }))
     await expect(agent.subscribe('todo.elsewhere')).rejects.toThrow(/deliver/)
     const unaware = await connect(startServer({ mode, offersEvents: false }))

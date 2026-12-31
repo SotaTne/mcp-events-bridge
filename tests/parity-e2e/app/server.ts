@@ -10,6 +10,7 @@ import {
   registerEventsTools,
   type BridgeMode,
   type ConnectorMessage,
+  type Recipient,
   type SubscriptionEnd,
   type SubscriptionGap,
 } from '@mcp-events-polyfill/tools'
@@ -62,7 +63,7 @@ export function startServer({
   const completions: Completions = { todos: [], firstKept: 0, schemaVersion: 1 }
   /** What the polyfill told the application. */
   const told = {
-    notified: [] as ConnectorMessage[],
+    notified: [] as (Recipient & ConnectorMessage)[],
     errors: [] as Error[],
     gaps: [] as SubscriptionGap[],
     ends: [] as SubscriptionEnd[],
@@ -109,10 +110,10 @@ export function startServer({
         put: async (key, cursor) => void cursors.set(key, cursor),
         delete: async (key) => void cursors.delete(key),
       },
-      connector: {
-        sendMessage: (message) => void told.notified.push(message),
-        destinationOf: ({ _meta }) => _meta?.[THREAD] as string | undefined,
-      },
+      destinationOf: ({ _meta }) => _meta?.[THREAD] as string | undefined,
+      createConnector: (recipient) => ({
+        sendMessage: (message) => void told.notified.push({ ...recipient, ...message }),
+      }),
       onSubscriptionGap: (gap) => void told.gaps.push(gap),
       onSubscriptionEnd: (end) => void told.ends.push(end),
       onError: (error) => void told.errors.push(error),

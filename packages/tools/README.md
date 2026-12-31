@@ -130,7 +130,8 @@ const bridge = createEventsBridge({
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
   store, // see "The store"; default: the latest 1,000 events in this process's memory
-  connector: { sendMessage: ({ principal, text }) => sendToAgentOf(principal, text) },
+  destinationOf: () => undefined, // all agents of a user share their subscriptions
+  createConnector: ({ principal }) => ({ sendMessage: ({ text }) => sendToAgentOf(principal, text) }),
   onNotifyFail: (error, message) => retryLater(message),
 })
 
@@ -147,7 +148,7 @@ Subscribing again with the same name and arguments renews the subscription: it g
 
 | | `onNotifyFail` | `onSubscriptionGap` | `onSubscriptionEnd` | `onError` |
 | --- | --- | --- | --- | --- |
-| What happened | The connector failed to send **one message** | **Some events** of the subscription may have been missed | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
+| What happened | **One message** could not be sent | **Some events** of the subscription may have been missed | **The subscription** is over | Another failure nobody waits for, such as an event that could not be stored |
 | Do more events come? | Yes | Yes | No, until the caller subscribes again | Yes, if the subscription is still there |
 | Says whose it is | Yes | Yes | Yes | No |
 | What to do | Send the message again. The event is still stored | Leave it out, or tell the agent in your own words | Leave it out, or tell the agent in your own words | Log it |
@@ -177,11 +178,54 @@ Subscriptions live in the process that made them. They end without a report when
 
 #### Connectors
 
-A connector gets messages to agents. Only `sendMessage` is required. It receives the `principal`, the `text` to pass on as it is, and an `id`. Resolve once the message is handed over, without waiting for the agent to act on it, as the next event waits.
+A connector gets messages to one recipient. Its `sendMessage` receives the `text` to pass on as it is, and an `id`. Resolve once the message is handed over, without waiting for the agent to act on it, as the next event waits.
 
-A principal can use several agents, such as Codex and Muse, or two conversations of one. `destinationOf` tells them apart. It runs when an agent subscribes, unsubscribes or asks for the status, and what it answers comes back with each message. The request itself is long gone by then. The bridge does not look inside the string, but keeps the subscriptions of different destinations apart: one agent unsubscribing does not stop the other, and `events_status` lists only the agent's own.
+You do not pass a connector but `createConnector`, which creates one for the recipient it is given. Two questions come up at different times, so there are two functions:
 
-`bridge.status` lists all of the user's, each with its `destination`. So a settings page can show them, and end one whose conversation is long over. Pass on what `status` found:
+| | `destinationOf(request)` | `createConnector({ principal, destination })` |
+| --- | --- | --- |
+| Answers | Which of the principal's agents or conversations is asking? | How do messages get there? |
+| The agent subscribes, or renews | Runs | Runs, and sends nothing |
+| The agent asks for the status, or unsubscribes | Runs, unless `unsubscribe` is given a `destination` | |
+| An event comes, or a gap or an end is told | | Runs, and `sendMessage` after it |
+
+The request is long gone when an event comes. So the bridge keeps what `destinationOf` answered with the subscription, and hands it to `createConnector`.
+
+A principal can use several agents, such as Codex and Muse, or two conversations of one. Creating a connector is a function call, so one such function can hand over to others:
+
+```ts
+const bridge = createEventsBridge({
+  // the options above, and:
+  destinationOf({ _meta }) {
+    const thread = codexThreadOf(_meta) // a tool call from Codex says which thread it is from
+    return thread && `codex:${thread}`
+  },
+  createConnector: ({ principal, destination }) =>
+    destination?.startsWith('codex:')
+      ? createCodexConnector(destination)
+      : createMuseConnectorOf(principal),
+})
+
+async function createMuseConnectorOf(principal: string): Promise<Connector> {
+  const credentials = await db.findMuseCredentials(principal)
+  if (!credentials) throw new Error('Register your Muse first: https://example.com/muse')
+  return { sendMessage: ({ text }) => sendToMuse(credentials, text) }
+}
+```
+
+**Throw from `createConnector` when there is no way to reach the recipient.** On subscribing, the agent sees the message of the error, so say what to do. Nothing is subscribed then. Later it goes to `onNotifyFail`. Somebody who is no longer registered can still unsubscribe, ask for the status and read events, as none of these creates a connector.
+
+What to know about `destinationOf`:
+
+- Return `undefined` if you do not tell agents apart: `destinationOf: () => undefined`. All agents of a principal then share their subscriptions.
+- The bridge does not look inside the string, but keeps the subscriptions of different destinations apart: one agent unsubscribing does not stop the other, and `events_status` lists only the agent's own.
+- Answer the same for the same agent, or it loses sight of its subscriptions. They then go on until they expire or `bridge.unsubscribe` ends them.
+- `_meta` can say anything, so look up where to send by `principal`. A destination may only choose among what is theirs.
+- It goes into the callback URL of a webhook subscription, so put no secret in it, and keep it short.
+- Without an `McpServer`, pass the tool call's `_meta` yourself, after `authInfo`: `bridge.subscribe(params, authInfo, _meta)` or `tool.execute(args, authInfo, _meta)`.
+- An event stays with the principal, so any of their agents can read it by its ID.
+
+`bridge.status` lists all of the user's subscriptions, each with its `destination`. So a settings page can show them, and end one whose conversation is long over. Pass on what `status` found:
 
 ```ts
 const { subscriptions } = await bridge.status(authInfo)
@@ -189,28 +233,6 @@ await bridge.unsubscribe(subscriptions[0], authInfo) // or each of them, to end 
 ```
 
 To show an agent only its own, as the tools do, keep those whose `destination` is the one `status` answers beside them. `status` asks `destinationOf` for that, with no `_meta` when a page calls it. Answer `undefined` then rather than throw.
-
-There is one connector, but it can hand over to others. Choose however you like:
-
-```ts
-const connector: Connector = {
-  destinationOf({ _meta }) {
-    const thread = codexThreadOf(_meta) // a tool call from Codex says which thread it is from
-    return thread && `codex:${thread}`
-  },
-  async sendMessage(message) {
-    if (message.destination?.startsWith('codex:')) return codex.sendMessage(message)
-    return muse.sendMessage(message)
-  },
-}
-```
-
-- Throw from `destinationOf` to refuse the call, for example when the principal has not said yet where to send. The agent sees the message of the error.
-- Answer the same for the same agent, or it loses sight of its subscriptions. They then go on until they expire or `bridge.unsubscribe` ends them.
-- `_meta` can say anything, so look up where to send by `principal`. A destination may only choose among what is theirs.
-- It goes into the callback URL of a webhook subscription, so put no secret in it, and keep it short.
-- Without an `McpServer`, pass the tool call's `_meta` yourself, after `authInfo`: `bridge.subscribe(params, authInfo, _meta)` or `tool.execute(args, authInfo, _meta)`.
-- An event stays with the principal, so any of their agents can read it by its ID.
 
 #### The store
 
@@ -256,15 +278,16 @@ The ID is a hash of the principal, the destination, the event type and arguments
 
 ### Subscribe by webhook
 
-With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, the `connector` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
+With `webhook`, the server remembers the subscriptions, and the bridge keeps nothing in its process. So they outlive the process, and any process can go on with them. That suits serverless and edge hosts. The tools, `createConnector` and the other options are the same as with `push`. Three things are added: a master secret, the server's `webhookStore`, and the sender that hands this bridge its webhooks.
 
 ```ts
 const bridge = createEventsBridge({
   modes: ['webhook'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf,
+  destinationOf,
+  createConnector,
   store, // shared by every process
-  connector,
   webhookMasterSecret, // openssl rand -base64 32
   webhookStore, // the server's, shared by every process
 })

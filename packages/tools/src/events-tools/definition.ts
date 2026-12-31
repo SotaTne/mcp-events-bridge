@@ -10,7 +10,7 @@ export interface EventsToolDefinition<Args = Record<string, unknown>> {
   annotations: ToolAnnotations
   /**
    * Runs the tool. Rejects when `args` do not match `inputSchema`. `_meta` is that of the tool
-   * call, for the connector to tell agents apart.
+   * call, for `destinationOf` to tell agents apart.
    */
   execute: (
     args: Args,
