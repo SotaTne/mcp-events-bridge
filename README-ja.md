@@ -61,6 +61,10 @@ inboxごとに一意な `toolName` を指定してください。読むための
 - [muse-connector](packages/muse-connector/README.md) — サーバーレスからも、自分の Muse に通知を送る（未公開）
 - [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md) — そこで使う暗号化した通信路。単独でも使える（未公開）
 
+## 例
+
+[買い物リスト](examples/shopping-list/README.md) — 家族が何かを足すと、自分のエージェントに知らせが届きます。Cloudflare Workers で動き、手元のパソコンでも試せます。
+
 ## ロードマップ
 
 ### v0.0.1
@@ -68,7 +72,7 @@ inboxごとに一意な `toolName` を指定してください。読むための
 - [x] Core
 - [ ] MCPツール
 - [x] Webhook対応
-- [ ] 実行可能なサンプル
+- [x] 実行可能なサンプル
 - [ ] ドキュメント
 - [ ] npm公開
 

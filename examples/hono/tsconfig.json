@@ -1,4 +1,0 @@
-{
-  "extends": "@mcp-events-polyfill/typescript-config/base.json",
-  "include": ["src"]
-}
