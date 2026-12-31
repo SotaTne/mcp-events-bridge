@@ -93,6 +93,8 @@ const bridge = createEventsBridge({
 
 `modes` says what the bridge offers: `poll`, and `push` or `webhook` to subscribe. An agent sees only the tools that work with them.
 
+An agent that supports MCP Events sees these tools too. Their descriptions ask it to use MCP Events instead, but the choice is its own.
+
 | Tool | Mode | Input | Result |
 | --- | --- | --- | --- |
 | events_list | Any | None | Every event type the caller can use, with its schemas |
