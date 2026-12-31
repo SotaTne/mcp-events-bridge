@@ -8,5 +8,4 @@ coverage
 .wrangler
 examples/*/public
 .env
-examples/*/list.json
-examples/*/muse.json
+examples/*/*.jsonl

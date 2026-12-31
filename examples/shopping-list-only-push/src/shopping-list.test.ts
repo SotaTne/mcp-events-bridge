@@ -1,35 +1,39 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { serve, type ServerType } from '@hono/node-server'
-import type { Connector, UnsentMessage } from '@mcp-events-polyfill/tools'
+import { createMuseConnector } from '@mcp-events-polyfill/muse-connector'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp } from './app'
-import { createList } from './list'
+import { openList, type List } from './list'
+import { createMuseConnectors } from './muse'
+
+vi.mock('@mcp-events-polyfill/muse-connector')
 
 const info = { name: 'agent', version: '1' }
 const members = new Map([
   ['alice-token', 'alice'],
   ['bob-token', 'bob'],
 ])
-/** アリスのエージェントに届いたメッセージ。 */
+/** アリスの Muse に届いたメッセージ。 */
 let told: string[]
-let unsent: UnsentMessage[]
-let sendMessage: Connector['sendMessage']
-let file: string
+let isAsleep: boolean
+let directory: string
+let list: List
+let createConnector: ReturnType<typeof createMuseConnectors>['createConnector']
 let server: ServerType
 let origin: string
 let agents: Client[]
 
 async function start() {
+  list = openList(join(directory, 'list.jsonl'))
   const app = createApp({
     members,
-    list: createList(file),
-    createConnector: () => ({ sendMessage: (message) => sendMessage(message) }),
-    onNotifyFail: (_, message) => void unsent.push(message),
+    list,
+    createConnector,
   })
   server = await new Promise((resolve) => {
     const starting = serve({ fetch: app.fetch, port: 0 }, () => resolve(starting))
@@ -37,17 +41,32 @@ async function start() {
   origin = `http://localhost:${(server.address() as AddressInfo).port}`
 }
 
+function stop() {
+  server.close()
+  list.close()
+}
+
 beforeEach(async () => {
   told = []
-  unsent = []
-  sendMessage = ({ text }) => void told.push(text)
-  file = join(mkdtempSync(join(tmpdir(), 'shopping-list-')), 'list.json')
+  isAsleep = false
+  vi.mocked(createMuseConnector).mockReturnValue({
+    async sendMessage({ text }) {
+      if (isAsleep) throw new Error('asleep')
+      told.push(text)
+    },
+  })
+  directory = mkdtempSync(join(tmpdir(), 'shopping-list-'))
+  const pairings = join(directory, 'muse.jsonl')
+  writeFileSync(pairings, '{ "alice": {} }')
+  createConnector = createMuseConnectors(pairings).createConnector
   agents = []
   await start()
 })
 afterEach(async () => {
+  vi.useRealTimers()
+  vi.mocked(createMuseConnector).mockReset()
   await Promise.all(agents.map((agent) => agent.close()))
-  server.close()
+  stop()
 })
 
 async function connect(agent = new Client(info), token = 'alice-token') {
@@ -96,18 +115,29 @@ it('対応していないエージェントには、ツールで購読すると�
   })
 })
 
-it('メッセージを送れなければ、後で送り直せるように知らせる', async () => {
-  sendMessage = () => Promise.reject(new Error('asleep'))
+it('Muse が眠っていたら、起きるころに送り直す', async () => {
+  isAsleep = true
+  vi.spyOn(console, 'error').mockReturnValue()
   const call = await connect()
   await call('events_subscribe', { name: 'item.added' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await browse('/items', { name: '牛乳' })
-  await vi.waitFor(() => expect(unsent).toMatchObject([{ principal: 'alice' }]))
+  await vi.waitUntil(() => vi.mocked(createMuseConnector).mock.calls.length === 1)
+  isAsleep = false
+  await vi.advanceTimersByTimeAsync(30_000)
+  vi.useRealTimers()
+  expect(told).toHaveLength(1)
+})
+
+it('Muse を登録していない人が購読すると、登録するよう伝える', async () => {
+  const call = await connect(new Client(info), 'bob-token')
+  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow('Add your Muse')
 })
 
 it('画面で足し、完了にし、未完に戻し、消せる。サーバーを再起動しても残る', async () => {
   expect(await (await browse('/items', { name: '牛乳' })).text()).toContain('牛乳')
   await browse('/items/1/done', {})
-  server.close()
+  stop()
   await start()
   const call = await connect()
   const milk = { id: 1, name: '牛乳', addedBy: 'bob', done: true }

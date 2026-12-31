@@ -1,7 +1,8 @@
 import {
   createEventsBridge,
   registerEventsTools,
-  type EventsBridgeOptions,
+  type Connector,
+  type Recipient,
 } from '@mcp-events-polyfill/tools'
 import {
   createMcpHandler,
@@ -13,16 +14,16 @@ import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
 import { z } from 'zod/v4'
 import type { List } from './list'
 
-type Options = { list: List } & Pick<
-  EventsBridgeOptions<'push'>,
-  'createConnector' | 'onNotifyFail'
->
+interface Options {
+  list: List
+  createConnector: (recipient: Recipient) => Connector
+}
 
 const memberOf = (authInfo: AuthInfo | undefined) => authInfo?.clientId ?? null
 const getPrincipal = (ctx: ServerContext) => memberOf(ctx.http?.authInfo)
 
 /** The MCP server for the agents of the household. */
-export function createShoppingMcp({ list, ...options }: Options) {
+export function createShoppingMcp({ list, createConnector }: Options) {
   // For agents that support MCP Events, such as Claude Code.
   const events = new EventsExtension({ getPrincipal })
   const itemAdded = events.registerEvent('item.added', {
@@ -35,7 +36,7 @@ export function createShoppingMcp({ list, ...options }: Options) {
 
   // For agents that do not: tools to subscribe, and messages through a connector.
   const bridge = createEventsBridge({
-    ...options,
+    createConnector,
     modes: ['push'],
     fetch: answerMcp,
     principalOf: memberOf,
@@ -43,8 +44,8 @@ export function createShoppingMcp({ list, ...options }: Options) {
   })
 
   async function addItem(name: string, member: string): Promise<void> {
-    const { id, addedBy } = list.add(name, member)
-    await itemAdded.emit({ eventId: `item-${id}`, data: { name, addedBy } })
+    const eventId = `item-${list.add(name, member)}`
+    await itemAdded.emit({ eventId, data: { name, addedBy: member } })
   }
 
   const mcpHandler = createMcpHandler(() => {

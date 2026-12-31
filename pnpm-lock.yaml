@@ -230,6 +230,12 @@ importers:
       hono:
         specifier: ^4.13.27
         version: 4.13.28
+      lowdb:
+        specifier: ^8.0.3
+        version: 8.0.3
+      p-retry:
+        specifier: ^9.0.0
+        version: 9.0.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -243,6 +249,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      daisyui:
+        specifier: ^5.8.3
+        version: 5.8.3
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -2487,6 +2496,10 @@ packages:
   is-hexadecimal@2.0.1:
     resolution: {integrity: sha512-DgZQp241c8oO6cA1SbTEWiXeoxV42vlcJxgH+B3hi1AiqqKruZR3ZGF8In3fj4+/y/7rHvlOZLZtgJ/4ttYGZg==}
 
+  is-network-error@1.3.2:
+    resolution: {integrity: sha512-PhBY86zaxNZUuWP6h13Vu5oFe0XY6/UlKzQnYFELzGVHygP3MxmvTfYSG7GN3aIab/iWudSMgjSnG9Dq+nHrgA==}
+    engines: {node: '>=16'}
+
   is-number@7.0.0:
     resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
     engines: {node: '>=0.12.0'}
@@ -2611,6 +2624,10 @@ packages:
 
   linkify-it@6.1.2:
     resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
+
+  lowdb@8.0.3:
+    resolution: {integrity: sha512-u6gHyc+gO3HdTGb4zYAxwqfW2TxYZCDJgBjJYyFTZmmuGaoZ4G3XyvY/g1u3r+uSMCG40d6WzXnat+bOcCGV6w==}
+    engines: {node: '>=22'}
 
   magic-string@1.5.0:
     resolution: {integrity: sha512-BwC5l3uC6a3G0/UsDKnicfm5ZMaXbvHxwxqMuAlJ4mhdEMgkYA/+1MhKTXEbhFYfbXfiaBUHHnf0Ye0r7mTXaw==}
@@ -2830,6 +2847,10 @@ packages:
         optional: true
       vite-plus:
         optional: true
+
+  p-retry@9.0.0:
+    resolution: {integrity: sha512-HuEats8gYn/UUYa5uyveyQGv75mQmwdFtuMgnZlS12dj/7bdnJSO6keaTjgcZUhvkANTj5EO3lACUmV3xmgj0Q==}
+    engines: {node: '>=22'}
 
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
@@ -4719,6 +4740,8 @@ snapshots:
 
   is-hexadecimal@2.0.1: {}
 
+  is-network-error@1.3.2: {}
+
   is-number@7.0.0: {}
 
   is-path-inside@4.0.0: {}
@@ -4816,6 +4839,8 @@ snapshots:
   linkify-it@6.1.2:
     dependencies:
       uc.micro: 3.0.0
+
+  lowdb@8.0.3: {}
 
   magic-string@1.5.0:
     dependencies:
@@ -5201,6 +5226,10 @@ snapshots:
       '@oxlint/binding-win32-ia32-msvc': 1.98.0
       '@oxlint/binding-win32-x64-msvc': 1.98.0
       oxlint-tsgolint: 7.1.2000
+
+  p-retry@9.0.0:
+    dependencies:
+      is-network-error: 1.3.2
 
   package-manager-detector@1.10.0: {}
 

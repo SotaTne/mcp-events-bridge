@@ -2,7 +2,7 @@
 
 A shopping list for a household, on a server of your own that keeps running. When someone adds something, the agents of the others are told, even if those agents do not support MCP Events.
 
-It is built with [Hono](https://hono.dev) and Tailwind CSS, and runs on Node.js. Every agent connects to the same address, `/mcp`:
+It is built with [Hono](https://hono.dev) and [daisyUI](https://daisyui.com), and runs on Node.js. Every agent connects to the same address, `/mcp`:
 
 | Your agent | How it hears of an event |
 | --- | --- |
@@ -50,7 +50,7 @@ Not tried with a real Claude Code yet, only with the client of the MCP SDK. Its 
 
 Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connector/README.md#pair-with-muse) of your own Muse.
 
-1. Put the pairing in `muse.json`, by the name of the member. The server refreshes it from now on, so nothing else may. Keep the file private, as it lets anyone write to your Muse:
+1. Put the pairing in `muse.jsonl`, by the name of the member. The server refreshes it from now on, so nothing else may. Keep the file private, as it lets anyone write to your Muse:
 
    ```json
    { "alice": { "nodeId": "...", "accessToken": "...", "refreshToken": "...", "sdkToken": "..." } }

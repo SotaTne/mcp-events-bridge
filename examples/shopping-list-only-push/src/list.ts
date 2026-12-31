@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { open } from 'lowdb'
 
 export interface Item {
   id: number
@@ -7,28 +7,22 @@ export interface Item {
   done: boolean
 }
 
-export type List = ReturnType<typeof createList>
+export type List = ReturnType<typeof openList>
 
 /** Keeps the list in a file. */
-export function createList(file: string) {
-  let saved: { lastId: number; items: Item[] } = existsSync(file)
-    ? JSON.parse(readFileSync(file, 'utf8'))
-    : { lastId: 0, items: [] }
-
-  function save(items: Item[], lastId = saved.lastId): void {
-    saved = { lastId, items }
-    writeFileSync(file, JSON.stringify(saved))
-  }
-
+export function openList(file: string) {
+  const db = open(file, { lastId: 0, items: [] as Item[] })
   return {
-    items: () => saved.items,
-    add(name: string, addedBy: string): Item {
-      const item = { id: saved.lastId + 1, name, addedBy, done: false }
-      save([...saved.items, item], item.id)
-      return item
+    items: () => db.data.items,
+    /** Returns its ID. */
+    add(name: string, addedBy: string): number {
+      db.update((list) => list.items.push({ id: ++list.lastId, name, addedBy, done: false }))
+      return db.data.lastId
     },
     setDone: (id: number, done: boolean) =>
-      save(saved.items.map((item) => (item.id === id ? { ...item, done } : item))),
-    remove: (id: number) => save(saved.items.filter((item) => item.id !== id)),
+      db.update(({ items }) => Object.assign(items.find((item) => item.id === id) ?? {}, { done })),
+    remove: (id: number) =>
+      db.update((list) => (list.items = list.items.filter((item) => item.id !== id))),
+    close: () => db.close(),
   }
 }
