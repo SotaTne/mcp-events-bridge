@@ -61,6 +61,10 @@ Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool.
 - [muse-connector](packages/muse-connector/README.md) — send notifications to your Muse, from serverless hosts too (not published yet)
 - [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md) — the encrypted channel it uses, on its own (not published yet)
 
+## Example
+
+[Shopping list](examples/shopping-list/README.md) — when someone in your household adds something, your agent is told. It runs on Cloudflare Workers, and you can try it on your own computer.
+
 ## Roadmap
 
 ### v0.0.1
@@ -68,7 +72,7 @@ Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool.
 - [x] Core
 - [ ] MCP tools
 - [x] Webhook support
-- [ ] Runnable examples
+- [x] Runnable examples
 - [ ] Documentation
 - [ ] Publish to npm
 

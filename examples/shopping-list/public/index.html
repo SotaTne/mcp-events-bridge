@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shopping list</title>
+    <style>
+      body {
+        max-width: 28rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        font: 1.1rem/1.5 system-ui;
+      }
+      form,
+      li {
+        display: flex;
+        gap: 0.5rem;
+        margin: 0.5rem 0;
+      }
+      input,
+      li span {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      ul {
+        padding: 0;
+      }
+      input,
+      button {
+        padding: 0.4rem 0.7rem;
+        font: inherit;
+      }
+      h2 {
+        margin-top: 2.5rem;
+        font-size: 1rem;
+      }
+      #notifications {
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Shopping list</h1>
+    <form>
+      <input name="name" aria-label="What to buy" placeholder="Milk" required />
+      <button>Add</button>
+    </form>
+    <ul id="items"></ul>
+    <p id="problem" role="alert"></p>
+    <h2>Messages for your agent</h2>
+    <ul id="notifications"></ul>
+
+    <script type="module">
+      // The token comes after the # of the address, which browsers do not send to the server.
+      const headers = { Authorization: `Bearer ${location.hash.slice(1)}` }
+      const byId = (id) => document.getElementById(id)
+
+      async function call(path, method, body) {
+        const response = await fetch(path, { method, headers, body: body && JSON.stringify(body) })
+        const problem = response.status === 401 && 'Open this page with your token: /#your-token'
+        byId('problem').textContent = response.ok ? '' : problem || `HTTP ${response.status}`
+        return response
+      }
+
+      function row(text, ...more) {
+        const li = document.createElement('li')
+        li.append(Object.assign(document.createElement('span'), { textContent: text }), ...more)
+        return li
+      }
+
+      function boughtButton(name) {
+        const button = Object.assign(document.createElement('button'), { textContent: 'Bought' })
+        button.onclick = () => call('/api/items', 'DELETE', { name }).then(show)
+        return button
+      }
+
+      async function show() {
+        const response = await call('/api/home', 'GET')
+        if (!response.ok) return
+        const { items, notifications } = await response.json()
+        byId('items').replaceChildren(
+          ...items.map(({ name, addedBy }) => row(`${name} (${addedBy})`, boughtButton(name))),
+        )
+        byId('notifications').replaceChildren(...notifications.map((text) => row(text)))
+      }
+
+      document.querySelector('form').onsubmit = async (event) => {
+        event.preventDefault()
+        const form = event.target
+        await call('/api/items', 'POST', { name: form.elements.name.value })
+        form.reset()
+        await show()
+      }
+      addEventListener('hashchange', () => location.reload())
+      setInterval(show, 3000)
+      await show()
+    </script>
+  </body>
+</html>

@@ -4,3 +4,5 @@ coverage
 .vitest
 .DS_Store
 *.tsbuildinfo
+.dev.vars
+.wrangler

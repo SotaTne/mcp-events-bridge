@@ -1,20 +1,25 @@
 {
-  "name": "example-hono",
+  "name": "example-shopping-list",
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mcp-events-polyfill/core": "workspace:*",
+    "@mcp-events-polyfill/muse-connector": "workspace:*",
     "@mcp-events-polyfill/tools": "workspace:*",
     "@modelcontextprotocol/client": "~2.6.0",
-    "@modelcontextprotocol/hono": "^2.0.2",
     "@modelcontextprotocol/server": "~2.6.0",
-    "hono": "^4.13.27"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
     "@mcp-events-polyfill/typescript-config": "workspace:*",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "4.176.0"
   }
 }
