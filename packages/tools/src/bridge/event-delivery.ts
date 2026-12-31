@@ -29,17 +29,17 @@ export interface EventDelivery {
 
 type EventDeliveryOptions = Pick<
   SubscriptionOptions,
-  'connector' | 'onNotifyFail' | 'onSubscriptionGap' | 'onSubscriptionEnd'
+  'createConnector' | 'onNotifyFail' | 'onSubscriptionGap' | 'onSubscriptionEnd'
 > &
   Pick<Required<OptionsForEveryMode>, 'onError'> & { keeper: EventKeeperByPrincipal }
 
 /**
- * Keeps each event, and has the connector tell the agent about it once, and about gaps in and the end
- * of a subscription.
+ * Keeps each event, and has a connector tell the agent about it once, and about gaps in and the end of
+ * a subscription.
  */
 export function createEventDelivery({
   keeper,
-  connector,
+  createConnector,
   onNotifyFail,
   onSubscriptionGap,
   onSubscriptionEnd,
@@ -47,18 +47,20 @@ export function createEventDelivery({
 }: EventDeliveryOptions): EventDelivery {
   const inTurn = createTurns()
 
-  /** Whether the connector sent it. Never rejects. */
+  /** Whether a connector sent it. Never rejects. */
   async function send(
     { principal, destination }: Recipient,
-    content: Pick<ConnectorMessage, 'text' | 'id'>,
+    message: ConnectorMessage,
   ): Promise<boolean> {
-    const message = { principal, destination, ...content }
+    const recipient = { principal, destination }
     try {
+      const connector = await createConnector(recipient)
       await connector.sendMessage(message)
       return true
     } catch (error) {
-      if (onNotifyFail) await tellApplication(() => onNotifyFail(error as Error, message))
-      else onError(error as Error)
+      if (onNotifyFail) {
+        await tellApplication(() => onNotifyFail(error as Error, { ...recipient, ...message }))
+      } else onError(error as Error)
       return false
     }
   }

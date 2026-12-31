@@ -21,22 +21,24 @@ type Options = Partial<Parameters<typeof createEventDelivery>[0]>
 function setUp(options: Options = {}) {
   const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
   const sendMessage = vi.fn<Connector['sendMessage']>()
+  const createConnector = vi.fn(() => ({ sendMessage }))
   const onError = vi.fn()
   return {
     keeper,
+    createConnector,
     sendMessage,
     onError,
-    ...createEventDelivery({ keeper, connector: { sendMessage }, onError, ...options }),
+    ...createEventDelivery({ keeper, createConnector, onError, ...options }),
   }
 }
 
 describe('deliver: 届いたイベントを預けて、知らせる', () => {
-  it('参照だけを届け先に送り、その id で、本人がサーバーの送った内容を全部読める', async () => {
-    const { keeper, sendMessage, deliver } = setUp()
+  it('届け先のコネクタを作って参照だけを送り、その id で、本人がサーバーの送った内容を全部読める', async () => {
+    const { keeper, createConnector, sendMessage, deliver } = setUp()
     await deliver(aliceOnCodex, target, event)
+    expect(createConnector.mock.calls).toEqual([[aliceOnCodex]])
     const [message] = sendMessage.mock.calls[0]!
     expect(message).toEqual({
-      ...aliceOnCodex,
       text: `[mcp-events:events_read_by_id] todo.created id=${message.id}`,
       id: expect.any(String),
     })
@@ -55,15 +57,23 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
 
   // 預けてあるので、もう一度送ってもらう必要はない。だから失敗を返さない。
   describe('知らせるのに失敗したら', () => {
-    const connector = {
+    const createConnector = () => ({
       async sendMessage() {
         throw failure
       },
-    }
+    })
 
-    it('onNotifyFail に、送れなかったものをそのまま渡す', async () => {
+    it.each<[string, Options['createConnector']]>([
+      ['送れない', createConnector],
+      [
+        'コネクタの登録がもうない',
+        () => {
+          throw failure
+        },
+      ],
+    ])('onNotifyFail に、誰に何を送れなかったかを渡す: %s', async (_, createConnector) => {
       const onNotifyFail = vi.fn<NonNullable<Options['onNotifyFail']>>()
-      const { keeper, deliver, onError } = setUp({ connector, onNotifyFail })
+      const { keeper, deliver, onError } = setUp({ createConnector, onNotifyFail })
       await deliver(aliceOnCodex, target, event)
       expect(onNotifyFail.mock.calls).toEqual([
         [failure, { ...aliceOnCodex, text: expect.any(String), id: expect.any(String) }],
@@ -82,7 +92,7 @@ describe('deliver: 届いたイベントを預けて、知らせる', () => {
         nextFailure,
       ],
     ])('onError に伝える: %s', async (_, onNotifyFail, expected) => {
-      const { deliver, onError } = setUp({ connector, onNotifyFail })
+      const { deliver, onError } = setUp({ createConnector, onNotifyFail })
       await deliver(aliceOnCodex, target, event)
       expect(onError.mock.calls).toEqual([[expected]])
     })
@@ -157,12 +167,12 @@ describe('reportGap: イベントが抜けたかもしれないことを伝え�
   })
 
   it('onSubscriptionGap がなければ、エージェントに伝える。毎回、別の id を付ける', async () => {
-    const { reportGap, sendMessage, onError } = setUp()
+    const { reportGap, createConnector, sendMessage, onError } = setUp()
     await reportGap(gap)
     await reportGap(gap)
     const [first, second] = sendMessage.mock.calls.map(([message]) => message)
+    expect(createConnector.mock.calls).toEqual([[aliceOnCodex], [aliceOnCodex]])
     expect(first).toEqual({
-      ...aliceOnCodex,
       text: 'Some todo.created events may have been missed. Check how things are now.',
       id: expect.any(String),
     })
@@ -173,7 +183,7 @@ describe('reportGap: イベントが抜けたかもしれないことを伝え�
   it('エージェントに伝えられなければ、onNotifyFail に渡す', async () => {
     const onNotifyFail = vi.fn()
     const sendMessage = () => Promise.reject(failure)
-    const { reportGap } = setUp({ connector: { sendMessage }, onNotifyFail })
+    const { reportGap } = setUp({ createConnector: () => ({ sendMessage }), onNotifyFail })
     await reportGap(gap)
     expect(onNotifyFail.mock.calls).toMatchObject([[failure, aliceOnCodex]])
   })
@@ -211,7 +221,7 @@ describe('reportEnd: 購読の終わりを伝える', () => {
   })
 
   it('onSubscriptionEnd がなければ、サーバーが終わらせたときだけ、エージェントに伝える', async () => {
-    const { reportEnd, sendMessage, onError } = setUp()
+    const { reportEnd, createConnector, sendMessage, onError } = setUp()
     await reportEnd(unsubscribed)
     await reportEnd({ ...unsubscribed, reason: 'expired' })
     expect(sendMessage).not.toHaveBeenCalled()
@@ -219,12 +229,12 @@ describe('reportEnd: 購読の終わりを伝える', () => {
     expect(sendMessage.mock.calls).toEqual([
       [
         {
-          ...aliceOnCodex,
           text: 'The server ended your subscription to todo.created, so no more events come. Subscribe again if you still need them.',
           id: expect.any(String),
         },
       ],
     ])
+    expect(createConnector.mock.calls).toEqual([[aliceOnCodex]])
     // サーバーの書いた理由は、指示と読まれるかもしれないので、エージェントには渡さない。
     expect(onError.mock.calls).toEqual([[failure]])
   })

@@ -1,18 +1,18 @@
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
 import { createMemoryEventStore } from './memory-event-store'
 import { createSubscriptionOperations, type Subscriber } from './subscription-operations'
-import type { Connector, SubscriptionOptions } from './types'
+import type { SubscriptionOptions } from './types'
 
 const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const alice: AuthInfo = { token: 'token', clientId: 'alice', scopes: [] }
 
 function setUp({
   principalOf = async (info) => info?.clientId,
-  destinationOf,
-}: Partial<Pick<SubscriptionOptions, 'principalOf'>> & Pick<Connector, 'destinationOf'> = {}) {
-  const connector = { sendMessage() {}, ...(destinationOf && { destinationOf }) }
+  destinationOf = () => undefined,
+  createConnector = () => ({ sendMessage() {} }),
+}: Partial<SubscriptionOptions> = {}) {
   const subscribe = vi.fn<Subscriber['subscribe']>(async () => ({ expiresAt: null }))
   const unsubscribe = vi.fn<Subscriber['unsubscribe']>(async () => true)
   const subscriptionsOf = vi.fn<Subscriber['subscriptionsOf']>(async () => [])
@@ -21,7 +21,13 @@ function setUp({
   return {
     ...subscriber,
     keeper,
-    operations: createSubscriptionOperations({ principalOf, connector, keeper, subscriber }),
+    operations: createSubscriptionOperations({
+      principalOf,
+      destinationOf,
+      createConnector,
+      keeper,
+      subscriber,
+    }),
   }
 }
 
@@ -44,8 +50,8 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
   expect(unsubscribe).toHaveBeenCalledWith({ principal: 'alice' }, target, alice)
 })
 
-it('コネクタが決めた届け先の購読として、購読、確認、解除をする', async () => {
-  const destinationOf = vi.fn<NonNullable<Connector['destinationOf']>>(
+it('依頼から決めた届け先の購読として、購読、確認、解除をする', async () => {
+  const destinationOf = vi.fn<SubscriptionOptions['destinationOf']>(
     async ({ _meta }) => `codex:${_meta?.thread}`,
   )
   const { operations, subscribe, unsubscribe, subscriptionsOf } = setUp({ destinationOf })
@@ -78,11 +84,33 @@ it('見つけた購読をそのまま渡せば、別の届け先のものでも�
   ])
 })
 
-it('コネクタが断れば、その理由で断り、購読しない', async () => {
-  const refusal = new Error('Register where to notify you first')
+it('届け先を決められなければ、その理由で断り、購読しない', async () => {
+  const refusal = new Error('This conversation cannot be told apart')
   const { operations, subscribe } = setUp({ destinationOf: () => Promise.reject(refusal) })
   await expect(operations.subscribe(target, alice)).rejects.toBe(refusal)
   expect(subscribe).not.toHaveBeenCalled()
+})
+
+describe('コネクタをまだ登録していない人は', () => {
+  const refusal = new Error('Register your Muse first')
+
+  it('理由を聞いて断られ、届かない購読は作られない', async () => {
+    const createConnector = vi.fn<SubscriptionOptions['createConnector']>(() =>
+      Promise.reject(refusal),
+    )
+    const { operations, subscribe } = setUp({ destinationOf: () => 'codex:1', createConnector })
+    await expect(operations.subscribe(target, alice)).rejects.toBe(refusal)
+    expect(createConnector.mock.calls).toEqual([[{ principal: 'alice', destination: 'codex:1' }]])
+    expect(subscribe).not.toHaveBeenCalled()
+  })
+
+  it('それでも、前からの購読を確かめ、イベントを読み、解除できる', async () => {
+    const { operations, unsubscribe } = setUp({ createConnector: () => Promise.reject(refusal) })
+    await operations.status(alice)
+    await operations.read('evt_1', alice)
+    await operations.unsubscribe(target, alice)
+    expect(unsubscribe).toHaveBeenCalled()
+  })
 })
 
 it('誰かわからなければ、どれも断る', async () => {

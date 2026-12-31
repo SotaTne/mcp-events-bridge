@@ -2,7 +2,7 @@ import { assertValidEventName } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
 import type {
-  ConnectorRequest,
+  CallerRequest,
   ReadOperations,
   Recipient,
   SubscribeOperations,
@@ -39,7 +39,7 @@ export interface Subscriber {
 
 interface SubscriptionOperationsParts extends Pick<
   SubscriptionOptions,
-  'principalOf' | 'connector'
+  'principalOf' | 'destinationOf' | 'createConnector'
 > {
   keeper: EventKeeperByPrincipal
   subscriber: Subscriber
@@ -48,7 +48,8 @@ interface SubscriptionOperationsParts extends Pick<
 /** Answers what callers ask for, once it is known who they are. */
 export function createSubscriptionOperations({
   principalOf,
-  connector,
+  destinationOf,
+  createConnector,
   keeper,
   subscriber,
 }: SubscriptionOperationsParts): SubscribeOperations & ReadOperations {
@@ -60,10 +61,10 @@ export function createSubscriptionOperations({
 
   const requireRecipient = async (
     authInfo: AuthInfo | undefined,
-    _meta: ConnectorRequest['_meta'],
+    _meta: CallerRequest['_meta'],
   ): Promise<Recipient> => {
     const principal = await requirePrincipal(authInfo)
-    const destination = await connector.destinationOf?.({ principal, authInfo, _meta })
+    const destination = await destinationOf({ principal, authInfo, _meta })
     return { principal, destination }
   }
 
@@ -71,8 +72,11 @@ export function createSubscriptionOperations({
     async subscribe({ name, arguments: args, cursor, maxAgeMs }, authInfo, _meta) {
       // A name that cannot go into a reference would fail on every event instead.
       assertValidEventName(name)
+      const recipient = await requireRecipient(authInfo, _meta)
+      // Only to hear now, while the agent is listening, if messages could not reach them.
+      await createConnector(recipient)
       const { expiresAt } = await subscriber.subscribe(
-        await requireRecipient(authInfo, _meta),
+        recipient,
         { name, arguments: args, cursor, maxAgeMs },
         authInfo,
       )

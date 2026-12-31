@@ -10,6 +10,7 @@ import {
   createEventsBridge,
   type BridgeEventStore,
   type ConnectorMessage,
+  type Recipient,
 } from '@mcp-events-polyfill/tools'
 import { z } from 'zod/v4'
 
@@ -27,7 +28,7 @@ export function startServer({
   stores = { webhookStore: new InMemoryWebhookSubscriptionStore() },
 }: Options = {}) {
   /** Whom the bridge told of which event. */
-  const notified: ConnectorMessage[] = []
+  const notified: (Recipient & ConnectorMessage)[] = []
   /** Every webhook the server sent, those that verify a URL included. */
   const sent: WebhookSendRequest[] = []
   const bridge = createEventsBridge({
@@ -36,10 +37,10 @@ export function startServer({
     webhookMasterSecret: 'a-master-secret-of-32-characters',
     principalOf: (authInfo) => authInfo?.clientId,
     ...stores,
-    connector: {
-      sendMessage: (message) => void notified.push(message),
-      destinationOf: ({ _meta }) => _meta?.thread as string | undefined,
-    },
+    destinationOf: ({ _meta }) => _meta?.thread as string | undefined,
+    createConnector: (recipient) => ({
+      sendMessage: (message) => void notified.push({ ...recipient, ...message }),
+    }),
   })
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
   const events = new EventsExtension({

@@ -2,9 +2,9 @@ export { createEventsBridge } from './bridge/events-bridge'
 export type {
   BridgeEventStore,
   BridgeMode,
+  CallerRequest,
   Connector,
   ConnectorMessage,
-  ConnectorRequest,
   CursorStore,
   EventsBridge,
   EventsBridgeOptions,
@@ -21,6 +21,7 @@ export type {
   SubscriptionGap,
   SubscriptionOptions,
   SubscriptionTarget,
+  UnsentMessage,
   UnsubscribeTarget,
   WebhookOperations,
   WebhookOptions,

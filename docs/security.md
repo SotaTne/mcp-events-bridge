@@ -6,7 +6,7 @@ Verify the incoming webhook against the original bytes using the sender's signat
 
 The events bridge derives its IDs from the event, its `data` included, so that the same event keeps its ID. They are no secret: whoever sees a notification and knows the rest can check a guess at the `data`. Reading takes more than the ID, as the bridge only reads the caller's own events.
 
-The connector's `destinationOf` may read the `_meta` of a tool call, which anyone can write. It only picks among the caller's own subscriptions, so it cannot reach another user's. Look up where to send by the principal, and let the destination choose only among what belongs to them. It goes into the callback URL, so put no secret in it.
+The bridge's `destinationOf` may read the `_meta` of a tool call, which anyone can write. It only picks among the caller's own subscriptions, so it cannot reach another user's. Look up where to send by the principal, and let the destination choose only among what belongs to them. It goes into the callback URL, so put no secret in it.
 
 ## At retrieval
 

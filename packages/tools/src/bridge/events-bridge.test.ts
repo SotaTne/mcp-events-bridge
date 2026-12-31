@@ -7,7 +7,11 @@ import { createEventsBridge } from './events-bridge'
 vi.mock('./caller-pipe')
 
 const fetch = async () => new Response()
-const push = { principalOf: () => 'alice', connector: { sendMessage() {} } }
+const push = {
+  principalOf: () => 'alice',
+  destinationOf: () => undefined,
+  createConnector: () => ({ sendMessage() {} }),
+}
 const webhook = {
   ...push,
   webhookMasterSecret: 'a-master-secret-of-32-characters',
@@ -48,10 +52,21 @@ it('modes に合わない設定や操作は、書いている時点でわかる'
   createEventsBridge({ modes: [], fetch })
   // @ts-expect-error 同じものは 2 回書けない
   createEventsBridge({ modes: ['poll', 'poll'], fetch })
-  // @ts-expect-error push には principalOf と connector が要る
-  expect(() => createEventsBridge({ modes: ['push'], fetch })).toThrow('principalOf')
+  const { principalOf, destinationOf, createConnector } = push
+  expect(() =>
+    // @ts-expect-error push には principalOf が要る
+    createEventsBridge({ modes: ['push'], fetch, destinationOf, createConnector }),
+  ).toThrow('principalOf')
+  expect(() =>
+    // @ts-expect-error destinationOf も要る。会話を区別しないなら、そう書く
+    createEventsBridge({ modes: ['push'], fetch, principalOf, createConnector }),
+  ).toThrow('destinationOf')
+  expect(() =>
+    // @ts-expect-error createConnector も要る
+    createEventsBridge({ modes: ['push'], fetch, principalOf, destinationOf }),
+  ).toThrow('createConnector')
   // @ts-expect-error push の設定は、push を選んだときだけ書ける
-  createEventsBridge({ modes: ['poll'], fetch, ...push, connector: push.connector })
+  createEventsBridge({ modes: ['poll'], fetch, ...push, createConnector })
   const { webhookMasterSecret, webhookStore } = webhook
   // @ts-expect-error webhook には webhookMasterSecret も要る
   expect(() => createEventsBridge({ modes: ['webhook'], fetch, ...push, webhookStore })).toThrow(
