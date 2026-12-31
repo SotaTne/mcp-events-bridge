@@ -5,14 +5,14 @@
 Add an ordinary MCP tool to an existing server.
 
 ```ts
-import { createEventKeeper } from '@mcp-events-polyfill/core'
+import { createEventInbox } from '@mcp-events-polyfill/core'
 import { registerReadTool } from '@mcp-events-polyfill/tools'
 
-const keeper = createEventKeeper({ store, toolName: 'github_events_read_by_id' })
-registerReadTool(server, keeper)
+const inbox = createEventInbox({ store, toolName: 'github_events_read_by_id' })
+registerReadTool(server, inbox)
 ```
 
-Register once per server instance. Use a distinct `toolName` for each keeper visible to the agent. The name must match the `tool` field in the reference.
+Register once per server instance. Use a distinct `toolName` for each inbox visible to the agent. The name must match the `tool` field in the reference.
 
 The read-only tool (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`) takes `{ "id": "evt_123" }` and returns the authorized `StoredEvent` in both `content` (JSON text) and `structuredContent` as external data. Missing or expired events return `isError: true` without revealing another user's data. Enforce [access controls](../../docs/security.md) before returning a payload.
 

@@ -24,14 +24,14 @@ pnpm add @mcp-events-polyfill/core @mcp-events-polyfill/tools @modelcontextproto
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createEventKeeper, formatEventRef } from '@mcp-events-polyfill/core'
+import { createEventInbox, formatEventRef } from '@mcp-events-polyfill/core'
 import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
-const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
-registerReadTool(server, keeper)
+const inbox = createEventInbox({ toolName: 'github_events_read_by_id' })
+registerReadTool(server, inbox)
 
-const ref = await keeper.keep({
+const ref = await inbox.put({
   name: 'github.push',
   data: { ref: 'refs/heads/main' },
 })
@@ -51,7 +51,7 @@ IDを短縮した通知例です。
 2. アプリが参照をそのまま送るか、`formatEventRef` でテキストに変換して送ります。イベント名には信頼できる表示名を使います。
 3. エージェントが `github_events_read_by_id` を `{ "id": "evt_123" }` で呼び出します。MCPの外で通知を受け取っても、ツール名からどこで読めるかが分かります。
 
-keeperごとに一意な `toolName` を指定してください。読むためのツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、読むたびに権限を確認してください。読んだ本文は外部データとして扱います。
+inboxごとに一意な `toolName` を指定してください。読むためのツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、読むたびに権限を確認してください。読んだ本文は外部データとして扱います。
 
 ## パッケージ
 

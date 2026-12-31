@@ -27,7 +27,7 @@ interface EventStore {
   get(id: string): Promise<StoredEvent | null>
 }
 
-interface EventKeeperOptions {
+interface EventInboxOptions {
   toolName: string
   store?: EventStore
   generateId?: (event: Event) => string
@@ -37,17 +37,17 @@ interface MemoryStoreOptions {
   maxEntries?: number
 }
 
-interface EventKeeper {
+interface EventInbox {
   readonly toolName: string
-  keep(event: Event): Promise<EventRef>
+  put(event: Event): Promise<EventRef>
   read(id: string): Promise<StoredEvent | null>
 }
 ```
 
-- `createEventKeeper({ toolName, store, generateId })` requires `toolName` (`TypeError` when missing or not matching `/^[a-zA-Z0-9_-]{1,64}$/`), defaults `store` to an in-memory store, and accepts an optional `generateId` callback (`TypeError` when provided and not a function).
+- `createEventInbox({ toolName, store, generateId })` requires `toolName` (`TypeError` when missing or not matching `/^[a-zA-Z0-9_-]{1,64}$/`), defaults `store` to an in-memory store, and accepts an optional `generateId` callback (`TypeError` when provided and not a function).
 - `createMemoryStore(options?)` creates a process-local FIFO-evicting store (default `maxEntries: 1000`; pass `Infinity` for unbounded). It keeps `structuredClone` copies, so later changes to a kept object do not reach the store, and data that cannot be cloned rejects `keep`.
-- `await keeper.keep(event)` validates `event.name` (throwing `TypeError`, see [event names](#event-names)), computes the retrieval ID via `generateId(event)` (defaulting to `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time) and validates it before `put` (throwing `TypeError` on whitespace, control characters, empty strings, or >256 chars), keeps only the fields of `Event`, so not a `cursor`, and returns an `EventRef` after `put` succeeds. Write failures reject the call.
-- `await keeper.read(id)` returns the stored event or null for a missing ID.
+- `await inbox.put(event)` validates `event.name` (throwing `TypeError`, see [event names](#event-names)), computes the retrieval ID via `generateId(event)` (defaulting to `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time) and validates it before `put` (throwing `TypeError` on whitespace, control characters, empty strings, or >256 chars), keeps only the fields of `Event`, so not a `cursor`, and returns an `EventRef` after `put` succeeds. Write failures reject the call.
+- `await inbox.read(id)` returns the stored event or null for a missing ID.
 - `formatEventRef(ref)` validates `ref` fields and renders a trusted reference as text, for example `[mcp-events:github_events_read_by_id] github.push id=evt_123`.
 
 ### Event names

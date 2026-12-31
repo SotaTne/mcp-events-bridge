@@ -1,4 +1,4 @@
-import { createEventKeeper } from '@mcp-events-polyfill/core'
+import { createEventInbox } from '@mcp-events-polyfill/core'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
@@ -18,11 +18,11 @@ async function connectPair(server: McpServer) {
 
 describe('registerReadTool', () => {
   it('registers the read tool with read-only annotations and returns content + structuredContent', async () => {
-    const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
+    const inbox = createEventInbox({ toolName: 'github_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerReadTool(server, keeper)
+    registerReadTool(server, inbox)
 
-    const ref = await keeper.keep({
+    const ref = await inbox.put({
       name: 'github.push',
       data: { repo: 'example/repo', ref: 'refs/heads/main' },
       eventId: 'delivery_1',
@@ -71,9 +71,9 @@ describe('registerReadTool', () => {
   })
 
   it('registers distinct toolName matching EventRef.tool and returns isError for missing IDs', async () => {
-    const keeper = createEventKeeper({ toolName: 'stripe_events_read_by_id' })
+    const inbox = createEventInbox({ toolName: 'stripe_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
-    registerReadTool(server, keeper)
+    registerReadTool(server, inbox)
 
     const conn = await connectPair(server)
     try {
@@ -95,13 +95,13 @@ describe('registerReadTool', () => {
   })
 
   it('1 つのサーバーに 2 つ登録でき、それぞれが自分の預かったイベントを読む', async () => {
-    const github = createEventKeeper({ toolName: 'github_events_read_by_id' })
-    const stripe = createEventKeeper({ toolName: 'stripe_events_read_by_id' })
+    const github = createEventInbox({ toolName: 'github_events_read_by_id' })
+    const stripe = createEventInbox({ toolName: 'stripe_events_read_by_id' })
     const server = new McpServer({ name: 'test-server', version: '0.0.1' })
     registerReadTool(server, github)
     registerReadTool(server, stripe)
-    const pushed = await github.keep({ name: 'github.push', data: {} })
-    const failed = await stripe.keep({ name: 'payment.failed', data: {} })
+    const pushed = await github.put({ name: 'github.push', data: {} })
+    const failed = await stripe.put({ name: 'payment.failed', data: {} })
 
     const { client, close } = await connectPair(server)
     const read = ({ id, tool }: typeof pushed) => client.callTool({ name: tool, arguments: { id } })

@@ -1,6 +1,6 @@
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createEventInboxByPrincipal } from './event-inbox-by-principal'
 import { createMemoryEventStore } from './memory-event-store'
 import { createSubscriptionOperations, type Subscriber } from './subscription-operations'
 import type { SubscriptionOptions } from './types'
@@ -16,23 +16,23 @@ function setUp({
   const subscribe = vi.fn<Subscriber['subscribe']>(async () => ({ expiresAt: null }))
   const unsubscribe = vi.fn<Subscriber['unsubscribe']>(async () => true)
   const subscriptionsOf = vi.fn<Subscriber['subscriptionsOf']>(async () => [])
-  const keeper = createEventKeeperByPrincipal(createMemoryEventStore())
+  const inbox = createEventInboxByPrincipal(createMemoryEventStore())
   const subscriber = { subscribe, unsubscribe, subscriptionsOf }
   return {
     ...subscriber,
-    keeper,
+    inbox,
     operations: createSubscriptionOperations({
       principalOf,
       destinationOf,
       createConnector,
-      keeper,
+      inbox,
       subscriber,
     }),
   }
 }
 
 it('利用者を調べるのを待ち、本人として購読、確認、読み取り、解除をする', async () => {
-  const { operations, keeper, subscribe, unsubscribe, subscriptionsOf } = setUp()
+  const { operations, inbox, subscribe, unsubscribe, subscriptionsOf } = setUp()
   await operations.subscribe(target, alice)
   expect(subscribe).toHaveBeenCalledWith(
     { principal: 'alice' },
@@ -41,7 +41,7 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
   )
   await operations.status(alice)
   expect(subscriptionsOf).toHaveBeenCalledWith('alice', alice)
-  const { ref } = await keeper.keep({ principal: 'alice' }, target, {
+  const { ref } = await inbox.put({ principal: 'alice' }, target, {
     name: 'todo.created',
     data: {},
   })

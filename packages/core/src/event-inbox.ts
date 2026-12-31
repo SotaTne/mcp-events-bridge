@@ -4,15 +4,15 @@ import type { EventStore } from './event-store'
 import { createMemoryStore } from './memory-store'
 import { assertValidEventName, assertValidRefId, assertValidToolName } from './validation'
 
-export interface EventKeeperOptions {
+export interface EventInboxOptions {
   toolName: string
   store?: EventStore
   generateId?: (event: Event) => string
 }
 
-export interface EventKeeper {
+export interface EventInbox {
   readonly toolName: string
-  keep<T = unknown>(event: Event<T>): Promise<EventRef>
+  put<T = unknown>(event: Event<T>): Promise<EventRef>
   read(id: string): Promise<StoredEvent | null>
 }
 
@@ -20,7 +20,7 @@ function defaultGenerateId(): string {
   return `evt_${globalThis.crypto.randomUUID()}`
 }
 
-export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
+export function createEventInbox(options: EventInboxOptions): EventInbox {
   const toolName = options?.toolName
   assertValidToolName(toolName)
 
@@ -33,7 +33,7 @@ export function createEventKeeper(options: EventKeeperOptions): EventKeeper {
 
   return {
     toolName,
-    async keep<T = unknown>(event: Event<T>): Promise<EventRef> {
+    async put<T = unknown>(event: Event<T>): Promise<EventRef> {
       assertValidEventName(event.name)
 
       const refId = generateId(event)

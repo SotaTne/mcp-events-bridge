@@ -1,6 +1,6 @@
 import { formatEventRef } from '@mcp-events-polyfill/core'
 import type { EventOccurrence } from '@modelcontextprotocol/client/ext/events'
-import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
+import type { EventInboxByPrincipal } from './event-inbox-by-principal'
 import { subscriptionKey } from './subscription-key'
 import { createTurns } from './turns'
 import type {
@@ -31,14 +31,14 @@ type EventDeliveryOptions = Pick<
   SubscriptionOptions,
   'createConnector' | 'onNotifyFail' | 'onSubscriptionGap' | 'onSubscriptionEnd'
 > &
-  Pick<Required<OptionsForEveryMode>, 'onError'> & { keeper: EventKeeperByPrincipal }
+  Pick<Required<OptionsForEveryMode>, 'onError'> & { inbox: EventInboxByPrincipal }
 
 /**
  * Keeps each event, and has a connector tell the agent about it once, and about gaps in and the end of
  * a subscription.
  */
 export function createEventDelivery({
-  keeper,
+  inbox,
   createConnector,
   onNotifyFail,
   onSubscriptionGap,
@@ -82,11 +82,11 @@ export function createEventDelivery({
       await inTurn(
         JSON.stringify([subscriptionKey(recipient, target), event.eventId]),
         async () => {
-          const { ref, notified } = await keeper.keep(recipient, target, event)
+          const { ref, notified } = await inbox.put(recipient, target, event)
           if (notified) return
           // Marked only now. If the process stops before, the event is told when it comes again.
           if (await send(recipient, { text: formatEventRef(ref), id: ref.id })) {
-            await keeper.markNotified(recipient.principal, ref.id).catch(onError)
+            await inbox.markNotified(recipient.principal, ref.id).catch(onError)
           }
         },
       )
