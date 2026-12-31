@@ -84,8 +84,8 @@ Muse may be asleep. The server then wakes it up and sends the message again, for
 
 The app runs in the Worker, which remembers nothing between requests. What has to last is in a Durable Object. This follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
 
-- **Poll** looks at the list, from where the agent got to. So it also gets what was added while it was away.
 - **Webhooks** go out the moment something is added. One that fails is sent again after 1 and 5 seconds, as a Worker goes on for only about 30 seconds after it answered.
+- **Poll** only finds what was added since the Worker woke up. Workers rest when nobody uses them, so an agent that has to hear of everything should subscribe, or look at the list.
 - **Messages to Muse** are sent by an alarm of the Durable Object, as Muse can take longer to wake up.
 
 ## Do the same in your own server
@@ -93,7 +93,7 @@ The app runs in the Worker, which remembers nothing between requests. What has t
 Read [`src/server.ts`](src/server.ts) from top to bottom:
 
 1. Create the bridge, and say how to send a message to an agent. Here that is Muse, but it can be [anything that takes a message](../../packages/tools/README.md#connectors).
-2. Register your event, by poll and by webhook, and emit it when it happens.
+2. Register your event, and emit it when it happens.
 3. Give your MCP server the event as an extension, and call `registerEventsTools`.
 4. Serve it as you do now.
 

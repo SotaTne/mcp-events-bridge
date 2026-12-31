@@ -87,12 +87,11 @@ it('画面で足し、完了にし、未完に戻し、消せる', async () => {
   expect(await (await browse(`/remove/${milk.id}`, {})).text()).not.toContain('牛乳')
 })
 
-it('poll: 間が空いても、ほかの人が足したものを続きから読める', async () => {
-  const { cursor } = JSON.parse(await call('events_poll', { name: 'item.added' }))
+it('poll: 前に聞いた後で、ほかの人が足したものを読める', async () => {
+  await call('events_poll', { name: 'item.added' })
   await browse('/add', { name: 'スイカ' })
   await call('shopping_list_add', { name: 'みかん' })
-  await forgetMemory()
-  const { events } = JSON.parse(await call('events_poll', { name: 'item.added', cursor }))
+  const { events } = JSON.parse(await call('events_poll', { name: 'item.added' }))
   expect(events).toMatchObject([{ data: { name: 'スイカ', addedBy: 'bob' } }])
 })
 

@@ -39,11 +39,10 @@ export class Storage extends DurableObject {
   list(): { lastId: number; items: Item[] } {
     return this.#kv.get('list') ?? { lastId: 0, items: [] }
   }
-  add(name: string, addedBy: string): Item {
+  add(name: string, addedBy: string): void {
     const { lastId, items } = this.list()
     const item = { id: lastId + 1, name, addedBy, done: false }
     this.#kv.put('list', { lastId: item.id, items: [...items, item] })
-    return item
   }
   toggle(id: number): void {
     const { lastId, items } = this.list()

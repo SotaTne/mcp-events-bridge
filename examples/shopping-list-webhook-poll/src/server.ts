@@ -34,71 +34,44 @@ const bridge = createEventsBridge({
   webhookMasterSecret: env.WEBHOOK_MASTER_SECRET,
 })
 
-// 2. Say which event you have.
-const itemAdded = {
-  description: 'Somebody else added something to the shopping list.',
-  payloadSchema: z.object({ name: z.string(), addedBy: z.string() }),
-  // Push needs a server that keeps running.
-  delivery: { push: false },
-} as const
-
-// By poll: the agent asks what is new since the cursor, which is the ID of an item.
-const pollEvents = new EventsExtension({
-  getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
-})
-pollEvents.registerEvent('item.added', {
-  ...itemAdded,
-  async check({ principal, maxEvents = 100 }, _, cursor) {
-    const { lastId, items } = await storage().list()
-    if (cursor === null) return { events: [], cursor: String(lastId) }
-    const added = items.filter(({ id }) => id > Number(cursor))
-    const page = added.slice(0, maxEvents)
-    const hasMore = added.length > page.length
-    return {
-      events: page
-        .filter(({ addedBy }) => addedBy !== principal)
-        .map(({ id, name, addedBy }) => ({ eventId: `item-${id}`, data: { name, addedBy } })),
-      cursor: String(hasMore ? page.at(-1)!.id : lastId),
-      hasMore,
-    }
-  },
-})
-
-// By webhook: sent when it happens.
+// 2. Say which event you have. This is all that agents with MCP Events need, such as Claude Code.
 const sendWebhook: WebhookSender = async ({ url, headers, body }) => {
   const signal = AbortSignal.timeout(10_000)
   const response = await fetch(url, { method: 'POST', headers, body, signal, redirect: 'manual' })
   return { status: response.status, body: await response.text() }
 }
-const webhookEvents = new EventsExtension({
+const events = new EventsExtension({
   getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
   webhookStore,
   webhookSender: bridge.createWebhookSender({ passthrough: sendWebhook }),
   webhookTtlMs: 30 * 24 * 60 * 60 * 1000,
   webhookRetryDelaysMs: [1000, 5000],
 })
-const itemAddedWebhook = webhookEvents.registerEvent('item.added', {
-  ...itemAdded,
+const itemAdded = events.registerEvent('item.added', {
+  description: 'Somebody else added something to the shopping list.',
+  payloadSchema: z.object({ name: z.string(), addedBy: z.string() }),
   emitOnly: true,
+  // Workers forget what they sent, so nothing is sent again from an earlier point.
   replay: false,
+  // Push needs a server that keeps running.
+  delivery: { push: false },
   // Nobody is told of what they added themselves.
   match: ({ principal }, { data }) => data.addedBy !== principal,
 })
 
 // Emit the event when it happens. Workers go on for about 30 seconds after they answered.
 async function addItem(name: string, addedBy: string) {
-  const { id } = await storage().add(name, addedBy)
-  await itemAddedWebhook.emit({ eventId: `item-${id}`, data: { name, addedBy } })
-  waitUntil(webhookEvents.settled({ signal: AbortSignal.timeout(25_000) }).catch(console.error))
+  await storage().add(name, addedBy)
+  await itemAdded.emit({ data: { name, addedBy } })
+  waitUntil(events.settled({ signal: AbortSignal.timeout(25_000) }).catch(console.error))
 }
 
 // 3. Give both to your MCP server: the event as an extension, the polyfill as tools.
-const mcp = createMcpHandler(({ requestInfo }) => {
-  const isPoll = requestInfo?.headers.get('Mcp-Method') === 'events/poll'
+const mcp = createMcpHandler(() => {
   const server = new McpServer(
     { name: 'shopping-list', version: '1.0.0' },
     {
-      extensions: [isPoll ? pollEvents : webhookEvents],
+      extensions: [events],
       // Otherwise agents hold a connection open.
       capabilities: { tools: { listChanged: false } },
     },
