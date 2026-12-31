@@ -1,72 +1,10 @@
 # @mcp-events-polyfill/tools
 
-## Read only by ID
+Lets agents without MCP Events support use your events through ordinary MCP tools.
 
-Add an ordinary MCP tool to an existing server.
-
-```ts
-import { createEventInbox } from '@mcp-events-polyfill/core'
-import { registerReadTool } from '@mcp-events-polyfill/tools'
-
-const inbox = createEventInbox({ store, toolName: 'github_events_read_by_id' })
-registerReadTool(server, inbox)
-```
-
-Register once per server instance. Use a distinct `toolName` for each inbox visible to the agent. The name must match the `tool` field in the reference.
-
-The read-only tool (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`) takes `{ "id": "evt_123" }` and returns the authorized `StoredEvent` in both `content` (JSON text) and `structuredContent` as external data. Missing or expired events return `isError: true` without revealing another user's data. Enforce [access controls](../../docs/security.md) before returning a payload.
-
-This tool does not subscribe to events or implement an Events protocol method.
-
-## Webhook router
-
-Deliver webhooks to receivers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach receivers later.
-
-```ts
-import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { createWebhookRouter, createWebhookSender } from '@mcp-events-polyfill/tools'
-
-const router = createWebhookRouter()
-const events = new EventsExtension({
-  getPrincipal,
-  webhookTtlMs: 600_000,
-  webhookSender: createWebhookSender({ router, passthrough: realSender }),
-})
-const detach = router.attach('*.pipe.invalid', receive)
-```
-
-The router stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second receiver for the same pattern throws. URLPattern needs Node 24 or later.
-
-The receiver gets what the pattern captured as its second argument, lowercased, as with route parameters in Hono.
-
-```ts
-router.attach(':id.pipe.invalid', async (request, { params }) => {
-  // https://abc.pipe.invalid/hooks → params.id === 'abc'. A `*` capture is params[0].
-  return receive(request)
-})
-```
-
-The receiver gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
-
-```ts
-router.attach(':owner.pipe.invalid', (request, { params }) =>
-  withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
-    if (verified.kind === 'event') await save(params.owner, verified.event)
-    // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
-  }),
-)
-```
-
-It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
-
-`secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets) for the reasons and the rules.
-
-```ts
-const secrets = deriveWebhookSecrets(masterSecret)
-const secret = await secrets.forUrl(url) // goes into events/subscribe
-```
-
-A host with no receiver goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a receiver attached after a restart still receives redeliveries. The router stores nothing. A receiver that throws also counts as refused.
+- [Events bridge](#events-bridge): list, poll and subscribe to the MCP Events of your server. This is the polyfill.
+- [Read only by ID](#read-only-by-id): one tool to read events you kept yourself, without MCP Events.
+- [Webhook router](#webhook-router): deliver webhooks inside one process.
 
 ## Events bridge
 
@@ -91,7 +29,7 @@ const bridge = createEventsBridge({
 })
 ```
 
-`modes` says what the bridge offers: `poll`, and `push` or `webhook` to subscribe. An agent sees only the tools that work with them.
+`modes` says what the bridge offers: `poll`, and `push` or `webhook` to subscribe. An agent sees only the tools that work with them. It takes either `push` or `webhook` for now, not both. There is an example for each: [poll](../../examples/shopping-list-only-poll/README.md), [webhook](../../examples/shopping-list-only-webhook/README.md) and [push](../../examples/shopping-list-only-push/README.md).
 
 An agent that supports MCP Events sees these tools too. Their descriptions ask it to use MCP Events instead, but the choice is its own.
 
@@ -121,6 +59,17 @@ The bridge decides nothing about who may see an event on the server. It forwards
 - Take `authInfo` from verified credentials, never from tool arguments. `registerEventsTools` uses the one your MCP handler was given.
 - Derive the principal in `getPrincipal` per user. OAuth client IDs can be shared by many users, who would then see each other's events.
 - Enforce who may see an event in its definition, with `match` or `check`.
+
+### Poll and webhook on serverless hosts
+
+The SDK has two ways to define an event, and each has one part that needs a process that keeps running:
+
+| Event type | `poll` | `webhook` |
+| --- | --- | --- |
+| With `check` | Works, as it reads from your database | Needs a timer, which stops when the host rests |
+| `emitOnly` | Only finds what happened since the process started | Works |
+
+So on such a host, choose one of the two for each event, and turn the other off in its `delivery`. The SDK [knows of this](https://github.com/modelcontextprotocol/typescript-sdk/issues/3394). On a server that keeps running, either way serves every mode.
 
 ### Subscribe by push
 
@@ -215,7 +164,7 @@ async function createMuseConnectorOf(principal: string): Promise<Connector> {
 }
 ```
 
-**Throw from `createConnector` when there is no way to reach the recipient.** On subscribing, the agent sees the message of the error, so say what to do. Nothing is subscribed then. Later it goes to `onNotifyFail`. Somebody who is no longer registered can still unsubscribe, ask for the status and read events, as none of these creates a connector.
+**Throw from `createConnector` when there is no way to reach the recipient.** On subscribing, the agent sees the message of the error, so say what to do, and who has to do it. An agent may look for a file or a setting you name on its own computer. Nothing is subscribed then. Later it goes to `onNotifyFail`. Somebody who is no longer registered can still unsubscribe, ask for the status and read events, as none of these creates a connector.
 
 What to know about `destinationOf`:
 
@@ -382,4 +331,70 @@ An event the subscription already brought can come again, but the agent is [told
 
 Without a `cursorStore`, you can still pass a `cursor` to `bridge.subscribe`. It comes before the stored one, and `null` means from now. If the server no longer has the events since then, `onSubscriptionGap` is told.
 
-`modes` takes either `push` or `webhook` for now, not both.
+## Read only by ID
+
+Without MCP Events, keep events of any source with [Core](../core/README.md), and give an agent one tool to read them by ID.
+
+```ts
+import { createEventInbox } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
+
+const inbox = createEventInbox({ store, toolName: 'github_events_read_by_id' })
+registerReadTool(server, inbox)
+```
+
+Register once per server instance. Use a distinct `toolName` for each inbox visible to the agent. The name must match the `tool` field in the reference.
+
+The read-only tool (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false`) takes `{ "id": "evt_123" }` and returns the authorized `StoredEvent` in both `content` (JSON text) and `structuredContent` as external data. Missing or expired events return `isError: true` without revealing another user's data. Enforce [access controls](../../docs/security.md) before returning a payload.
+
+This tool does not subscribe to events or implement an Events protocol method.
+
+## Webhook router
+
+The events bridge has this inside. Use it on its own to deliver webhooks to receivers in the same process, with no network. Pass the sender to the EventsExtension you create, since the SDK fixes the sender at construction. Attach receivers later.
+
+```ts
+import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
+import { createWebhookRouter, createWebhookSender } from '@mcp-events-polyfill/tools'
+
+const router = createWebhookRouter()
+const events = new EventsExtension({
+  getPrincipal,
+  webhookTtlMs: 600_000,
+  webhookSender: createWebhookSender({ router, passthrough: realSender }),
+})
+const detach = router.attach('*.pipe.invalid', receive)
+```
+
+The router stands in for the network and routes by host only, using a [URLPattern](https://developer.mozilla.org/docs/Web/API/URLPattern) hostname. `*.pipe.invalid` matches every subdomain and `:id.pipe.invalid` one label. The first attached match wins, as in Hono or Express routes. A second receiver for the same pattern throws. URLPattern needs Node 24 or later.
+
+The receiver gets what the pattern captured as its second argument, lowercased, as with route parameters in Hono.
+
+```ts
+router.attach(':id.pipe.invalid', async (request, { params }) => {
+  // https://abc.pipe.invalid/hooks → params.id === 'abc'. A `*` capture is params[0].
+  return receive(request)
+})
+```
+
+The receiver gets the original URL and must verify the request itself. `withVerifiedWebhook` does that: it answers challenges, refuses bad signatures and passes on only what was verified.
+
+```ts
+router.attach(':owner.pipe.invalid', (request, { params }) =>
+  withVerifiedWebhook(request, secrets.forRequest(request), async verified => {
+    if (verified.kind === 'event') await save(params.owner, verified.event)
+    // Otherwise 'gap' (events may be missing) or 'terminated' (the server ended it).
+  }),
+)
+```
+
+It answers 204 once the callback resolves. If the callback throws, the server retries, so skip a `webhookId` already processed. This needs `@modelcontextprotocol/client` installed alongside the server SDK.
+
+`secrets` computes each webhook's signing secret from its URL and one master secret, so there is no secret to store. Subscribe with the same object. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets) for the reasons and the rules.
+
+```ts
+const secrets = deriveWebhookSecrets(masterSecret)
+const secret = await secrets.forUrl(url) // goes into events/subscribe
+```
+
+A host with no receiver goes to `passthrough`, or fails as `connection_refused` without it. The server then retries, so a receiver attached after a restart still receives redeliveries. The router stores nothing. A receiver that throws also counts as refused.

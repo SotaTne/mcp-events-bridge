@@ -1,6 +1,8 @@
 # @mcp-events-polyfill/pipe
 
-Private workspace package for the [internal Events connection](../../docs/architecture.md). Bind one Pipe per verified identity. Creating a Pipe opens no connection.
+The MCP Events client inside of the [events bridge](../tools/README.md#events-bridge). It is not published: `@mcp-events-polyfill/tools` ships with it built in. To add the polyfill to your server, you do not need to know it.
+
+Bind one Pipe per verified identity. Creating a Pipe opens no connection.
 
 ```ts
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'

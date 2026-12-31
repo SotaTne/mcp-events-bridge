@@ -25,7 +25,7 @@ sequenceDiagram
 
 ## Try it with Claude Code
 
-Not tried with a real Claude Code yet, only with the client of the MCP SDK. Its page on MCP Events lists the plan and version you need.
+Not tried with the MCP Events of a real Claude Code yet, only with the client of the MCP SDK. Its page on MCP Events lists the plan and version you need.
 
 1. In the root of this repository:
 

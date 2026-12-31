@@ -2,83 +2,107 @@
 
 [English](./README.md) | 日本語
 
-[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension)に未対応のエージェントでも、普通のMCPツールとしてイベントを使えるようにします。入れるのはサーバー側です。エージェントは変えなくてよく、MCPツールを使えれば足ります。アプリはエージェントが読める通知先に短い参照だけを送り、エージェントはそのIDでイベント本文を読みます。
+[MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension) に未対応のエージェントでも、普通の MCP ツールとしてイベントを使えるようにします。
 
-[構成図と処理の流れ](docs/architecture.md)
-
-SDK 2.6.x の Poll・Push・Webhook は [Pipe](packages/pipe/README.md) から利用できます。以下の例では預けたイベントを読むツールを登録します。
-
-## 設計思想
-
-理想は、このライブラリが必要なくなることです。標準のMCP Eventsで足りるなら、そのまま使ってください。必要な相手にだけこのpolyfillを使い、不要になれば取り外せます。いつ使うかはアプリ側で決められます。
-
-## インストール
-
-公式TypeScript MCPサーバーSDKを利用中のアプリでは、公開後に以下のコマンドで追加できる予定です。MCPサーバーを持たずイベントの保存だけを行う場所では、`@mcp-events-polyfill/core` だけを追加します。
-
-```sh
-pnpm add @mcp-events-polyfill/core @mcp-events-polyfill/tools @modelcontextprotocol/client@~2.6.0
-```
+イベントは、公式の MCP SDK でいつもどおりに書きます。そのサーバーに、polyfill を 2 つの呼び出しで足すだけです。エージェントは変えなくてよく、MCP ツールを使えれば足ります。
 
 ## 使い方
 
 ```ts
-import { McpServer } from '@modelcontextprotocol/server'
-import { createEventInbox, formatEventRef } from '@mcp-events-polyfill/core'
-import { registerReadTool } from '@mcp-events-polyfill/tools'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
+import { z } from 'zod'
 
-const server = new McpServer({ name: 'example', version: '0.0.1' })
-const inbox = createEventInbox({ toolName: 'github_events_read_by_id' })
-registerReadTool(server, inbox)
-
-const ref = await inbox.put({
-  name: 'github.push',
-  data: { ref: 'refs/heads/main' },
+// イベント。公式の MCP SDK の書き方のまま
+const events = new EventsExtension()
+const todoCreated = events.registerEvent('todo.created', {
+  description: 'A to-do was created.',
+  payloadSchema: z.object({ title: z.string() }),
+  emitOnly: true,
 })
 
-console.log(formatEventRef(ref))
+// polyfill。エージェントの代わりに、自分のサーバーに聞きに行く
+const bridge = createEventsBridge({
+  modes: ['poll'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+})
+
+const mcp = createMcpHandler(() => {
+  const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
+  registerEventsTools(server, bridge) // polyfill
+  return server
+})
+
+// 起きたとき
+await todoCreated.emit({ data: { title: 'Buy milk' } })
 ```
 
-IDを短縮した通知例です。
+MCP Events に対応したエージェントは、これまでどおり使えます。未対応のエージェントは、新しい 2 つのツールを使います。`events_list` でどんなイベントがあるかを見て、`events_poll` で前に聞いた後に起きたことを読みます。
 
-```text
-[mcp-events:github_events_read_by_id] github.push id=evt_123
+利用者がいるなら、SDK の決まりどおり `getPrincipal` で区別します。polyfill は誰が呼んだかをそのまま渡し、誰がどのイベントを見てよいかはサーバーが決めます。
+
+## 聞かれるのを待たず、知らせる
+
+`push` か `webhook` にすると、エージェントは一度購読すれば、イベントのたびに知らせを受け取れます。
+
+```mermaid
+sequenceDiagram
+  participant A as エージェント
+  participant S as polyfill を足したサーバー
+  A->>S: events_subscribe(todo.created)
+  Note over S: ToDo が作られる
+  S->>A: [mcp-events:events_read_by_id] todo.created id=evt_123
+  A->>S: events_read_by_id(evt_123)
+  S-->>A: イベントの本文
 ```
 
-## 仕組み
+知らせは、チャットなど、エージェントが読める所に送ります。MCP には、MCP Events に未対応のエージェントを呼び起こす方法がないので、送り方は[コネクタ](packages/tools/README.md#connectors)として自分で決めます。知らせには ID だけが入り、本文はエージェントがツールで読みます。
 
-1. `keep` が本文を保存し、`{ id, name, tool }` を返します。この時点では通知しません。
-2. アプリが参照をそのまま送るか、`formatEventRef` でテキストに変換して送ります。イベント名には信頼できる表示名を使います。
-3. エージェントが `github_events_read_by_id` を `{ "id": "evt_123" }` で呼び出します。MCPの外で通知を受け取っても、ツール名からどこで読めるかが分かります。
+| | `poll` | `webhook` | `push` |
+| --- | --- | --- | --- |
+| エージェントは | 自分から聞く | 知らせを受け取る | 知らせを受け取る |
+| サーバーは | どこでもよい。サーバーレスでは、イベントを `check` で書く | どこでもよい。サーバーレスでもよい | 動き続ける必要がある |
+| 上のコードに足すもの | なし | 誰が呼んだか、知らせの送り方、保存先、秘密の値 | 誰が呼んだか、知らせの送り方 |
+| 例 | [poll の買い物リスト](examples/shopping-list-only-poll/README.md) | [webhook の買い物リスト](examples/shopping-list-only-webhook/README.md) | [push の買い物リスト](examples/shopping-list-only-push/README.md) |
 
-inboxごとに一意な `toolName` を指定してください。読むためのツールは通常のMCPツールとして登録されます。初期設定では本文をメモリに保存します。複数プロセスで利用する場合はストアを共有し、読むたびに権限を確認してください。読んだ本文は外部データとして扱います。
+`poll` は、ほかの 1 つと組み合わせられます。ただし、今の SDK では、サーバーレスで 1 つのイベントを [poll と webhook の両方](packages/tools/README.md#poll-and-webhook-on-serverless-hosts)にうまく使えません。
+
+例は、同じアプリを 3 通りに作ったものです。家族が買い物リストに何かを足すと、自分のエージェントにわかります。
+
+## 設計思想
+
+理想は、このライブラリが必要なくなることです。標準の MCP Events で足りるなら、そのまま使ってください。エージェントが対応して要らなくなれば、取り外せます。
+
+## インストール
+
+まだ npm に公開していません。公開後は、TypeScript の MCP サーバー SDK 2.6.x と Node.js 24 以上を使うアプリに、次のコマンドで追加できる予定です。
+
+```sh
+pnpm add @mcp-events-polyfill/tools @modelcontextprotocol/client@~2.6.0
+```
 
 ## パッケージ
 
-- [core](packages/core/README.md) — イベントを預かり、参照を文字にする
-- [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（預けたイベントを読む、MCP Eventsの一覧・Poll・購読）
-- [pipe](packages/pipe/README.md) — SDK 2.6.x で Events を呼び出す（一覧・Poll・Push・Webhook）
-- [muse-connector](packages/muse-connector/README.md) — サーバーレスからも、自分の Muse に通知を送る（未公開）
-- [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md) — そこで使う暗号化した通信路。単独でも使える（未公開）
+- [tools](packages/tools/README.md)：polyfill の本体。`createEventsBridge` と `registerEventsTools` があります。**まずはここから**
+- [core](packages/core/README.md)：MCP Events を使わず、どこから来たイベントでも預かり、エージェントが ID で読めるようにします
+- [muse-connector](packages/muse-connector/README.md)：サーバーレスからも、自分の Muse に知らせを送ります（未公開）
 
-## 例
+次の 2 つは、上のパッケージの中で使っています。
 
-買い物リストの例です。家族が何かを足すと、自分のエージェントにわかります。イベントの届け方ごとに 3 つあります。
-
-- [webhook だけ](examples/shopping-list-only-webhook/README.md)：Cloudflare Workers で動きます。dots と Muse 向けです
-- [poll だけ](examples/shopping-list-only-poll/README.md)：Cloudflare Workers で動きます。エージェントが自分から聞きに行くので、どのエージェントでも使えます
-- [push だけ](examples/shopping-list-only-push/README.md)：自分で動かす Node.js サーバーです。Claude Code と Muse 向けです
+- [pipe](packages/pipe/README.md)：tools の中で使う、MCP Events のクライアント
+- [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md)：muse-connector の中で使う、暗号化した通信路
 
 ## ロードマップ
 
 ### v0.0.1
 
 - [x] Core
-- [ ] MCPツール
-- [x] Webhook対応
+- [x] MCP ツール
+- [x] Webhook 対応
 - [x] 実行可能なサンプル
-- [ ] ドキュメント
-- [ ] npm公開
+- [x] ドキュメント
+- [ ] npm 公開
 
 ## 開発への参加
 

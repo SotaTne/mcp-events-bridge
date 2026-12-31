@@ -20,11 +20,13 @@ const bridge = createEventsBridge({
   // ...
   async createConnector({ principal }) {
     const pairing = await pairings.get(principal)
-    if (!pairing) throw new Error('Pair your Muse with this server first')
+    if (!pairing) throw new Error('The owner of this server has to pair your Muse with it first')
     return createMuseConnector(pairing)
   },
 })
 ```
+
+Two examples use it: [on Cloudflare Workers](../../examples/shopping-list-only-webhook/README.md), and [on a Node.js server](../../examples/shopping-list-only-push/README.md).
 
 Each message gets a connection of its own, and arrives in the main chat of the Muse. Muse also needs your MCP server as a connector of its own, to read the events it is told of.
 
