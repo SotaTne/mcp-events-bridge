@@ -1,0 +1,16 @@
+{
+  "name": "@mcp-events-polyfill/muse-connector",
+  "version": "0.0.1",
+  "private": true,
+  "license": "(MIT AND Apache-2.0)",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@mcp-events-polyfill/typescript-config": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
