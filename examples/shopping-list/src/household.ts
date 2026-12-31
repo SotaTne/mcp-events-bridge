@@ -5,10 +5,8 @@ import {
   type MusePairing,
 } from '@mcp-events-polyfill/muse-connector'
 import type { Connector, SubscriptionTarget, UnsentMessage } from '@mcp-events-polyfill/tools'
+import type { WebhookRedelivery } from '@modelcontextprotocol/server/ext/events'
 import { createShoppingServer, type Item } from './shopping-server'
-
-const RETRY_MS = 60_000
-const MAX_RETRIES = 5
 
 /** Everything the household shares. There is only one, so nothing else writes to its storage. */
 export class Household extends DurableObject<{ WEBHOOK_MASTER_SECRET: string }> {
@@ -17,11 +15,17 @@ export class Household extends DurableObject<{ WEBHOOK_MASTER_SECRET: string }> 
     storage: this.#storage,
     webhookMasterSecret: this.env.WEBHOOK_MASTER_SECRET,
     createConnector: (member) => this.#createConnector(member),
-    onNotifyFail: (error, message) => this.#retryLater(error, message),
+    onNotifyFail: (error, message) => this.#notifyLater(error, message),
+    redeliverLater: (redelivery) =>
+      this.#tryLater(redelivery.delayMs, { kind: 'webhook', redelivery }),
   })
 
   answerMcp(request: Request, member: string): Promise<Response> {
     return this.#server.answerMcp(request, member)
+  }
+
+  answerMcpWithPolyfill(request: Request, member: string): Promise<Response> {
+    return this.#server.answerMcpWithPolyfill(request, member)
   }
 
   showItems(): Promise<Item[]> {
@@ -91,32 +95,46 @@ export class Household extends DurableObject<{ WEBHOOK_MASTER_SECRET: string }> 
     }
   }
 
-  /** Muse sleeps when nobody uses it, and takes a while to wake up. */
-  async #retryLater(error: Error, message: UnsentMessage, retries = 0): Promise<void> {
-    console.error(`Could not notify ${message.principal}`, error)
-    await this.#storage.put(`unsent:${message.id}`, { message, retries })
-    await this.#storage.setAlarm(Date.now() + RETRY_MS)
+  /** An alarm wakes this up again, even when nobody uses the list in the meantime. */
+  async #tryLater(delayMs: number, retry: Retry): Promise<void> {
+    const at = Date.now() + delayMs
+    await this.#storage.put(`retry:${at}:${crypto.randomUUID()}`, retry)
+    const alarm = await this.#storage.getAlarm()
+    if (alarm === null || at < alarm) await this.#storage.setAlarm(at)
   }
 
   override async alarm(): Promise<void> {
-    const unsent = await this.#storage.list<Unsent>({ prefix: 'unsent:' })
-    for (const [key, { message, retries }] of unsent) {
-      try {
-        const connector = await this.#createConnector(message.principal)
-        await connector.sendMessage(message)
-      } catch (error) {
-        if (retries < MAX_RETRIES) {
-          await this.#retryLater(error as Error, message, retries + 1)
-          continue
-        }
-        console.error(`Gave up on notifying ${message.principal}`, error)
-      }
+    const due = { prefix: 'retry:', end: `retry:${Date.now() + 1}` }
+    for (const [key, retry] of await this.#storage.list<Retry>(due)) {
+      if (retry.kind === 'webhook') await this.#server.redeliver(retry.redelivery)
+      else await this.#notifyAgain(retry)
       await this.#storage.delete(key)
     }
+    const [next] = (await this.#storage.list({ prefix: 'retry:', limit: 1 })).keys()
+    if (next) await this.#storage.setAlarm(Number(next.split(':')[1]))
+  }
+
+  async #notifyAgain({ message, retriesLeft }: NotificationRetry): Promise<void> {
+    try {
+      const connector = await this.#createConnector(message.principal)
+      await connector.sendMessage(message)
+    } catch (error) {
+      await this.#notifyLater(error as Error, message, retriesLeft - 1)
+    }
+  }
+
+  /** Muse sleeps when nobody uses it, and takes a while to wake up. */
+  async #notifyLater(error: Error, message: UnsentMessage, retriesLeft = 5): Promise<void> {
+    console.error(`Could not notify ${message.principal}, ${retriesLeft} retries left`, error)
+    if (retriesLeft > 0)
+      await this.#tryLater(60_000, { kind: 'notification', message, retriesLeft })
   }
 }
 
-interface Unsent {
+interface NotificationRetry {
+  kind: 'notification'
   message: UnsentMessage
-  retries: number
+  retriesLeft: number
 }
+
+type Retry = NotificationRetry | { kind: 'webhook'; redelivery: WebhookRedelivery }

@@ -10,6 +10,15 @@ A shopping list for a household. When someone adds something, the agents of the 
 
 It is built with [Hono](https://hono.dev) and Hono JSX, and runs on Cloudflare Workers, so your computer can be off.
 
+Agents of both kinds use the same list and the same event:
+
+| Your agent | Connect it to | How it hears of an event |
+| --- | --- | --- |
+| Supports MCP Events, such as dots | `/mcp` | By webhook, push or poll, whichever it uses |
+| Does not, such as Muse or Claude Code | `/mcp/polyfill` | A message through a connector, or it asks with `events_poll` |
+
+Once your agent supports MCP Events, change the address to `/mcp` and the polyfill is out of the way.
+
 ```mermaid
 sequenceDiagram
   participant A as Your agent
@@ -36,7 +45,7 @@ pnpm dev
 1. Connect an agent as Alice. With Claude Code, for example:
 
    ```sh
-   claude mcp add --transport http shopping-list http://localhost:8787/mcp --header "Authorization: Bearer alice-token"
+   claude mcp add --transport http shopping-list http://localhost:8787/mcp/polyfill --header "Authorization: Bearer alice-token"
    ```
 
 2. Ask it: "Tell me when something is added to the shopping list."
@@ -58,9 +67,21 @@ Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connect
    ```
 
 2. Sign in, and enter the pairing under **Settings**. The server refreshes it from now on, so nothing else may.
-3. Add `https://YOUR-WORKER/mcp` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
+3. Add `https://YOUR-WORKER/mcp/polyfill` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
 
 Muse may be asleep. The server then wakes it up and sends the message again, every minute for up to 5 times.
+
+## Connect dots
+
+**Not possible yet.** ChatGPT does not take a fixed token for a server of your own, but wants [OAuth](https://developers.openai.com/plugins/build/auth), which this example does not have. The other half is there: dots receives events [by webhook](https://developers.openai.com/plugins/build/mcp-events), and `/mcp` sends them.
+
+## How each way works on Workers
+
+Nothing stays awake on Workers, so this follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
+
+- **Poll and push** read a log in the storage, from where the agent got to. So it gets what it missed.
+- **Webhooks** go out the moment something is added. One that fails is sent again later, by an alarm.
+- **The polyfill** offers poll and webhook, but not push. A subscription by push lives in the memory of the server, which Workers clear when nobody uses the list. The agent gets the same message either way.
 
 ## Where to look
 
@@ -68,7 +89,8 @@ Muse may be asleep. The server then wakes it up and sends the message again, eve
 | --- | --- |
 | `src/shopping-server.ts` | The list, its MCP tools, the event, and the bridge. **Start here** |
 | `src/household.ts` | A Durable Object with everything the household shares. Says where messages go, and when to try again |
-| `src/stores.ts` | Keeps subscriptions and events |
+| `src/stores.ts` | Keeps subscriptions, events and the log |
+| `src/send-webhook.ts` | Sends webhooks to agents that support MCP Events |
 | `src/index.tsx` | The routes, and who is asking |
 | `src/pages.tsx` | The pages |
 

@@ -1,5 +1,9 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import {
+  EventsClientExtension,
+  type EventSubscription,
+} from '@modelcontextprotocol/client/ext/events'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createTestHarness } from 'wrangler'
 
 const server = createTestHarness({
@@ -14,17 +18,19 @@ const server = createTestHarness({
   ],
 })
 let url: URL
+const realFetch = fetch
 
 beforeAll(async () => {
   ;({ url } = await server.listen())
 }, 30_000)
 afterAll(() => server.close())
+afterEach(() => vi.unstubAllGlobals())
 
 /** MCP Events を知らず、普通のツールを呼ぶだけのエージェント。 */
 async function connectAgentOf(member: string) {
   const agent = new Client({ name: 'agent', version: '1' })
   await agent.connect(
-    new StreamableHTTPClientTransport(new URL('/mcp', url), {
+    new StreamableHTTPClientTransport(new URL('/mcp/polyfill', url), {
       requestInit: { headers: { Authorization: `Bearer ${member}-token` } },
     }),
   )
@@ -34,6 +40,28 @@ async function connectAgentOf(member: string) {
     if (isError) throw new Error(text)
     return JSON.parse(text)
   }
+}
+
+/** MCP Events に対応したエージェント。dots は webhook で受け取る。 */
+async function connectEventsAgentOf(member: string) {
+  const events = new EventsClientExtension({
+    webhook: { url: 'https://agent.example/callback' },
+  })
+  const receive = events.createWebhookHandler()
+  vi.stubGlobal('fetch', (input: RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init)
+    return request.url === 'https://agent.example/callback' ? receive(request) : realFetch(request)
+  })
+  const agent = new Client(
+    { name: 'events-agent', version: '1' },
+    { versionNegotiation: { mode: 'auto' }, extensions: [events] },
+  )
+  await agent.connect(
+    new StreamableHTTPClientTransport(new URL('/mcp', url), {
+      requestInit: { headers: { Authorization: `Bearer ${member}-token` } },
+    }),
+  )
+  return { agent, events }
 }
 
 /** ブラウザと同じように、フォームを送ってページを読む。 */
@@ -115,3 +143,55 @@ it('ほかのサイトから、ログイン中の人のふりをして送るこ�
   })
   expect(response.status).toBe(403)
 })
+
+/** 誰も使わない間に Workers が片付けたときと同じように、メモリの中身を消す。保存したものは残る。 */
+async function forgetMemory() {
+  await server.update((options) => ({ ...options }))
+  ;({ url } = await server.listen())
+}
+
+const watermelon = { name: 'スイカ', addedBy: 'bob' }
+
+describe('MCP Events に対応したエージェントは、そのまま受け取れる', () => {
+  it('webhook: 休んでいた後に足されても届く。購読のツールは見せない', async () => {
+    const { agent, events } = await connectEventsAgentOf('alice')
+    const bob = await signIn('bob')
+    const subscription = await events.subscribe({ name: 'item.added', delivery: 'webhook' })
+    await forgetMemory()
+    await bob.submit('/items', { name: 'スイカ' })
+    expect(await firstOf(subscription)).toEqual(watermelon)
+    const { tools } = await agent.listTools()
+    expect(tools.map(({ name }) => name).filter((name) => name.startsWith('events_'))).toEqual([])
+    await bob.submit('/items/remove', { name: 'スイカ' })
+    await agent.close()
+  })
+
+  it('push: つなぎ直すと、切れていた間に足されたものも届く', async () => {
+    const { agent, events } = await connectEventsAgentOf('alice')
+    const bob = await signIn('bob')
+    const target = { name: 'item.added', delivery: 'push' } as const
+    const before = await events.subscribe(target)
+    await before.cancel()
+    await bob.submit('/items', { name: 'スイカ' })
+    expect(await firstOf(await events.subscribe({ ...target, cursor: before.cursor }))).toEqual(
+      watermelon,
+    )
+    await bob.submit('/items/remove', { name: 'スイカ' })
+    await agent.close()
+  })
+})
+
+it('poll: 間が空いて Workers が休んでいても、前に見た所の続きから読める', async () => {
+  const callAsAlice = await connectAgentOf('alice')
+  const bob = await signIn('bob')
+  const { cursor } = await callAsAlice('events_poll', { name: 'item.added' })
+  await bob.submit('/items', { name: 'スイカ' })
+  await callAsAlice('shopping_list_add', { name: 'みかん' })
+  await forgetMemory()
+  const { events } = await callAsAlice('events_poll', { name: 'item.added', cursor })
+  expect(events).toMatchObject([{ data: watermelon }])
+})
+
+async function firstOf(subscription: EventSubscription) {
+  for await (const { data } of subscription) return data
+}

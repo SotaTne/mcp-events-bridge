@@ -3,6 +3,8 @@
   "name": "shopping-list",
   "main": "src/index.tsx",
   "compatibility_date": "2026-07-01",
+  // Notices when an agent that receives by push goes away.
+  "compatibility_flags": ["enable_request_signal"],
   "durable_objects": { "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Household"] }],
   // The tokens of a Muse pairing last about 4 hours.

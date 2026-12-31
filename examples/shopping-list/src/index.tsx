@@ -29,11 +29,23 @@ function memberWith(token: string | undefined, { MEMBERS }: Env): string | undef
 
 const app = new Hono<HonoEnv>()
 
+app.use(
+  '/mcp/*',
+  createMiddleware<HonoEnv>(async (c, next) => {
+    // Never the cookie here, as other sites could make a browser send it.
+    const member = memberWith(c.req.header('Authorization')?.replace(/^Bearer /, ''), c.env)
+    if (!member) return c.text('Unknown token', 401)
+    c.set('member', member)
+    await next()
+  }),
+)
 app.all('/mcp', async (c) => {
-  // Never the cookie here, as other sites could make a browser send it.
-  const member = memberWith(c.req.header('Authorization')?.replace(/^Bearer /, ''), c.env)
-  if (!member) return c.text('Unknown token', 401)
-  const answer: Response = await householdOf(c.env).answerMcp(c.req.raw, member)
+  const answer: Response = await householdOf(c.env).answerMcp(c.req.raw, c.var.member)
+  return answer
+})
+app.all('/mcp/polyfill', async (c) => {
+  const household = householdOf(c.env)
+  const answer: Response = await household.answerMcpWithPolyfill(c.req.raw, c.var.member)
   return answer
 })
 
@@ -98,7 +110,7 @@ async function showSettings(c: Context<HonoEnv>, problem?: string) {
   return c.html(
     <SettingsPage
       member={member}
-      mcpUrl={new URL('/mcp', c.req.url).href}
+      origin={new URL(c.req.url).origin}
       subscriptions={subscriptions}
       hasMuse={hasMuse}
       problem={problem}

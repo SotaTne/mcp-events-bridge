@@ -152,7 +152,8 @@ const showChanges = html`<script type="module">
 
 interface SettingsPageProps {
   member: string
-  mcpUrl: string
+  /** Of this server, such as `https://example.com`. */
+  origin: string
   subscriptions: SubscriptionsStatus['subscriptions']
   hasMuse: boolean
   problem?: string | undefined
@@ -161,12 +162,19 @@ interface SettingsPageProps {
 export const SettingsPage: FC<SettingsPageProps> = (props) => (
   <Page member={props.member}>
     <h2>Your agent</h2>
-    <p>
-      Connect it to <code>{props.mcpUrl}</code> with your token, and ask it to tell you when
-      something is added.
-    </p>
+    <p>Connect it with your token, and ask it to tell you when something is added.</p>
+    <dl>
+      <dt>If it supports MCP Events, such as dots</dt>
+      <dd>
+        <code>{props.origin}/mcp</code>
+      </dd>
+      <dt>If it does not, such as Muse</dt>
+      <dd>
+        <code>{props.origin}/mcp/polyfill</code>
+      </dd>
+    </dl>
 
-    <h2>What it is told of</h2>
+    <h2>What it is told of by the polyfill</h2>
     <ul>
       {props.subscriptions.map(({ name, arguments: args, refreshBefore }) => (
         <li>
