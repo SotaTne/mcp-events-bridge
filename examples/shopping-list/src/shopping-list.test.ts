@@ -20,14 +20,12 @@ beforeAll(async () => {
 }, 30_000)
 afterAll(() => server.close())
 
-const headersOf = (member: string) => ({ Authorization: `Bearer ${member}-token` })
-
 /** MCP Events を知らず、普通のツールを呼ぶだけのエージェント。 */
 async function connectAgentOf(member: string) {
   const agent = new Client({ name: 'agent', version: '1' })
   await agent.connect(
     new StreamableHTTPClientTransport(new URL('/mcp', url), {
-      requestInit: { headers: headersOf(member) },
+      requestInit: { headers: { Authorization: `Bearer ${member}-token` } },
     }),
   )
   return async (name: string, args: Record<string, unknown> = {}) => {
@@ -38,24 +36,37 @@ async function connectAgentOf(member: string) {
   }
 }
 
-async function homeOf(member: string) {
-  const response = await fetch(new URL('/api/home', url), { headers: headersOf(member) })
-  return (await response.json()) as { items: unknown[]; notifications: string[] }
+/** ブラウザと同じように、フォームを送ってページを読む。 */
+function openBrowser() {
+  let cookie = ''
+  const request = (path: string, init?: RequestInit) =>
+    fetch(new URL(path, url), {
+      redirect: 'manual',
+      ...init,
+      headers: { Cookie: cookie, Origin: url.origin },
+    })
+  return {
+    read: async (path: string) => (await request(path)).text(),
+    async submit(path: string, fields: Record<string, string> = {}) {
+      const response = await request(path, { method: 'POST', body: new URLSearchParams(fields) })
+      cookie = response.headers.get('Set-Cookie')?.split(';')[0] ?? cookie
+      return response
+    },
+  }
 }
 
-const add = (member: string, name: string) =>
-  fetch(new URL('/api/items', url), {
-    method: 'POST',
-    headers: headersOf(member),
-    body: JSON.stringify({ name }),
-  })
+async function signIn(member: string) {
+  const browser = openBrowser()
+  await browser.submit('/login', { token: `${member}-token` })
+  return browser
+}
 
 it('家族が画面から足すと、購読した人のエージェントに知らせが届き、何が足されたかを読める', async () => {
   const callAsAlice = await connectAgentOf('alice')
+  const [alice, bob] = [await signIn('alice'), await signIn('bob')]
   /** 届いた知らせから読めるもの。新しい順。 */
   const told = async () => {
-    const { notifications } = await homeOf('alice')
-    const ids = notifications.map((text) => /id=(\S+)/.exec(text)![1])
+    const ids = [...(await alice.read('/')).matchAll(/id=(evt_\w+)/g)].map(([, id]) => id)
     const events = await Promise.all(ids.map((id) => callAsAlice('events_read_by_id', { id })))
     return events.map(({ data }) => data)
   }
@@ -63,21 +74,44 @@ it('家族が画面から足すと、購読した人のエージェントに知�
   const bread = { name: 'パン', addedBy: 'bob' }
 
   await callAsAlice('events_subscribe', { name: 'item.added' })
-  await add('bob', '牛乳')
+  await bob.submit('/items', { name: '牛乳' })
   await vi.waitFor(async () => expect(await told()).toEqual([milk]))
-  expect(await callAsAlice('shopping_list_show')).toEqual({ items: [milk] })
+  expect(await alice.read('/')).toContain('牛乳')
 
   // 自分で足したものと、すでにあるものは知らせない。
   await callAsAlice('shopping_list_add', { name: '卵' })
-  await add('bob', '牛乳')
-  await callAsAlice('shopping_list_remove', { name: '牛乳' })
-  await add('bob', 'パン')
+  await bob.submit('/items', { name: '牛乳' })
+  await bob.submit('/items/remove', { name: '牛乳' })
+  await bob.submit('/items', { name: 'パン' })
   await vi.waitFor(async () => expect(await told()).toContainEqual(bread))
   expect(await told()).toEqual([bread, milk])
-  expect((await homeOf('bob')).items).toEqual([{ name: '卵', addedBy: 'alice' }, bread])
+  expect(await callAsAlice('shopping_list_show')).toEqual({
+    items: [{ name: '卵', addedBy: 'alice' }, bread],
+  })
 })
 
-it('家族でなければ、リストは見られない', async () => {
-  const response = await fetch(new URL('/api/home', url), { headers: headersOf('mallory') })
-  expect(response.status).toBe(401)
+it('エージェントが購読したものを設定画面で見つけて、止められる', async () => {
+  const callAsBob = await connectAgentOf('bob')
+  const bob = await signIn('bob')
+  await callAsBob('events_subscribe', { name: 'item.added' })
+  const target = JSON.stringify({ name: 'item.added', arguments: {} })
+  expect(await bob.read('/settings')).toContain(target.replaceAll('"', '&quot;'))
+  await bob.submit('/subscriptions/stop', { target })
+  expect(await callAsBob('events_status')).toMatchObject({ subscriptions: [] })
+})
+
+it('家族でなければ、画面もツールも使えない', async () => {
+  const mallory = openBrowser()
+  expect((await mallory.submit('/login', { token: 'mallory-token' })).status).toBe(401)
+  expect((await mallory.submit('/items', { name: '毒' })).headers.get('Location')).toBe('/login')
+  await expect(connectAgentOf('mallory')).rejects.toThrow()
+})
+
+it('ほかのサイトから、ログイン中の人のふりをして送ることはできない', async () => {
+  const response = await fetch(new URL('/items', url), {
+    method: 'POST',
+    headers: { Cookie: 'token=alice-token', Origin: 'https://evil.example' },
+    body: new URLSearchParams({ name: '毒' }),
+  })
+  expect(response.status).toBe(403)
 })

@@ -209,6 +209,9 @@ importers:
 
   examples/shopping-list:
     dependencies:
+      '@hono/zod-validator':
+        specifier: ^0.9.3
+        version: 0.9.3(hono@4.13.28)(zod@4.6.7)
       '@mcp-events-polyfill/muse-connector':
         specifier: workspace:*
         version: link:../../packages/muse-connector
@@ -221,6 +224,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ~2.6.0
         version: 2.6.0
+      hono:
+        specifier: ^4.13.27
+        version: 4.13.28
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -720,6 +726,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@hono/zod-validator@0.9.3':
+    resolution: {integrity: sha512-QSFMEU++rM9Y8RYI1KWR7kvHEgC/uIRHsVDYijJ8I1VIyCz9H4nv/x6gC05WhYJeJ5340cgbS9HqD/cpxBv13Q==}
+    peerDependencies:
+      hono: '>=4.11.2'
+      zod: ^3.25.0 || ^4.0.0
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2176,6 +2188,10 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
+    engines: {node: '>=16.9.0'}
+
   hookable@6.1.2:
     resolution: {integrity: sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg==}
 
@@ -3244,6 +3260,11 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
+  '@hono/zod-validator@0.9.3(hono@4.13.28)(zod@4.6.7)':
+    dependencies:
+      hono: 4.13.28
+      zod: 4.6.7
+
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
@@ -4245,6 +4266,8 @@ snapshots:
   hasown@2.0.4:
     dependencies:
       function-bind: 1.1.2
+
+  hono@4.13.28: {}
 
   hookable@6.1.2: {}
 

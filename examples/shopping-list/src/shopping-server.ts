@@ -2,6 +2,7 @@ import {
   createEventsBridge,
   registerEventsTools,
   type Connector,
+  type SubscriptionTarget,
   type UnsentMessage,
 } from '@mcp-events-polyfill/tools'
 import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
@@ -117,12 +118,19 @@ export function createShoppingServer(options: Options) {
     list,
     /** Answers an MCP request of this member. */
     answerMcp: (request: Request, member: string) =>
-      mcpHandler.fetch(request, {
-        authInfo: { token: '', clientId: 'household', scopes: [], extra: { member } },
-      }),
+      mcpHandler.fetch(request, { authInfo: authInfoOf(member) }),
+    subscriptionsOf: async (member: string) =>
+      (await bridge.status(authInfoOf(member))).subscriptions,
+    unsubscribe: (target: SubscriptionTarget, member: string) =>
+      bridge.unsubscribe(target, authInfoOf(member)),
     /** Resolves once every notification so far was sent, or failed. */
     settled: () => events.settled(),
   }
+}
+
+/** The token was checked before, so only the name matters from here on. */
+function authInfoOf(member: string): AuthInfo {
+  return { token: '', clientId: 'household', scopes: [], extra: { member } }
 }
 
 function memberOf(authInfo: AuthInfo | undefined): string | null {

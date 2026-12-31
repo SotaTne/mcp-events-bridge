@@ -8,7 +8,7 @@ A shopping list for a household. When someone adds something, the agents of the 
 >
 > Agent: Bob added milk. Do you want to pick it up on the way home?
 
-It runs on Cloudflare Workers, so your computer can be off.
+It is built with [Hono](https://hono.dev) and Hono JSX, and runs on Cloudflare Workers, so your computer can be off.
 
 ```mermaid
 sequenceDiagram
@@ -40,14 +40,14 @@ pnpm dev
    ```
 
 2. Ask it: "Tell me when something is added to the shopping list."
-3. Open <http://localhost:8787/#bob-token> and add milk.
-4. Open <http://localhost:8787/#alice-token>. It shows the message for Alice's agent.
+3. Open <http://localhost:8787>, sign in as Bob with `bob-token`, and add milk.
+4. Sign out, and sign in as Alice with `alice-token`. The page shows the message for Alice's agent.
 
-The page stands in for the agent, as nothing connects the two yet. Paste the message to your agent and it reads the event. To have messages arrive by themselves, use Muse as below, or a [connector](../../packages/tools/README.md#connectors) of your own in `#createConnector`.
+The page stands in for the agent, as nothing connects the two yet. Paste the message to your agent and it reads the event. To have messages arrive by themselves, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `#createConnector`.
 
 ## Send to your Muse
 
-Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connector/README.md#pair-with-muse) of your own Muse, saved outside this repository as `pairing.json` with `nodeId`, `accessToken`, `refreshToken` and `sdkToken`.
+Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connector/README.md#pair-with-muse) of your own Muse.
 
 1. Put the server where Muse can reach it. Give every member a long random token, such as from `openssl rand -hex 32`:
 
@@ -57,12 +57,7 @@ Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connect
    pnpm wrangler secret put WEBHOOK_MASTER_SECRET
    ```
 
-2. Hand over the pairing. The server refreshes it from now on, so nothing else may:
-
-   ```sh
-   curl -X PUT https://YOUR-WORKER/api/muse -H "Authorization: Bearer YOUR-TOKEN" -d @pairing.json
-   ```
-
+2. Sign in, and enter the pairing under **Settings**. The server refreshes it from now on, so nothing else may.
 3. Add `https://YOUR-WORKER/mcp` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
 
 Muse may be asleep. The server then wakes it up and sends the message again, every minute for up to 5 times.
@@ -72,8 +67,9 @@ Muse may be asleep. The server then wakes it up and sends the message again, eve
 | File | What it does |
 | --- | --- |
 | `src/shopping-server.ts` | The list, its MCP tools, the event, and the bridge. **Start here** |
+| `src/household.ts` | A Durable Object with everything the household shares. Says where messages go, and when to try again |
 | `src/stores.ts` | Keeps subscriptions and events |
-| `src/index.ts` | Runs it on Workers: who is asking, where messages go, and when to try again |
-| `public/index.html` | The page |
+| `src/index.tsx` | The routes, and who is asking |
+| `src/pages.tsx` | The pages |
 
 Left out to stay small: signing in with an account, and deleting old events.
