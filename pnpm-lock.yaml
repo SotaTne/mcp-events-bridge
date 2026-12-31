@@ -275,6 +275,31 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/muse-connector:
+    dependencies:
+      '@mcp-events-polyfill/tools':
+        specifier: workspace:*
+        version: link:../tools
+      noise-xx-aesgcm:
+        specifier: workspace:*
+        version: link:../noise-xx-aesgcm
+    devDependencies:
+      '@mcp-events-polyfill/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      miniflare:
+        specifier: 5.20261216.0
+        version: 5.20261216.0(@types/node@26.6.12)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/noise-xx-aesgcm:
     devDependencies:
       '@mcp-events-polyfill/typescript-config':

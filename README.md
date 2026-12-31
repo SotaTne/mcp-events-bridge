@@ -58,6 +58,8 @@ Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool.
 - [core](packages/core/README.md) — store events and format references
 - [tools](packages/tools/README.md) — register the read tool, or tools to list, poll and subscribe to MCP Events, on an existing server
 - [pipe](packages/pipe/README.md) — call Events through SDK 2.6.x (list, poll, push and webhooks)
+- [muse-connector](packages/muse-connector/README.md) — send notifications to your Muse, from serverless hosts too (not published yet)
+- [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md) — the encrypted channel it uses, on its own (not published yet)
 
 ## Roadmap
 

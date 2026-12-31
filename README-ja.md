@@ -58,6 +58,8 @@ inboxごとに一意な `toolName` を指定してください。読むための
 - [core](packages/core/README.md) — イベントを預かり、参照を文字にする
 - [tools](packages/tools/README.md) — 既存サーバーへのツールの登録（預けたイベントを読む、MCP Eventsの一覧・Poll・購読）
 - [pipe](packages/pipe/README.md) — SDK 2.6.x で Events を呼び出す（一覧・Poll・Push・Webhook）
+- [muse-connector](packages/muse-connector/README.md) — サーバーレスからも、自分の Muse に通知を送る（未公開）
+- [noise-xx-aesgcm](packages/noise-xx-aesgcm/README.md) — そこで使う暗号化した通信路。単独でも使える（未公開）
 
 ## ロードマップ
 
