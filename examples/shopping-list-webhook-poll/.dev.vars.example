@@ -2,3 +2,5 @@
 MEMBERS='{"alice-token":"alice","bob-token":"bob"}'
 # For real use: openssl rand -base64 32
 WEBHOOK_MASTER_SECRET="only-for-trying-it-on-your-own-computer"
+# Who has a Muse: {"alice":{"nodeId":"...","accessToken":"...","refreshToken":"...","sdkToken":"..."}}
+MUSE_PAIRINGS='{}'

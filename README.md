@@ -63,7 +63,7 @@ Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool.
 
 ## Example
 
-[Shopping list](examples/shopping-list/README.md) — when someone in your household adds something, your agent is told. It runs on Cloudflare Workers, and you can try it on your own computer.
+[Shopping list](examples/shopping-list-webhook-poll/README.md) — when someone in your household adds something, your agent is told. It runs on Cloudflare Workers, and you can try it on your own computer.
 
 ## Roadmap
 

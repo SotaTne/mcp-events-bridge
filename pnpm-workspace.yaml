@@ -13,3 +13,5 @@ permissions:
     build: false
   workerd:
     build: false
+  '@parcel/watcher':
+    build: false
