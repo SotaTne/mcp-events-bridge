@@ -1,5 +1,7 @@
 # Contributing
 
+With [mise](https://mise.jdx.dev), `mise install` gets you the right Node.js and pnpm.
+
 Run `pnpm install`, then `pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm format:check` from the repository root. Each root command runs the matching script in every package. Tests and type checks read workspace packages from source, so they do not need a build first.
 
 Read the [design principles](docs/principles.md), [terms](docs/terms.md) and [how we test](docs/testing.md) (in Japanese), [architecture](docs/architecture.md) and [security guidance](docs/security.md). Describe the use case and how an application can remove the change later. Keep package-specific API details in that package's README.
