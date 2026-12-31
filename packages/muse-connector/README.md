@@ -30,16 +30,21 @@ Each message gets a connection of its own, and arrives in the main chat of the M
 
 ## Pair with Muse
 
-This package does not pair. Do it once with Meta's [Linux SDK](https://github.com/facebookincubator/muse-gadget-sdk/tree/main/linux), on a machine with Bluetooth, and make a `MusePairing` of what it saved in `/var/lib/musegadget/pairing.json` and of your SDK token:
+This package does not pair. It takes a `MusePairing`, however you got it, and never uses Bluetooth itself:
 
 | `MusePairing` | What it is |
 | --- | --- |
-| `nodeId` | `node_id` in the file: the device that was paired |
-| `accessToken` | `access_token`: opens connections, for about 4 hours |
-| `refreshToken` | `refresh_token`: gets the next two tokens |
-| `sdkToken` | Your [SDK token](https://gadgets.muse.ai/settings/sdk-tokens) |
+| `nodeId` | The ID of the device that was paired |
+| `accessToken` | Opens connections, for about 4 hours |
+| `refreshToken` | Gets the next two tokens |
+| `sdkToken` | Your [SDK token](https://gadgets.muse.ai/settings/sdk-tokens), the one it was paired with |
 
-Keep it like a password. Then stop the SDK, as it would go on refreshing the same pairing.
+Pairing is done once. There are two known ways:
+
+- **With Bluetooth**, as Meta's [Linux SDK](https://github.com/facebookincubator/muse-gadget-sdk/tree/main/linux) does: you approve the device in the Muse app. The SDK saves `node_id`, `access_token` and `refresh_token` in `/var/lib/musegadget/pairing.json`. Stop the SDK afterwards, as it would go on refreshing the same pairing.
+- **By logging in to Muse in a browser**, as [MuseKnock](https://github.com/Code-Hex/MuseKnock) does. It needs no Bluetooth, but uses the login API of the Muse website, which is not part of the SDK and may change without notice. Your password or login code also passes through the server that does it, so only do this with a server of your own.
+
+Keep the pairing like a password.
 
 ## Keep the pairing fresh
 
