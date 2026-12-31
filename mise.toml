@@ -1,0 +1,6 @@
+[tools]
+node = "24"
+
+# pnpm is the one in `packageManager` of package.json.
+[settings]
+idiomatic_version_file_enable_tools = ["pnpm"]
