@@ -207,6 +207,15 @@ describe('つながった後', () => {
     await expect(repeated.client.channel.decrypt(once)).rejects.toThrow()
   })
 
+  // 同じ番号で暗号化すると破られやすくなる。両側が同じように間違えると、読めてしまうので気づけない。
+  it('同じ文を何百回送っても、暗号化したものは毎回違う', async () => {
+    const { client } = await connect()
+    const sent = await Promise.all(
+      Array.from({ length: 300 }, () => client.channel.encrypt(utf8('同じ文'))),
+    )
+    expect(new Set(sent.map(toHex)).size).toBe(300)
+  })
+
   it('Noise で決められた長さまで送れて、それより長いものは送る前に断る', async () => {
     const { client, server } = await connect()
     const longest = new Uint8Array(65_519)
