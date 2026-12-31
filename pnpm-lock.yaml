@@ -207,6 +207,64 @@ importers:
         specifier: ^7.1.2000
         version: 7.1.2000
 
+  examples/shopping-list-only-push:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.2.0
+        version: 2.2.0(hono@4.13.28)
+      '@hono/zod-validator':
+        specifier: ^0.9.3
+        version: 0.9.3(hono@4.13.28)(zod@4.6.7)
+      '@mcp-events-polyfill/muse-connector':
+        specifier: workspace:*
+        version: link:../../packages/muse-connector
+      '@mcp-events-polyfill/tools':
+        specifier: workspace:*
+        version: link:../../packages/tools
+      '@modelcontextprotocol/client':
+        specifier: ~2.6.0
+        version: 2.6.0
+      '@modelcontextprotocol/server':
+        specifier: ~2.6.0
+        version: 2.6.0
+      hono:
+        specifier: ^4.13.27
+        version: 4.13.28
+      lowdb:
+        specifier: ^8.0.3
+        version: 8.0.3
+      p-retry:
+        specifier: ^9.0.0
+        version: 9.0.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@mcp-events-polyfill/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@tailwindcss/cli':
+        specifier: ^4.3.5
+        version: 4.3.5
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      daisyui:
+        specifier: ^5.8.3
+        version: 5.8.3
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
+      tsx:
+        specifier: ^4.23.18
+        version: 4.23.18
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
+
   examples/shopping-list-webhook-poll:
     dependencies:
       '@hono/zod-validator':
@@ -251,10 +309,10 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
       wrangler:
         specifier: 4.176.0
-        version: 4.176.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+        version: 4.176.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)))
 
   packages/core:
     devDependencies:
@@ -266,13 +324,13 @@ importers:
         version: 0.3.25
       tsdown:
         specifier: ^0.23.10
-        version: 0.23.10(publint@0.3.25)(typescript@7.0.2)
+        version: 0.23.10(publint@0.3.25)(tsx@4.23.18)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/muse-connector:
     dependencies:
@@ -297,7 +355,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/noise-xx-aesgcm:
     devDependencies:
@@ -309,7 +367,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/pipe:
     dependencies:
@@ -331,7 +389,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/tools:
     dependencies:
@@ -359,13 +417,13 @@ importers:
         version: 0.3.25
       tsdown:
         specifier: ^0.23.10
-        version: 0.23.10(publint@0.3.25)(typescript@7.0.2)
+        version: 0.23.10(publint@0.3.25)(tsx@4.23.18)(typescript@7.0.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   packages/typescript-config: {}
 
@@ -394,7 +452,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -430,7 +488,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -735,6 +793,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@hono/zod-validator@0.9.3':
     resolution: {integrity: sha512-QSFMEU++rM9Y8RYI1KWR7kvHEgC/uIRHsVDYijJ8I1VIyCz9H4nv/x6gC05WhYJeJ5340cgbS9HqD/cpxBv13Q==}
@@ -2432,6 +2496,10 @@ packages:
   is-hexadecimal@2.0.1:
     resolution: {integrity: sha512-DgZQp241c8oO6cA1SbTEWiXeoxV42vlcJxgH+B3hi1AiqqKruZR3ZGF8In3fj4+/y/7rHvlOZLZtgJ/4ttYGZg==}
 
+  is-network-error@1.3.2:
+    resolution: {integrity: sha512-PhBY86zaxNZUuWP6h13Vu5oFe0XY6/UlKzQnYFELzGVHygP3MxmvTfYSG7GN3aIab/iWudSMgjSnG9Dq+nHrgA==}
+    engines: {node: '>=16'}
+
   is-number@7.0.0:
     resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
     engines: {node: '>=0.12.0'}
@@ -2556,6 +2624,10 @@ packages:
 
   linkify-it@6.1.2:
     resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
+
+  lowdb@8.0.3:
+    resolution: {integrity: sha512-u6gHyc+gO3HdTGb4zYAxwqfW2TxYZCDJgBjJYyFTZmmuGaoZ4G3XyvY/g1u3r+uSMCG40d6WzXnat+bOcCGV6w==}
+    engines: {node: '>=22'}
 
   magic-string@1.5.0:
     resolution: {integrity: sha512-BwC5l3uC6a3G0/UsDKnicfm5ZMaXbvHxwxqMuAlJ4mhdEMgkYA/+1MhKTXEbhFYfbXfiaBUHHnf0Ye0r7mTXaw==}
@@ -2775,6 +2847,10 @@ packages:
         optional: true
       vite-plus:
         optional: true
+
+  p-retry@9.0.0:
+    resolution: {integrity: sha512-HuEats8gYn/UUYa5uyveyQGv75mQmwdFtuMgnZlS12dj/7bdnJSO6keaTjgcZUhvkANTj5EO3lACUmV3xmgj0Q==}
+    engines: {node: '>=22'}
 
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
@@ -3014,6 +3090,11 @@ packages:
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
+  tsx@4.23.18:
+    resolution: {integrity: sha512-nnoZb/d0N0Ix36f3lezKPIpiT2LGhUkEHuxApoHhHr4O6qujuljcjdTKmkqPFUAUABUn5pT0BArUZVPMKDK5Wg==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -3357,14 +3438,14 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261217.1': {}
 
-  '@cloudflare/workers-utils@0.67.0(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))':
+  '@cloudflare/workers-utils@0.67.0(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)))':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       chalk: 5.3.0
       dotenv: 16.3.1
       undici: 8.13.1
     optionalDependencies:
-      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -3468,6 +3549,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@hono/node-server@2.2.0(hono@4.13.28)':
+    dependencies:
+      hono: 4.13.28
 
   '@hono/zod-validator@0.9.3(hono@4.13.28)(zod@4.6.7)':
     dependencies:
@@ -4198,7 +4283,7 @@ snapshots:
 
   '@types/node-fetch@2.6.13':
     dependencies:
-      '@types/node': 18.19.130
+      '@types/node': 24.19.5
       form-data: 4.0.7
 
   '@types/node@18.19.130':
@@ -4285,23 +4370,23 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.0
     optionalDependencies:
-      vite: 8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
 
-  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.5.0
     optionalDependencies:
-      vite: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
 
   '@vitest/spy@5.1.2': {}
 
@@ -4655,6 +4740,8 @@ snapshots:
 
   is-hexadecimal@2.0.1: {}
 
+  is-network-error@1.3.2: {}
+
   is-number@7.0.0: {}
 
   is-path-inside@4.0.0: {}
@@ -4752,6 +4839,8 @@ snapshots:
   linkify-it@6.1.2:
     dependencies:
       uc.micro: 3.0.0
+
+  lowdb@8.0.3: {}
 
   magic-string@1.5.0:
     dependencies:
@@ -5138,6 +5227,10 @@ snapshots:
       '@oxlint/binding-win32-x64-msvc': 1.98.0
       oxlint-tsgolint: 7.1.2000
 
+  p-retry@9.0.0:
+    dependencies:
+      is-network-error: 1.3.2
+
   package-manager-detector@1.10.0: {}
 
   parse-entities@4.0.2:
@@ -5347,7 +5440,7 @@ snapshots:
 
   tr46@0.0.3: {}
 
-  tsdown@0.23.10(publint@0.3.25)(typescript@7.0.2):
+  tsdown@0.23.10(publint@0.3.25)(tsx@4.23.18)(typescript@7.0.2):
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -5365,6 +5458,7 @@ snapshots:
       verkit: 0.5.0
     optionalDependencies:
       publint: 0.3.25
+      tsx: 4.23.18
       typescript: 7.0.2
     transitivePeerDependencies:
       - '@volar/typescript'
@@ -5375,6 +5469,12 @@ snapshots:
 
   tslib@2.9.1:
     optional: true
+
+  tsx@4.23.18:
+    dependencies:
+      esbuild: 0.28.2
+    optionalDependencies:
+      fsevents: 2.3.3
 
   typescript@7.0.2:
     optionalDependencies:
@@ -5424,7 +5524,7 @@ snapshots:
 
   verkit@0.5.0: {}
 
-  vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1):
+  vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -5437,9 +5537,10 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
+      tsx: 4.23.18
       yaml: 2.9.1
 
-  vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1):
+  vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -5452,12 +5553,13 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       napi-windows-process-start-time: 0.1.0
+      tsx: 4.23.18
       yaml: 2.9.1
 
-  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -5468,7 +5570,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
@@ -5476,10 +5578,10 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.2(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -5490,7 +5592,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
-      vite: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+      vite: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
@@ -5523,12 +5625,12 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261216.1
       '@cloudflare/workerd-windows-64': 1.20261216.1
 
-  wrangler@4.176.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))):
+  wrangler@4.176.0(@types/node@26.6.12)(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261216.1)
       '@cloudflare/workers-types': 5.20261216.1
-      '@cloudflare/workers-utils': 0.67.0(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+      '@cloudflare/workers-utils': 0.67.0(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)))
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
       cloudflare: 5.2.0

@@ -19,7 +19,7 @@ Every agent connects to the same address, `/mcp`:
 | Muse, which does not support them | A message, through the polyfill and its Muse connector |
 | Any other without them | It asks with `events_poll`, a tool of the polyfill |
 
-There is no push, as that needs a server that keeps running, and Workers stop when nobody uses them.
+There is no push, as that needs a server that keeps running, and Workers stop when nobody uses them. For that, see [the example with push only](../shopping-list-only-push/README.md).
 
 For an agent without MCP Events, it goes like this:
 
