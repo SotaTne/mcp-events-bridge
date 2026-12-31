@@ -1,4 +1,4 @@
-# Shopping list, by webhook and poll
+# Shopping list, by webhook only
 
 A shopping list for a household. When someone adds something, the agents of the others are told, even if those agents do not support MCP Events.
 
@@ -10,16 +10,14 @@ A shopping list for a household. When someone adds something, the agents of the 
 
 It is built with [Hono](https://hono.dev) and [daisyUI](https://daisyui.com), and runs on Cloudflare Workers, so your computer can be off.
 
+The event is written as the MCP SDK asks for. For agents without MCP Events, the polyfill adds little to that: a call to `createEventsBridge`, a call to `registerEventsTools`, and its sender for webhooks.
+
 Every agent connects to the same address, `/mcp`:
 
 | Your agent | How it hears of an event |
 | --- | --- |
-| dots, which supports MCP Events | By webhook |
-| Claude Code, [with MCP Events turned on](https://code.claude.com/docs/en/mcp#mcp-events) | By poll |
+| dots, which supports MCP Events | By webhook. The polyfill has no part in it |
 | Muse, which does not support them | A message, through the polyfill and its Muse connector |
-| Any other without them | It asks with `events_poll`, a tool of the polyfill |
-
-There is no push, as that needs a server that keeps running, and Workers stop when nobody uses them. For that, see [the example with push only](../shopping-list-only-push/README.md).
 
 For an agent without MCP Events, it goes like this:
 
@@ -35,28 +33,18 @@ sequenceDiagram
   S-->>A: milk, added by Bob
 ```
 
-## Try it
+## Try the list
 
 In the root of this repository, with nothing to sign up for:
 
 ```sh
 pnpm install
-cd examples/shopping-list-webhook-poll
+cd examples/shopping-list-only-webhook
 cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-1. Connect an agent as Alice. With Claude Code, for example:
-
-   ```sh
-   claude mcp add --transport http shopping-list http://localhost:8787/mcp --header "Authorization: Bearer alice-token"
-   ```
-
-2. Ask it: "Tell me when something is added to the shopping list."
-3. Open <http://localhost:8787>, sign in as `bob` with the password `bob-token`, and add milk.
-4. Ask your agent: "Is there anything new?" It asks with `events_poll`.
-
-To be told without asking, connect Muse as below, or return a [connector](../../packages/tools/README.md#connectors) of your own from `createConnector`.
+Open <http://localhost:8787>, and sign in as `bob` with the password `bob-token`. To be told of what is added, connect a Muse.
 
 ## Send to your Muse
 
@@ -85,18 +73,22 @@ Muse may be asleep. The server then wakes it up and sends the message again, for
 The app runs in the Worker, which remembers nothing between requests. What has to last is in a Durable Object. This follows [what the SDK advises](https://ts.sdk.modelcontextprotocol.io/v2/servers/events.html):
 
 - **Webhooks** go out the moment something is added. One that fails is sent again after 1 and 5 seconds, as a Worker goes on for only about 30 seconds after it answered.
-- **Poll** only finds what was added since the Worker woke up. Workers rest when nobody uses them, so an agent that has to hear of everything should subscribe, or look at the list.
 - **Messages to Muse** are sent by an alarm of the Durable Object, as Muse can take longer to wake up.
+
+## Why no poll and no push
+
+- **Poll** would miss events here. An event that you `emit()` is only kept in memory for poll, and Workers forget it when they rest. To answer poll from your database, the SDK has `check`. But an event with `check` cannot send webhooks from Workers, as its timer stops when they rest. So on Workers, choose one of them for each event. The SDK [knows of this](https://github.com/modelcontextprotocol/typescript-sdk/issues/3394).
+- **Push** needs a server that keeps running, and Workers stop when nobody uses them. See [the example with push only](../shopping-list-only-push/README.md).
 
 ## Do the same in your own server
 
 Read [`src/server.ts`](src/server.ts) from top to bottom:
 
-1. Create the bridge, and say how to send a message to an agent. Here that is Muse, but it can be [anything that takes a message](../../packages/tools/README.md#connectors).
-2. Register your event, and emit it when it happens.
+1. Register your event, and emit it when it happens. This is what the MCP SDK asks for, with or without the polyfill.
+2. Create the bridge, and say how to send a message to an agent. Here that is Muse, but it can be [anything that takes a message](../../packages/tools/README.md#connectors). Pass its sender to the event, as `webhookSender`.
 3. Give your MCP server the event as an extension, and call `registerEventsTools`.
 4. Serve it as you do now.
 
-`src/storage.ts` has the two stores that both need on Workers, next to the list itself. The page for people is in `src/page.tsx`, and has nothing to do with events.
+`src/storage.ts` has the two stores that they need on Workers, next to the list itself. The page for people is in `src/page.tsx`, and has nothing to do with events.
 
 Left out to stay small: signing in with an account, and deleting old events.

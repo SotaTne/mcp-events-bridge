@@ -15,26 +15,7 @@ const members: Record<string, string> = JSON.parse(env.MEMBERS)
 // Who an agent acts for. The events and the polyfill have to agree on it.
 const principalOf = (authInfo?: AuthInfo) => authInfo?.clientId ?? null
 
-// 1. Add the polyfill, for agents without MCP Events, such as Muse.
-const bridge = createEventsBridge({
-  modes: ['poll', 'webhook'],
-  // It subscribes to your own MCP server, on behalf of the agent.
-  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
-  principalOf,
-  destinationOf: () => undefined,
-  // How to send a message to the agent of this member.
-  createConnector({ principal }) {
-    if (!pairings[principal]) {
-      throw new Error('There is no way to notify you. Use events_poll instead.')
-    }
-    return { sendMessage: (message) => storage().sendToMuse({ principal, ...message }) }
-  },
-  store: eventStore,
-  webhookStore,
-  webhookMasterSecret: env.WEBHOOK_MASTER_SECRET,
-})
-
-// 2. Say which event you have. This is all that agents with MCP Events need, such as Claude Code.
+// 1. Say which event you have. This is all that agents with MCP Events need, such as dots.
 const sendWebhook: WebhookSender = async ({ url, headers, body }) => {
   const signal = AbortSignal.timeout(10_000)
   const response = await fetch(url, { method: 'POST', headers, body, signal, redirect: 'manual' })
@@ -43,7 +24,8 @@ const sendWebhook: WebhookSender = async ({ url, headers, body }) => {
 const events = new EventsExtension({
   getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
   webhookStore,
-  webhookSender: bridge.createWebhookSender({ passthrough: sendWebhook }),
+  // Without the polyfill, this is just `sendWebhook`. With it, the polyfill takes its own webhooks.
+  webhookSender: (webhook) => bridge.createWebhookSender({ passthrough: sendWebhook })(webhook),
   webhookTtlMs: 30 * 24 * 60 * 60 * 1000,
   webhookRetryDelaysMs: [1000, 5000],
 })
@@ -51,10 +33,10 @@ const itemAdded = events.registerEvent('item.added', {
   description: 'Somebody else added something to the shopping list.',
   payloadSchema: z.object({ name: z.string(), addedBy: z.string() }),
   emitOnly: true,
-  // Workers forget what they sent, so nothing is sent again from an earlier point.
+  // Workers forget what they sent when they rest. So there is nothing to send again, and poll
+  // would miss events. Push needs a server that keeps running.
   replay: false,
-  // Push needs a server that keeps running.
-  delivery: { push: false },
+  delivery: { poll: false, push: false },
   // Nobody is told of what they added themselves.
   match: ({ principal }, { data }) => data.addedBy !== principal,
 })
@@ -65,6 +47,23 @@ async function addItem(name: string, addedBy: string) {
   await itemAdded.emit({ data: { name, addedBy } })
   waitUntil(events.settled({ signal: AbortSignal.timeout(25_000) }).catch(console.error))
 }
+
+// 2. Add the polyfill, for agents without MCP Events, such as Muse.
+const bridge = createEventsBridge({
+  modes: ['webhook'],
+  // It subscribes to your own MCP server, on behalf of the agent.
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+  principalOf,
+  destinationOf: () => undefined,
+  // How to send a message to the agent of this member.
+  createConnector({ principal }) {
+    if (!pairings[principal]) throw new Error('Add your Muse to MUSE_PAIRINGS first.')
+    return { sendMessage: (message) => storage().sendToMuse({ principal, ...message }) }
+  },
+  store: eventStore,
+  webhookStore,
+  webhookMasterSecret: env.WEBHOOK_MASTER_SECRET,
+})
 
 // 3. Give both to your MCP server: the event as an extension, the polyfill as tools.
 const mcp = createMcpHandler(() => {

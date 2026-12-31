@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "shopping-list-webhook-poll",
+  "name": "shopping-list-only-webhook",
   "main": "src/server.ts",
   "build": { "command": "tailwindcss --input src/style.css --output public/style.css" },
   "assets": { "directory": "public" },

@@ -1,5 +1,5 @@
 {
-  "name": "example-shopping-list-webhook-poll",
+  "name": "example-shopping-list-only-webhook",
   "private": true,
   "type": "module",
   "scripts": {

@@ -87,21 +87,14 @@ it('画面で足し、完了にし、未完に戻し、消せる', async () => {
   expect(await (await browse(`/remove/${milk.id}`, {})).text()).not.toContain('牛乳')
 })
 
-it('poll: 前に聞いた後で、ほかの人が足したものを読める', async () => {
-  await call('events_poll', { name: 'item.added' })
-  await browse('/add', { name: 'スイカ' })
-  await call('shopping_list_add', { name: 'みかん' })
-  const { events } = JSON.parse(await call('events_poll', { name: 'item.added' }))
-  expect(events).toMatchObject([{ data: { name: 'スイカ', addedBy: 'bob' } }])
+it('Muse をつないでいない人が購読すると、先につなぐよう伝える', async () => {
+  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow('MUSE_PAIRINGS')
 })
 
-it('知らせる先がない人が購読すると、poll を使うよう伝える', async () => {
-  await expect(call('events_subscribe', { name: 'item.added' })).rejects.toThrow('events_poll')
-})
-
-it('MCP Events の webhook: 休んでいた後に足されても届く', async () => {
+it('休んでいた後でも、ほかの人が足したものだけが届く', async () => {
   const events = await connectWithEvents()
   const subscription = await events.subscribe({ name: 'item.added', delivery: 'webhook' })
+  await call('shopping_list_add', { name: 'みかん' })
   await forgetMemory()
   await browse('/add', { name: 'ぶどう' })
   expect(await firstOf(subscription)).toEqual({ name: 'ぶどう', addedBy: 'bob' })
