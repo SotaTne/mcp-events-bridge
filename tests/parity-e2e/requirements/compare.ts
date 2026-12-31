@@ -1,4 +1,4 @@
-import { it } from 'vitest'
+import { it, type ExpectStatic } from 'vitest'
 import { connectPolyfillAgent } from '../app/polyfill-agent'
 import type { Mode } from '../app/server'
 import { connectStandardAgent } from '../app/standard-agent'
@@ -18,6 +18,11 @@ interface Way {
   mode: Mode
   who: keyof typeof agents
   connect: (typeof agents)[keyof typeof agents]
+  /**
+   * For `rejects` and `resolves`. As scenes run side by side, the global `expect` can take them for
+   * those of another scene, and fail that one for not awaiting them.
+   */
+  expect: ExpectStatic
 }
 
 /** Runs one scene with the standard client and with the polyfill, in each of the modes. */
@@ -30,7 +35,9 @@ export function compare(
   for (const mode of modes) {
     for (const who of ['standard', 'polyfill'] as const) {
       const connect = agents[who]
-      it.concurrent(`${title}: ${mode} / ${who}`, { meta }, () => scene({ mode, who, connect }))
+      it.concurrent(`${title}: ${mode} / ${who}`, { meta }, ({ expect }) =>
+        scene({ mode, who, connect, expect }),
+      )
     }
   }
 }

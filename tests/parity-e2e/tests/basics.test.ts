@@ -107,7 +107,7 @@ compare(
     because:
       'Bridge が枠を余分に使ったり、解除しても空けなかったりすると、購読できる数が減っていく',
   },
-  async ({ mode, connect }) => {
+  async ({ mode, connect, expect }) => {
     const server = startServer({ mode, maxSubscriptions: 8 })
     const agent = await connect(server)
     await agent.subscribe('todo.created')
