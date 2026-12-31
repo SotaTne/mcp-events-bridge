@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tailwindcss --input src/style.css --output public/style.css && tsx --env-file=.env src/index.ts",
+    "start": "tailwindcss --input src/style.css --output public/style.css && tsx --env-file=.env src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

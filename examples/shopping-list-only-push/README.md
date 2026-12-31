@@ -78,12 +78,13 @@ Because of the cost. Push needs a server that keeps running. On Cloudflare that 
 
 By the prices of December 2026, one of them fits in what the paid plan includes. But 100 of them, one for each household, come to about $400 a month, even when nobody adds anything. That is not practical for a shopping list. On Workers, use [webhook and poll](../shopping-list-webhook-poll/README.md), where the Durable Object rests until something happens.
 
-## Where to look
+## Do the same in your own server
 
-| File | What it does |
-| --- | --- |
-| `src/mcp.ts` | The MCP server with its event, and the polyfill. **Start here** |
-| `src/muse.ts` | Reaches Muse, and tries again when it sleeps |
-| `src/app.tsx`, `src/page.tsx` | The routes, and the page |
-| `src/list.ts` | Keeps the list in a file |
-| `src/index.ts` | Starts the server |
+All of it is in [`src/server.ts`](src/server.ts), to read from top to bottom:
+
+1. Register your event, and emit it when it happens.
+2. Create the bridge, and say how to send a message to an agent. Here that is Muse, but it can be [anything that takes a message](../../packages/tools/README.md#connectors).
+3. Give your MCP server the event as an extension, and call `registerEventsTools`.
+4. Serve it as you do now.
+
+The page for people is in `src/page.tsx`, and has nothing to do with events.
