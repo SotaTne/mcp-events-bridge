@@ -1,0 +1,20 @@
+{
+  "name": "noise-xx-aesgcm",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The Noise_XX_25519_AESGCM_SHA256 handshake, with nothing but the Web Crypto API",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@mcp-events-polyfill/typescript-config": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
