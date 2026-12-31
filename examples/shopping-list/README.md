@@ -10,14 +10,14 @@ A shopping list for a household. When someone adds something, the agents of the 
 
 It is built with [Hono](https://hono.dev) and Hono JSX, and runs on Cloudflare Workers, so your computer can be off.
 
-Agents of both kinds use the same list and the same event:
+Every agent connects to the same address, `/mcp`:
 
-| Your agent | Connect it to | How it hears of an event |
-| --- | --- | --- |
-| Supports MCP Events, such as dots | `/mcp` | By webhook, push or poll, whichever it uses |
-| Does not, such as Muse or Claude Code | `/mcp/polyfill` | A message through a connector, or it asks with `events_poll` |
+| Your agent | How it hears of an event |
+| --- | --- |
+| Supports MCP Events, such as dots | By webhook, push or poll, whichever it uses |
+| Does not, such as Muse or Claude Code | A message through a connector, or it asks with `events_poll`. It uses the `events_*` tools of the polyfill |
 
-Once your agent supports MCP Events, change the address to `/mcp` and the polyfill is out of the way.
+For an agent without MCP Events, it goes like this:
 
 ```mermaid
 sequenceDiagram
@@ -45,7 +45,7 @@ pnpm dev
 1. Connect an agent as Alice. With Claude Code, for example:
 
    ```sh
-   claude mcp add --transport http shopping-list http://localhost:8787/mcp/polyfill --header "Authorization: Bearer alice-token"
+   claude mcp add --transport http shopping-list http://localhost:8787/mcp --header "Authorization: Bearer alice-token"
    ```
 
 2. Ask it: "Tell me when something is added to the shopping list."
@@ -67,7 +67,7 @@ Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connect
    ```
 
 2. Sign in, and enter the pairing under **Settings**. The server refreshes it from now on, so nothing else may.
-3. Add `https://YOUR-WORKER/mcp/polyfill` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
+3. Add `https://YOUR-WORKER/mcp` to Muse as a connector, with the same token. Then ask Muse to tell you when something is added.
 
 Muse may be asleep. The server then wakes it up and sends the message again, every minute for up to 5 times.
 

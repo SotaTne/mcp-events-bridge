@@ -30,7 +30,7 @@ afterEach(() => vi.unstubAllGlobals())
 async function connectAgentOf(member: string) {
   const agent = new Client({ name: 'agent', version: '1' })
   await agent.connect(
-    new StreamableHTTPClientTransport(new URL('/mcp/polyfill', url), {
+    new StreamableHTTPClientTransport(new URL('/mcp', url), {
       requestInit: { headers: { Authorization: `Bearer ${member}-token` } },
     }),
   )
@@ -153,15 +153,13 @@ async function forgetMemory() {
 const watermelon = { name: 'スイカ', addedBy: 'bob' }
 
 describe('MCP Events に対応したエージェントは、そのまま受け取れる', () => {
-  it('webhook: 休んでいた後に足されても届く。購読のツールは見せない', async () => {
+  it('webhook: 休んでいた後に足されても届く', async () => {
     const { agent, events } = await connectEventsAgentOf('alice')
     const bob = await signIn('bob')
     const subscription = await events.subscribe({ name: 'item.added', delivery: 'webhook' })
     await forgetMemory()
     await bob.submit('/items', { name: 'スイカ' })
     expect(await firstOf(subscription)).toEqual(watermelon)
-    const { tools } = await agent.listTools()
-    expect(tools.map(({ name }) => name).filter((name) => name.startsWith('events_'))).toEqual([])
     await bob.submit('/items/remove', { name: 'スイカ' })
     await agent.close()
   })

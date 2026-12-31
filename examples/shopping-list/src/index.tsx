@@ -30,7 +30,7 @@ function memberWith(token: string | undefined, { MEMBERS }: Env): string | undef
 const app = new Hono<HonoEnv>()
 
 app.use(
-  '/mcp/*',
+  '/mcp',
   createMiddleware<HonoEnv>(async (c, next) => {
     // Never the cookie here, as other sites could make a browser send it.
     const member = memberWith(c.req.header('Authorization')?.replace(/^Bearer /, ''), c.env)
@@ -41,11 +41,6 @@ app.use(
 )
 app.all('/mcp', async (c) => {
   const answer: Response = await householdOf(c.env).answerMcp(c.req.raw, c.var.member)
-  return answer
-})
-app.all('/mcp/polyfill', async (c) => {
-  const household = householdOf(c.env)
-  const answer: Response = await household.answerMcpWithPolyfill(c.req.raw, c.var.member)
   return answer
 })
 
@@ -110,7 +105,7 @@ async function showSettings(c: Context<HonoEnv>, problem?: string) {
   return c.html(
     <SettingsPage
       member={member}
-      origin={new URL(c.req.url).origin}
+      mcpUrl={new URL('/mcp', c.req.url).href}
       subscriptions={subscriptions}
       hasMuse={hasMuse}
       problem={problem}

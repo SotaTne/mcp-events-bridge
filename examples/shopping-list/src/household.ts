@@ -24,10 +24,6 @@ export class Household extends DurableObject<{ WEBHOOK_MASTER_SECRET: string }> 
     return this.#server.answerMcp(request, member)
   }
 
-  answerMcpWithPolyfill(request: Request, member: string): Promise<Response> {
-    return this.#server.answerMcpWithPolyfill(request, member)
-  }
-
   showItems(): Promise<Item[]> {
     return this.#server.list.show()
   }

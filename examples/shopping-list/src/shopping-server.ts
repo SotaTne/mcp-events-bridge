@@ -100,11 +100,11 @@ export function createShoppingServer(options: Options) {
     },
   }
 
-  function createServer(extensions: EventsExtension[]): McpServer {
+  function createServer(events: EventsExtension): McpServer {
     const server = new McpServer(
       { name: 'shopping-list', version: '1.0.0' },
       {
-        extensions,
+        extensions: [events],
         // Otherwise agents hold a connection open, and the Durable Object never rests.
         capabilities: { tools: { listChanged: false } },
       },
@@ -138,16 +138,13 @@ export function createShoppingServer(options: Options) {
         return show()
       },
     )
+    // For agents that do not support MCP Events. Those that do can leave these tools alone.
+    registerEventsTools(server, bridge)
     return server
   }
 
-  const mcpHandler = createMcpHandler(() => createServer([sentEvents]))
-  const logHandler = createMcpHandler(() => createServer([loggedEvents]))
-  const polyfillHandler = createMcpHandler(() => {
-    const server = createServer([])
-    registerEventsTools(server, bridge)
-    return server
-  })
+  const mcpHandler = createMcpHandler(() => createServer(sentEvents))
+  const logHandler = createMcpHandler(() => createServer(loggedEvents))
 
   function answerMcp(request: Request, authInfo: AuthInfo | undefined): Promise<Response> {
     const readsLog = ['events/poll', 'events/stream'].includes(
@@ -158,11 +155,7 @@ export function createShoppingServer(options: Options) {
 
   return {
     list,
-    /** For agents that support MCP Events. */
     answerMcp: (request: Request, member: string) => answerMcp(request, authInfoOf(member)),
-    /** For agents that do not. They get tools for events instead. */
-    answerMcpWithPolyfill: (request: Request, member: string) =>
-      polyfillHandler.fetch(request, { authInfo: authInfoOf(member) }),
     subscriptionsOf: async (member: string) =>
       (await bridge.status(authInfoOf(member))).subscriptions,
     unsubscribe: (target: SubscriptionTarget, member: string) =>
