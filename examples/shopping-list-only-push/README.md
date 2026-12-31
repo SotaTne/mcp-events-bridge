@@ -57,8 +57,14 @@ Not tried with a real Muse yet. You need a [pairing](../../packages/muse-connect
    ```
 
 2. Give every member in `.env` a long random token, such as from `openssl rand -hex 32`, and start the server.
-3. Muse has to reach your server, which only listens on your own computer. Open a way to it over HTTPS, such as a tunnel.
-4. Add `https://YOUR-ADDRESS/mcp` to Muse as a connector, with the token of that member. Then ask Muse to tell you when something is added.
+3. Muse has to reach your server, which only listens on your own computer. With [ngrok](https://ngrok.com), for example:
+
+   ```sh
+   ngrok http 8787
+   ```
+
+4. Add `https://YOUR-NAME.ngrok-free.app/mcp`, with the address that ngrok shows, to Muse as a connector, with the token of that member. Then ask Muse to tell you when something is added.
+5. Open the page on <http://localhost:8787>, not through ngrok, and add something as another member.
 
 Muse may be asleep. The server then wakes it up and sends the message again, every 30 seconds for up to 5 times.
 
