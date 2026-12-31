@@ -1,7 +1,6 @@
 import type { PollOperations, PollParams } from '../../bridge/types'
 import { UNTRUSTED_DATA_WARNING } from '../../untrusted-data'
 import {
-  PREFER_MCP_EVENTS_NOTE,
   eventTypeProperties,
   readOnlyAnnotations,
   defineTool,
@@ -12,7 +11,7 @@ export function createPollTool(bridge: PollOperations): EventsToolDefinition {
   return defineTool<PollParams>({
     name: 'events_poll',
     title: 'Poll Events',
-    description: `Get what happened since the last poll of an event type. ${PREFER_MCP_EVENTS_NOTE} The first poll starts from now, so it usually returns no events. Pass the returned cursor to the next poll with the same name and arguments. If hasMore is true, poll again at once. Otherwise wait nextPollMs. If truncated is true, some events were missed. ${UNTRUSTED_DATA_WARNING}`,
+    description: `Get what happened since the last poll of an event type. The first poll starts from now, so it usually returns no events. Pass the returned cursor to the next poll with the same name and arguments. If hasMore is true, poll again at once. Otherwise wait nextPollMs. If truncated is true, some events were missed. ${UNTRUSTED_DATA_WARNING}`,
     inputSchema: {
       type: 'object',
       properties: {

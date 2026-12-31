@@ -54,13 +54,6 @@ export const subscriptionAnnotations: ToolAnnotations = {
   openWorldHint: false,
 }
 
-/**
- * For the tools that start receiving events. An agent that supports MCP Events sees them too, and
- * would be told twice, or through a connector that does not reach it.
- */
-export const PREFER_MCP_EVENTS_NOTE =
-  'If you can receive MCP Events without these tools, do that instead.'
-
 /** For the tools that list subscriptions. Whether two overlap is for the server to know. */
 export const OVERLAP_NOTE =
   'Two of the same event type can both bring the same event, so unsubscribe from any you do not need.'
