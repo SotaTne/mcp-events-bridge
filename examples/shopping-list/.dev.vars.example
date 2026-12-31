@@ -1,0 +1,4 @@
+# Who may use the list: a token of their own for each member.
+MEMBERS='{"alice-token":"alice","bob-token":"bob"}'
+# For real use: openssl rand -base64 32
+WEBHOOK_MASTER_SECRET="only-for-trying-it-on-your-own-computer"
