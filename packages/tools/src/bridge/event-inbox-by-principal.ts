@@ -1,5 +1,5 @@
 import {
-  createEventKeeper,
+  createEventInbox,
   type Event,
   type EventRef,
   type StoredEvent,
@@ -12,13 +12,13 @@ import type { BridgeEventStore, Recipient, SubscriptionTarget } from './types'
 export const READ_TOOL_NAME = 'events_read_by_id'
 
 /** Keeps stored events apart by principal, so an ID alone never reads another user's event. */
-export interface EventKeeperByPrincipal {
+export interface EventInboxByPrincipal {
   /**
    * Stores an event of the recipient's subscription, for the principal to read. The reference
    * carries its ID, never its data. When the same event comes to the same subscription again, it
    * gets the same ID, and `notified` says whether the recipient was told of it.
    */
-  keep(
+  put(
     recipient: Recipient,
     target: SubscriptionTarget,
     event: Event,
@@ -29,13 +29,13 @@ export interface EventKeeperByPrincipal {
   read(principal: string, id: string): Promise<StoredEvent | null>
 }
 
-export function createEventKeeperByPrincipal(store: BridgeEventStore): EventKeeperByPrincipal {
+export function createEventInboxByPrincipal(store: BridgeEventStore): EventInboxByPrincipal {
   return {
-    async keep(recipient, target, event) {
+    async put(recipient, target, event) {
       const id = await refIdOf(recipient, target, event)
       const key = keyOf(recipient.principal, id)
       let notified = false
-      const keeper = createEventKeeper({
+      const inbox = createEventInbox({
         toolName: READ_TOOL_NAME,
         generateId: () => id,
         store: {
@@ -43,7 +43,7 @@ export function createEventKeeperByPrincipal(store: BridgeEventStore): EventKeep
           get: () => store.get(key),
         },
       })
-      const ref = await keeper.keep(event)
+      const ref = await inbox.put(event)
       return { ref, notified }
     },
     markNotified: async (principal, id) => store.markNotified(keyOf(principal, id)),

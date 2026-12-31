@@ -1,4 +1,4 @@
-import { READ_TOOL_NAME } from '../../bridge/event-keeper-by-principal'
+import { READ_TOOL_NAME } from '../../bridge/event-inbox-by-principal'
 import type { SubscribeOperations, SubscriptionTarget } from '../../bridge/types'
 import {
   OVERLAP_NOTE,

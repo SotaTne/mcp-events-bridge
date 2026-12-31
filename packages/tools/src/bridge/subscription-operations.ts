@@ -1,6 +1,6 @@
 import { assertValidEventName } from '@mcp-events-polyfill/core'
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import type { EventKeeperByPrincipal } from './event-keeper-by-principal'
+import type { EventInboxByPrincipal } from './event-inbox-by-principal'
 import type {
   CallerRequest,
   ReadOperations,
@@ -41,7 +41,7 @@ interface SubscriptionOperationsParts extends Pick<
   SubscriptionOptions,
   'principalOf' | 'destinationOf' | 'createConnector'
 > {
-  keeper: EventKeeperByPrincipal
+  inbox: EventInboxByPrincipal
   subscriber: Subscriber
 }
 
@@ -50,7 +50,7 @@ export function createSubscriptionOperations({
   principalOf,
   destinationOf,
   createConnector,
-  keeper,
+  inbox,
   subscriber,
 }: SubscriptionOperationsParts): SubscribeOperations & ReadOperations {
   const requirePrincipal = async (authInfo: AuthInfo | undefined): Promise<string> => {
@@ -110,7 +110,7 @@ export function createSubscriptionOperations({
         throw new Error(`Not subscribed to ${name} with these arguments`)
       }
     },
-    read: async (id, authInfo) => keeper.read(await requirePrincipal(authInfo), id),
+    read: async (id, authInfo) => inbox.read(await requirePrincipal(authInfo), id),
   }
 }
 

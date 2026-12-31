@@ -1,7 +1,7 @@
 import { createEventPipe } from '@mcp-events-polyfill/pipe'
 import { createCallerPipe } from './caller-pipe'
 import { createEventDelivery } from './event-delivery'
-import { createEventKeeperByPrincipal } from './event-keeper-by-principal'
+import { createEventInboxByPrincipal } from './event-inbox-by-principal'
 import { createMemoryEventStore } from './memory-event-store'
 import { createPushSubscriber } from './push/push-subscriber'
 import { createSubscriptionOperations } from './subscription-operations'
@@ -135,10 +135,10 @@ function assembleSubscriptionOperations(
       'The push and webhook modes need principalOf, destinationOf and createConnector',
     )
   }
-  const keeper = createEventKeeperByPrincipal(store)
-  const operationsParts = { principalOf, destinationOf, createConnector, keeper }
+  const inbox = createEventInboxByPrincipal(store)
+  const operationsParts = { principalOf, destinationOf, createConnector, inbox }
   const delivery = createEventDelivery({
-    keeper,
+    inbox,
     createConnector,
     onNotifyFail,
     onSubscriptionGap,

@@ -1,4 +1,4 @@
-import { READ_TOOL_NAME } from '../../bridge/event-keeper-by-principal'
+import { READ_TOOL_NAME } from '../../bridge/event-inbox-by-principal'
 import type { ReadOperations } from '../../bridge/types'
 import { READ_TOOL_DESCRIPTION } from '../../register-read-tool'
 import { readOnlyAnnotations, defineTool, type EventsToolDefinition } from '../definition'

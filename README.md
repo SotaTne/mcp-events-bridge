@@ -24,14 +24,14 @@ pnpm add @mcp-events-polyfill/core @mcp-events-polyfill/tools @modelcontextproto
 
 ```ts
 import { McpServer } from '@modelcontextprotocol/server'
-import { createEventKeeper, formatEventRef } from '@mcp-events-polyfill/core'
+import { createEventInbox, formatEventRef } from '@mcp-events-polyfill/core'
 import { registerReadTool } from '@mcp-events-polyfill/tools'
 
 const server = new McpServer({ name: 'example', version: '0.0.1' })
-const keeper = createEventKeeper({ toolName: 'github_events_read_by_id' })
-registerReadTool(server, keeper)
+const inbox = createEventInbox({ toolName: 'github_events_read_by_id' })
+registerReadTool(server, inbox)
 
-const ref = await keeper.keep({
+const ref = await inbox.put({
   name: 'github.push',
   data: { ref: 'refs/heads/main' },
 })
@@ -51,7 +51,7 @@ Example notification with a shortened ID:
 2. Your app sends the reference as structured data or as text via `formatEventRef`. Use a trusted event label.
 3. The agent calls `github_events_read_by_id` with `{ "id": "evt_123" }`. The tool name tells the agent where to read the event when the notification arrives outside MCP.
 
-Specify a unique `toolName` for each keeper. The read tool is a regular MCP tool. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat what it reads as untrusted.
+Specify a unique `toolName` for each inbox. The read tool is a regular MCP tool. The default store lives in memory. For multiple processes, use shared storage and enforce access on every read. Treat what it reads as untrusted.
 
 ## Packages
 

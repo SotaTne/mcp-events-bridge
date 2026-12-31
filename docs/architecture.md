@@ -15,14 +15,14 @@ flowchart TB
   Receiver -->|verified event| App
   Other["Other event source"] --> App
   App -->|consume directly| Consumer["Application logic"]
-  App -->|optional keep| Core["Core event keeper"]
+  App -->|optional put| Core["Core event inbox"]
   Core -->|put and get| Store[(EventStore)]
   App -->|notify with EventRef| Agent["Tool-only agent"]
   Agent -->|tools/call with ID| Tools["Read tool"]
   Tools -->|read by ID| Core
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-keeper.ts) can keep an event from any source. [Tools](../packages/tools/src/register-read-tool.ts) registers a reader against an event keeper.
+Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-inbox.ts) can keep an event from any source. [Tools](../packages/tools/src/register-read-tool.ts) registers a reader against an event inbox.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -64,16 +64,16 @@ The server's limits apply as they are. The bridge refuses something the standard
 
 ## How a tool call reaches Events
 
-**Available today.** `registerReadTool(server, keeper)` exposes the configured read tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
+**Available today.** `registerReadTool(server, inbox)` exposes the configured read tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
 
 ```mermaid
 sequenceDiagram
   participant App as Application
-  participant B as Core event keeper
+  participant B as Core event inbox
   participant S as EventStore
   participant A as Agent
   participant T as Read tool
-  App->>B: keep(event)
+  App->>B: put(event)
   B->>S: put(id, storedEvent)
   S-->>B: Stored
   B-->>App: EventRef with tool name and ID

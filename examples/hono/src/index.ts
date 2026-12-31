@@ -1,7 +1,7 @@
 import { createMcpHonoApp } from '@modelcontextprotocol/hono'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import {
-  createEventKeeper,
+  createEventInbox,
   createMemoryStore,
   formatEventRef,
   type EventStore,
@@ -12,17 +12,17 @@ import { registerReadTool } from '@mcp-events-polyfill/tools'
 // Single-tenant example: one shared store across per-request McpServer instances.
 export function createApp(store: EventStore = createMemoryStore()) {
   const app = createMcpHonoApp()
-  const keeper = createEventKeeper({ toolName: 'hono_events_read_by_id', store })
+  const inbox = createEventInbox({ toolName: 'hono_events_read_by_id', store })
 
   const mcpHandler = createMcpHandler(() => {
     const server = new McpServer({ name: 'hono-example', version: '0.0.1' })
-    registerReadTool(server, keeper)
+    registerReadTool(server, inbox)
     return server
   })
 
   app.all('/mcp', (c) => mcpHandler.fetch(c.req.raw))
 
-  return { app, keeper }
+  return { app, inbox }
 }
 
 // Multi-tenant pattern: bind the store to the verified tenant on every read and write.
@@ -38,8 +38,8 @@ export function createScopedStore(backing: Map<string, StoredEvent>, tenantId: s
 }
 
 export async function demo() {
-  const { app, keeper } = createApp()
-  const ref = await keeper.keep({
+  const { app, inbox } = createApp()
+  const ref = await inbox.put({
     name: 'github.push',
     data: { ref: 'refs/heads/main' },
   })

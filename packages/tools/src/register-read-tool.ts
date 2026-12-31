@@ -1,10 +1,10 @@
-import type { EventKeeper } from '@mcp-events-polyfill/core'
+import type { EventInbox } from '@mcp-events-polyfill/core'
 import { fromJsonSchema, type McpServer } from '@modelcontextprotocol/server'
 import { UNTRUSTED_DATA_WARNING } from './untrusted-data'
 
 export const READ_TOOL_DESCRIPTION = `Read a stored event by its reference ID. ${UNTRUSTED_DATA_WARNING}`
 
-export function registerReadTool(server: McpServer, keeper: EventKeeper): void {
+export function registerReadTool(server: McpServer, inbox: EventInbox): void {
   const inputSchema = fromJsonSchema<{ id: string }>({
     type: 'object',
     properties: {
@@ -15,7 +15,7 @@ export function registerReadTool(server: McpServer, keeper: EventKeeper): void {
   })
 
   server.registerTool(
-    keeper.toolName,
+    inbox.toolName,
     {
       title: 'Read Stored Event',
       description: READ_TOOL_DESCRIPTION,
@@ -28,7 +28,7 @@ export function registerReadTool(server: McpServer, keeper: EventKeeper): void {
       },
     },
     async ({ id }) => {
-      const event = await keeper.read(id)
+      const event = await inbox.read(id)
       if (event === null) {
         return {
           isError: true,

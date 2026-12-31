@@ -1,5 +1,5 @@
-export type { EventKeeper, EventKeeperOptions } from './event-keeper'
-export { createEventKeeper } from './event-keeper'
+export type { EventInbox, EventInboxOptions } from './event-inbox'
+export { createEventInbox } from './event-inbox'
 export type { Event, StoredEvent } from './event'
 export type { EventRef } from './event-ref'
 export type { EventStore } from './event-store'
