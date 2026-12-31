@@ -7,3 +7,6 @@ coverage
 .dev.vars
 .wrangler
 examples/*/public
+.env
+examples/*/list.json
+examples/*/muse.json
