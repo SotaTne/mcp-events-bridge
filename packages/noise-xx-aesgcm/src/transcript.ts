@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// Licensed under the Apache License, Version 2.0. See LICENSE-APACHE.
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 //
 // Changed: ported from the Muse Gadget SDK (Python) to TypeScript and the standard Web Crypto API,
-// and reduced to what sending a message needs.
+// and given both sides of the handshake, prologues, payloads and lasting keys.
 
-import { concat, utf8, type Bytes } from '../bytes'
+import { concat, type Bytes } from './bytes'
 import { createCipher, type Cipher } from './cipher'
 
 /**
@@ -26,9 +26,9 @@ export interface Transcript {
 
 const PROTOCOL_NAME = 'Noise_XX_25519_AESGCM_SHA256'
 
-export async function createTranscript(prologue: Bytes = new Uint8Array()): Promise<Transcript> {
+export async function createTranscript(prologue: Bytes): Promise<Transcript> {
   let hash: Bytes = new Uint8Array(32)
-  hash.set(utf8(PROTOCOL_NAME))
+  hash.set(new TextEncoder().encode(PROTOCOL_NAME))
   let chainingKey = hash
   let cipher: Cipher | undefined
 

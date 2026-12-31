@@ -1,9 +1,13 @@
 {
-  "name": "@mcp-events-polyfill/muse-connector",
+  "name": "noise-xx-aesgcm",
   "version": "0.0.1",
   "private": true,
-  "license": "(MIT AND Apache-2.0)",
+  "description": "The Noise_XX_25519_AESGCM_SHA256 handshake, with nothing but the Web Crypto API",
+  "license": "Apache-2.0",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

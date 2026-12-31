@@ -1,10 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// Licensed under the Apache License, Version 2.0. See LICENSE-APACHE.
+// Licensed under the Apache License, Version 2.0. See LICENSE.
 //
 // Changed: ported from the Muse Gadget SDK (Python) to TypeScript and the standard Web Crypto API,
-// and reduced to what sending a message needs.
+// and given both sides of the handshake, prologues, payloads and lasting keys.
 
-import type { Bytes } from '../bytes'
+import type { Bytes } from './bytes'
+
+/** How much longer encrypting makes a message. */
+export const TAG_LENGTH = 16
 
 /** Encrypts or decrypts the messages of one direction. Each counts, so none may be left out. */
 export interface Cipher {
