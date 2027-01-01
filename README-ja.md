@@ -6,47 +6,28 @@
 
 イベントは、公式の MCP SDK でいつもどおりに書きます。そのサーバーに、polyfill を 2 つの呼び出しで足すだけです。エージェントは変えなくてよく、MCP ツールを使えれば足ります。
 
+**別のサーバーも、新しいポートも要りません。** polyfill は自分のサーバーと同じプロセスで動き、`poll`、`push`、`webhook` のどれでも、ネットワークを一度も通さずにイベントを受け取ります。`webhook` と `push` では、そこから、自分で決めた方法でエージェントに知らせます。
+
+エージェントが MCP Events に対応したら、polyfill だけを外せます。イベントは書き直さずに済みます。
+
+## どれを選ぶか
+
+**チャットや API などで、アプリからエージェントにメッセージを送れるなら、`webhook` を選びます。** どこでも動き、プロセスが止まっても購読は続きます。送る手段がなければ、`poll` を使います。
+
+| | `webhook` | `poll` | `push` |
+| --- | --- | --- | --- |
+| エージェントは | 知らせを受け取る | 自分から聞く | 知らせを受け取る |
+| 自分で書くもの | 知らせの送り方と、2 つの保存先 | 特になし | 知らせの送り方 |
+| サーバーは | どこでもよい。サーバーレスでもよい | どこでもよい。サーバーレスでは、イベントを `check` で書く | 動き続ける必要がある |
+| 例 | [webhook の買い物リスト](examples/shopping-list-only-webhook/README.md) | [poll の買い物リスト](examples/shopping-list-only-poll/README.md) | [push の買い物リスト](examples/shopping-list-only-push/README.md) |
+
+`poll` は、ほかの 1 つと組み合わせられます。ただし、今の SDK では、サーバーレスで 1 つのイベントを [poll と webhook の両方](packages/tools/README.md#poll-and-webhook-on-serverless-hosts)にうまく使えません。
+
+例は、同じアプリを 3 通りに作ったものです。家族が買い物リストに何かを足すと、自分のエージェントにわかります。
+
 ## 使い方
 
-### poll
-
-エージェントが自分から聞きに来ます。コードはこれで全部です。
-
-```ts
-import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
-import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
-import { EventsExtension } from '@modelcontextprotocol/server/ext/events'
-import { z } from 'zod'
-
-// イベント。公式の MCP SDK の書き方のまま
-const events = new EventsExtension()
-const todoCreated = events.registerEvent('todo.created', {
-  description: 'A to-do was created.',
-  payloadSchema: z.object({ title: z.string() }),
-  emitOnly: true,
-})
-
-// polyfill。エージェントの代わりに、自分のサーバーに聞きに行く
-const bridge = createEventsBridge({
-  modes: ['poll'],
-  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
-})
-
-const mcp = createMcpHandler(() => {
-  const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
-  registerEventsTools(server, bridge) // polyfill
-  return server
-})
-
-// 起きたとき
-await todoCreated.emit({ data: { title: 'Buy milk' } })
-```
-
-MCP Events に対応したエージェントは、これまでどおり使えます。未対応のエージェントは、新しい 2 つのツールを使います。`events_list` でどんなイベントがあるかを見て、`events_poll` で前に聞いた後に起きたことを読みます。
-
-利用者がいるなら、SDK の決まりどおり `getPrincipal` で区別します。polyfill は誰が呼んだかをそのまま渡し、誰がどのイベントを見てよいかはサーバーが決めます。
-
-### push
+### webhook
 
 エージェントは一度購読すれば、イベントのたびに知らせを受け取れます。
 
@@ -61,20 +42,25 @@ sequenceDiagram
   S-->>A: イベントの本文
 ```
 
-知らせは、チャットなど、エージェントが読める所に送ります。MCP には、MCP Events に未対応のエージェントを呼び起こす方法がないので、送り方は[コネクタ](packages/tools/README.md#connectors)として自分で決めます。知らせには ID だけが入り、本文はエージェントがツールで読みます。
-
-上のコードの `events` と `bridge` を、次のように置き換えます。
+知らせには ID だけが入り、本文はエージェントがツールで読みます。MCP には、MCP Events に未対応のエージェントを呼び起こす方法がないので、知らせの送り方は[コネクタ](packages/tools/README.md#connectors)として自分で決めます。試すだけなら、データベースは要りません。
 
 ```ts
-import type { AuthInfo } from '@modelcontextprotocol/server'
+import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
+import { createMcpHandler, McpServer, type AuthInfo } from '@modelcontextprotocol/server'
+import {
+  EventsExtension,
+  InMemoryWebhookSubscriptionStore,
+} from '@modelcontextprotocol/server/ext/events'
+import { z } from 'zod'
 
 // 誰が呼んだか。認証で確かめた値を使い、イベントと polyfill で同じにする
 const principalOf = (authInfo?: AuthInfo) => (authInfo?.extra?.userId as string) ?? null
 
-const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
+const webhookStore = new InMemoryWebhookSubscriptionStore() // まず試すため。本番では置き換える
 
+// polyfill。エージェントの代わりに、自分のサーバーのイベントを購読する
 const bridge = createEventsBridge({
-  modes: ['push'],
+  modes: ['webhook'],
   fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
   principalOf,
   destinationOf: () => undefined, // 同じ人のエージェントは、みな購読を共有する
@@ -82,52 +68,86 @@ const bridge = createEventsBridge({
   createConnector: ({ principal }) => ({
     sendMessage: ({ text }) => sendToAgentOf(principal, text),
   }),
+  webhookStore,
+  webhookMasterSecret: process.env.WEBHOOK_MASTER_SECRET!, // openssl rand -base64 32
+})
+
+// イベント。公式の MCP SDK の書き方のまま
+const events = new EventsExtension({
+  getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
+  webhookStore,
+  webhookSender: bridge.createWebhookSender(),
+  webhookTtlMs: 30 * 24 * 60 * 60 * 1000, // 購読が続く長さ
+})
+const todoCreated = events.registerEvent('todo.created', {
+  description: 'A to-do was created.',
+  payloadSchema: z.object({ title: z.string() }),
+  emitOnly: true,
+  match: ({ principal }, { data }) => canSee(principal, data), // 誰が見てよいか。自分で書く
+})
+
+const mcp = createMcpHandler(() => {
+  const server = new McpServer({ name: 'todo', version: '1.0.0' }, { extensions: [events] })
+  registerEventsTools(server, bridge) // polyfill
+  return server
+})
+
+// 起きたとき
+await todoCreated.emit({ data: { title: 'Buy milk' } })
+```
+
+MCP Events に対応したエージェントは、直接イベントを使えます。そちらにも webhook を送るなら、[その送り方も渡します](packages/tools/README.md#subscribe-by-webhook)。polyfill の webhook はプロセスの外に出ないので、受け取るための URL を公開する必要はありません。
+
+#### 本番で使うとき
+
+- **2 つの保存先をデータベースにします。** メモリのままでは、再起動すると購読も、まだ読まれていないイベントも消えます。SDK が webhook のために使う `webhookStore` を置き換え、イベントを置く [`store`](packages/tools/README.md#the-store) を bridge に渡します。Cloudflare Workers 用は[例](examples/shopping-list-only-webhook/src/storage.ts)にあります。
+- **送れなかった知らせを送り直します。** イベントは預けたまま残りますが、polyfill は自分からは送り直しません。自分のキューに入れてください。
+
+  ```ts
+  const bridge = createEventsBridge({
+    // 上の設定に加えて
+    onNotifyFail: (error, message) => queue.add(message),
+  })
+
+  // あとで、キューの処理の中で
+  await sendToAgentOf(message.principal, message.text)
+  ```
+
+- **購読は `refreshBefore` で終わり、誰にも知らされません。** それまでに、エージェントがもう一度購読する必要があります。期限は `events_subscribe` と `events_status` の答えに入っています。
+- **サーバーレスでは**、イベントに `replay: false` を足し、`emit` の後に `events.settled()` を待ちます。待たないと、知らせを送る前にプロセスが止まることがあります。
+
+### poll
+
+エージェントが自分から聞きに来るので、送り方を書く必要はありません。上のコードの `events` と `bridge` を置き換え、`webhookStore` を消します。
+
+```ts
+const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
+
+const bridge = createEventsBridge({
+  modes: ['poll'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
 })
 ```
 
-サーバーは動き続ける必要があります。止まると、購読も終わります。
+エージェントは 2 つのツールを使います。`events_list` でどんなイベントがあるかを見て、`events_poll` で前に聞いた後に起きたことを読みます。
 
-### webhook
+### push
 
-こちらも知らせを受け取れます。購読は自分のデータベースに残るので、プロセスが止まっても続き、サーバーレスでも動きます。`principalOf` は上と同じものを使い、`events` と `bridge` を置き換えます。今度は `bridge` を先に書きます。
+`webhook` と同じように知らせを受け取れて、保存先を書かずに済みます。ただし、サーバーは動き続ける必要があり、止まると購読も終わります。`webhook` のコードの `events` と `bridge` を置き換え、`webhookStore` を消します。
 
 ```ts
+const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
+
 const bridge = createEventsBridge({
-  modes: ['webhook'],
+  modes: ['push'],
   fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
   principalOf,
   destinationOf: () => undefined,
   createConnector: ({ principal }) => ({
     sendMessage: ({ text }) => sendToAgentOf(principal, text),
   }),
-  store, // 自分のデータベース。エージェントが読むまで、イベントを置く
-  webhookStore, // 自分のデータベース。誰が何を購読しているか
-  webhookMasterSecret: process.env.WEBHOOK_MASTER_SECRET!, // openssl rand -base64 32
-})
-
-const events = new EventsExtension({
-  getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
-  webhookStore, // 上と同じもの
-  webhookSender: bridge.createWebhookSender(),
-  webhookTtlMs: 30 * 24 * 60 * 60 * 1000, // 購読が続く長さ
 })
 ```
-
-- 2 つの保存先は、使うデータベースに合わせて自分で書きます（[`store`](packages/tools/README.md#the-store)、[`webhookStore`](packages/tools/README.md#subscribe-by-webhook)）。Cloudflare Workers 用は[例](examples/shopping-list-only-webhook/src/storage.ts)にあります。
-- サーバーレスでは、イベントに `replay: false` を足し、`emit` の後に `events.settled()` を待ちます。待たないと、知らせを送る前にプロセスが止まることがあります。
-- webhook はプロセスの外に出ないので、受け取るための URL を公開する必要はありません。MCP Events に対応したエージェントにも webhook を送るなら、[その送り方も渡します](packages/tools/README.md#subscribe-by-webhook)。
-
-### どれを選ぶか
-
-| | `poll` | `webhook` | `push` |
-| --- | --- | --- | --- |
-| エージェントは | 自分から聞く | 知らせを受け取る | 知らせを受け取る |
-| サーバーは | どこでもよい。サーバーレスでは、イベントを `check` で書く | どこでもよい。サーバーレスでもよい | 動き続ける必要がある |
-| 例 | [poll の買い物リスト](examples/shopping-list-only-poll/README.md) | [webhook の買い物リスト](examples/shopping-list-only-webhook/README.md) | [push の買い物リスト](examples/shopping-list-only-push/README.md) |
-
-`poll` は、ほかの 1 つと組み合わせられます。ただし、今の SDK では、サーバーレスで 1 つのイベントを [poll と webhook の両方](packages/tools/README.md#poll-and-webhook-on-serverless-hosts)にうまく使えません。
-
-例は、同じアプリを 3 通りに作ったものです。家族が買い物リストに何かを足すと、自分のエージェントにわかります。
 
 ## 設計思想
 
