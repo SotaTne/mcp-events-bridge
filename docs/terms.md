@@ -1,20 +1,24 @@
-# 用語
+# Terms
 
-コードを知らない人との会話にも出てくる語だけを載せます。コード、テスト、文書でも、この語をこの意味で使います。
+English | [日本語](terms-ja.md)
 
-> 「さっきの**通知**、失敗したよ。でも**購読**は続いてるから、次の**イベント**は届くよ。」
+> The Japanese version is the original. Where the two differ, it decides.
 
-部品の名前は [architecture](architecture.md) で説明します。poll、push、webhook の意味は MCP Events の仕様に従います。
+Only words that also come up when talking with people who do not know the code. Code, tests and documents use them in this sense too.
 
-| 語 | コードでは | 意味 | 間違えやすいところ |
-| --- | --- | --- | --- |
-| 利用者 | principal | イベントを受け取る本人。サーバーが、確かめた認証情報から決める | OAuth のクライアント ID とは限らない。何人もで同じ ID を使うことがある |
-| イベントの種類 | event type | `todo.created` のような分類 | 起きたことそのものではない。一覧に出るのは種類だけ |
-| イベント | event | 実際に起きた 1 件 | 購読ではなく利用者に属する。購読が終わっても、届いたイベントは残る |
-| 購読 | subscription | 誰が、どこで、どの種類を、どの条件で受け取るか | 接続とは違う。接続が切れてつなぎ直しても、同じ購読のまま |
-| 参照 | reference | 預けたイベントの引換券。これを使って本文を読む | 本文は入っていない。持っているだけでは、他人のイベントは読めない |
-| 受信箱 | inbox | イベントを預けておき、参照を使って読む所 | 保存先（store）とは違う。store は受信箱の中身を置く場所。届いたものを振り分けるだけのもの（router）も、受信箱と呼ばない |
-| 届け先 | destination | 同じ利用者のうち、どのエージェントの、どの会話に知らせるか。依頼を見て、アプリが文字列で決める | 誰かを決めるのは利用者のほう。届け先が違っても、同じ利用者のイベントは読める |
-| コネクタ | connector | 一つの届け先に、通知を届けるもの。届け先が決まってから作る | 何を知らせるかは決めない。購読もイベントも持たない |
-| 通知 | notify | 参照を利用者に知らせること | 預けることとは違う。通知に失敗しても、イベントは預けたまま残る |
-| 抜け | gap | 購読の途中のイベントが、届かないままになったかもしれないこと | 購読の終わりではない。この後のイベントは届く。何も抜けていないこともある |
+> "That **message** just now failed. But the **subscription** goes on, so the next **event** will come."
+
+The names of the parts are explained in [architecture](architecture.md). Poll, push and webhook mean what the specification of MCP Events says.
+
+| Term | Meaning | Easy to get wrong |
+| --- | --- | --- |
+| principal, or user | The person who receives the events. The server decides who that is, from credentials it has verified | Not always the OAuth client ID. Many people can share one |
+| event type | A kind of event, such as `todo.created` | Not something that happened. A list shows only the types |
+| event | One thing that really happened | It belongs to the user, not to the subscription. When a subscription ends, the events that came stay |
+| subscription | Who receives which type, where, and under which conditions | Not a connection. When that drops and is made again, it is still the same subscription |
+| reference | The claim ticket for a stored event. With it, one reads the event | It does not contain the event. Having one is not enough to read somebody else's |
+| inbox | Where events are kept, to be read with a reference | Not the store, which is where an inbox puts its contents. Nor something that only passes on what arrives, which is a router |
+| destination | Which agent of the same user, and which conversation of it, is told. The application decides it from the request, as a string | It does not say who: the principal does. Another destination of the same user can still read their events |
+| connector | Gets messages to one destination. Created once the destination is known | It does not decide what to tell, and holds neither subscriptions nor events |
+| notify | To tell the user of a reference, by sending a message | Not the same as storing. When it fails, the event stays stored |
+| gap | Events in the middle of a subscription may never have arrived | Not the end of the subscription: later events still come. Perhaps nothing was missed at all |

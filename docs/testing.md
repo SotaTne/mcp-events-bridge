@@ -1,91 +1,97 @@
-# テストのあり方
+# How we test
 
-テストをどこに置き、何と比べ、いつ消すかを決めるための文書です。テストを足す理由そのものは、[設計原則](principles.md#テスト)に書いています。
+English | [日本語](testing-ja.md)
 
-## 正しさの基準は、標準の MCP Events
+> The Japanese version is the original. Where the two differ, it decides.
 
-この polyfill の目標は、MCP Events に対応していないエージェントでも、対応しているのと同じように使えることです。だから、期待する動きを自分たちだけで決めず、まず標準のクライアントと比べます。
+This document decides where a test goes, what it compares with, and when to delete it. The reason to add a test at all is in the [design principles](principles.md#tests).
 
-`tests/parity-e2e` では、同じサーバーと同じ場面を次の 2 通りで動かし、同じ結果になるかを確かめます。
+The titles of the scenes in `tests` are in Japanese. Those quoted here are translated.
 
-- **standard**: MCP Events に対応した、SDK のクライアント
-- **polyfill**: MCP Events を知らず、普通のツールを呼ぶだけのエージェント
+## Standard MCP Events say what is correct
 
-polyfill だけが失敗すれば、それは標準との違いです。両方が失敗すれば、場面の書き方か、標準についての思い込みが間違っています。
+The goal of this polyfill is that agents without MCP Events support can use events as if they had it. So we do not decide by ourselves what to expect, but first compare with a standard client.
 
-## 置き場所
+`tests/parity-e2e` runs the same scene on the same server in these two ways, and checks that the result is the same:
 
-上から順に当てはめ、最初に合った所に置きます。
+- **standard**: the client of the SDK, which supports MCP Events
+- **polyfill**: an agent that knows nothing of MCP Events, and only calls ordinary tools
 
-1. **1 つの部品だけで確かめられる** → `src/name.ts` の隣の `name.test.ts`。公開していなくても直接 import し、部品と一緒に移し、一緒に消します。
-2. **標準のクライアントでも同じ場面を試せる** → `tests/parity-e2e`。
-3. **標準のクライアントにはなく、つないで初めてわかる** → `tests/polyfill-only-e2e`。Workers で動くかも、ここで確かめる。Vitest の中では Node の機能が使えてしまうので、Workers だけで動かす。
-4. **例のアプリが動くか** → その例の `src`。例の README に書いた使い方だけを確かめ、polyfill の細かい動きは上の 3 つに任せます。
+If only the polyfill fails, it differs from the standard. If both fail, the scene is written wrong, or we believed something about the standard that is not so.
 
-3 では、アプリケーションと同じように、公開しているものだけを使います。迷ったら 2 を先に試します。polyfill だけのテストは、標準とずれていても気づけないからです。
+## Where a test goes
 
-ツールの説明やエラーの文を変えたら、本物のエージェントにもつないで、普通の言葉で頼みます。テストのエージェントは決めたとおりにツールを呼ぶだけなので、文が誤解されても気づけません。「`muse.jsonl` に追加して」というエラーを見た Claude Code が、サーバーのファイルを自分のパソコンの中で探したことがあります。
+Go through these from the top, and take the first that fits.
 
-## 何を一緒に置くか
+1. **One part is enough to check it** → `name.test.ts`, next to `src/name.ts`. Import the part directly even if it is not public. Move and delete the test together with it.
+2. **A standard client can try the same scene** → `tests/parity-e2e`.
+3. **A standard client has no such thing, and it only shows once the parts are connected** → `tests/polyfill-only-e2e`. Whether it runs on Workers is checked here too. Run that on Workers alone, as the features of Node are available inside Vitest.
+4. **Whether an example app works** → the `src` of that example. Check only the uses its README describes, and leave the details of the polyfill to the three above.
 
-同じファイルやフォルダに置くのは、次に当てはまるテストです。
+In 3, use only what is public, as an application would. When unsure, try 2 first. A test of the polyfill alone does not notice when it departs from the standard.
 
-- **同じ理由で変わる。** 仕様を 1 つ変えたとき、一緒に直すことになります。
-- **一緒に確かめる必要がある。** 1 つを変えたら、残りも正しいままかを見ないと安心できません。
+When you change the description of a tool or the text of an error, also connect a real agent, and ask it in ordinary words. The agents in the tests call tools as they were told to, so they do not notice a text that is misunderstood. Claude Code once read the error "add it to `muse.jsonl`", and went looking for that file of the server on the user's own computer.
 
-ファイルを開いた人が、ほかに何を見るべきかをその場でわかるようにするためです。同じ部品を使う、準備のコードが同じ、というだけではまとめません。
+## What to put together
 
-たとえば、続きの位置を覚える、使う、忘れるテストは 1 か所に置きます。忘れ方だけを変えても、次の購読が始まる位置に響くからです。
+Put tests in the same file or folder when one of these is true:
 
-1 つの変更であちこちのファイルを直すなら、分けすぎです。関係のないテストが同じファイルに集まるなら、まとめすぎです。
+- **They change for the same reason.** When one part of the specification changes, you fix them together.
+- **They have to be checked together.** When you change one, you cannot be sure of the others without looking at them.
 
-## 標準と違ったとき
+This is so that whoever opens the file sees at once what else to look at. Using the same part, or the same setup code, is not reason enough.
 
-テストを結果に合わせて直す前に、どちらかを決めます。
+For example, the tests for remembering, using and forgetting the position to go on from are in one place. Even a change only to how it is forgotten affects where the next subscription starts.
 
-- **直す**: 直すのと同じ PR に、その場面を入れます。失敗するテストを main に入れません。先に、その誤りに単体テストが気づかなかった理由も調べます。テストがないのか、誤った動きを正しいとしているのかを見て、単体テストから直します。誤りが 1 つあれば近くにもあると考え、周りのロジックも確かめます。
-- **わざと違うままにする**: `intended-differences.test.ts` に、両方の結果を並べて書きます。polyfill でその後どうすれば続けられるかまで確かめます。
+If one change has you fixing files all over, they are split too far. If unrelated tests gather in one file, too much has been put together.
 
-たとえば webhook の購読は、標準のクライアントなら期限の前に自分で更新します。polyfill では、エージェントがもう一度購読します。更新のために動き続けるプロセスを置かないと決めたからです。
+## When it differs from the standard
 
-このファイルに書いていない違いは、見つけたら誤りとして扱います。
+Before you change a test to fit the result, decide which of these it is:
 
-標準のクライアントがアプリケーションに渡すもののうち、次の 2 つは比べません。
+- **Fix it**: put the scene in the same PR as the fix. Do not bring a failing test into main. First find out why the unit tests did not notice the mistake: is there no test, or does one take the wrong behavior for correct? Then start by fixing the unit tests. Assume that where there is one mistake there are more nearby, and check the logic around it.
+- **Keep the difference on purpose**: write it in `intended-differences.test.ts`, with both results side by side. Also check what to do with the polyfill to go on from there.
 
-- **イベントの `cursor`**: 購読の続きの位置は Bridge が覚え、エージェントには渡しません。poll では、イベントごとではなく答えに 1 つ付きます。
-- **webhook の `deliveryStatus`**: 外の URL に届いているかを知るためのものです。Bridge の webhook は外に出ず、預けられなければ `onError` に伝わります。
+For example, a standard client renews a webhook subscription by itself before it expires. With the polyfill, the agent subscribes again. We decided not to have a process that keeps running just to renew.
 
-他人による乗っ取りと妨害は、`tests/polyfill-only-e2e` の `other-users.test.ts` に集めます。購読や保存の仕組みを変えたら、考えられる攻撃を足します。足したテストは、コードにその穴をわざとあけて、失敗することを見ます。
+Any difference that is not in this file is treated as a mistake when found.
 
-標準に同じ操作がなく、比べられない限界は、`tests/polyfill-only-e2e` の `limits.test.ts` に書きます。こちらも、できないことだけでなく、どうすれば使えるかまで確かめます。
+Of what a standard client hands to the application, we do not compare these two:
 
-## 場面の書き方
+- **The `cursor` of an event**: the bridge remembers the position of a subscription, and does not hand it to the agent. With poll there is one for the answer, not one for each event.
+- **The `deliveryStatus` of a webhook**: it tells whether an outside URL is being reached. The webhooks of the bridge do not go outside, and `onError` is told when an event cannot be stored.
 
-- **事件はサーバー側で起こす。** エラー、切断、再起動は `app/server.ts` が起こします。受け取る側ごとに起こし方を変えると、比べたことになりません。
-- **題名は使う人の場面で書く。** 「503 が返っても、直れば続きが届く」のように、何が起きて、どうなるかを書きます。
-- **なぜあるのかを、テストに持たせる。** `compare` に、確かめる公式の要件の id（`meets`）か、独自の理由（`because`）を渡します。公式のテストからは場面だけを借り、コードは写しません。
-- **SDK だけの動きは確かめない。** 署名の形式や再試行の間隔のように、polyfill のコードを壊しても失敗しないテストは、SDK のテストに任せます。
+Takeovers and interference by other users go into `other-users.test.ts` in `tests/polyfill-only-e2e`. When you change how subscriptions or storage work, add the attacks you can think of. For each test you add, open that very hole in the code, and see the test fail.
 
-## 公式の要件との過不足
+Limits that cannot be compared, as the standard has no such operation, go into `limits.test.ts` in `tests/polyfill-only-e2e`. Here too, check not only what cannot be done, but also what to do instead.
 
-テストが「正しく動くか」を見るのに対して、ここでは「テストに見落としがないか」を見ます。別のことなので、`tests/parity-e2e/requirements` に分け、コマンドも分けています。
+## How to write a scene
 
-[MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) は、守るべき動きを id 付きで一覧にしています。その一つひとつを「テストした」か「理由があって入れない」かのどちらかに分けます。どちらでもない要件や、根拠のないテストがあれば、`pnpm requirements:check` が失敗します。
+- **Make things go wrong on the server side.** `app/server.ts` causes the errors, lost connections and restarts. If each receiver had its own way of causing them, it would be no comparison.
+- **Make the title a situation of somebody who uses this.** Say what happens and what comes of it, as in "Even after a 503, the rest arrives once it works again".
+- **Let the test say why it is there.** Pass `compare` the ids of the official requirements it checks (`meets`), or a reason of our own (`because`). Borrow only the scenes from the official tests, and do not copy their code.
+- **Do not check what only the SDK does.** If a test does not fail when the code of the polyfill is broken, as with the format of signatures or the time between retries, leave it to the tests of the SDK.
 
-このコマンドはテストを動かさず、`pnpm test` が保存した結果を読みます。テストを変えたら、先に `pnpm test` を動かします。古い結果のままでは、変えたことに気づけません。CI では、いつも両方を順に動かします。
+## Nothing missing from the official requirements, and nothing extra
 
-要件や根拠を知っているのは `requirements` だけです。場面のテストは、そこから `compare` だけを使います。サーバーやエージェントを置く `app` は、`requirements` を使いません。
+Tests look at whether it works correctly. This looks at whether the tests overlook something. As that is another question, it has its own folder, `tests/parity-e2e/requirements`, and its own command.
 
-設定として人が書くのは `requirements/config.ts` だけです。
+The [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) lists the behavior to keep to, each with an id. We sort every one of them into either "tested" or "left out for a reason". `pnpm requirements:check` fails when a requirement is in neither, or when a test has no grounds.
 
-- **比べる相手を変える**: リポジトリ、commit、ファイルの場所、id のプレフィックスを書き換え、`pnpm requirements:update` を動かします。増えた、消えた、中身が変わった要件が表示されます。増えた要件は、テストか理由を書くまで失敗し続けます。
-- **入れない**: `untested` に理由を書きます。推測ではなく、一度試した結果を書きます。関わるコードを壊し、そのテストだけが気づくなら残し、ほかのテストも気づくなら、どれが気づくかを書いて入れません。
+This command does not run the tests. It reads the results that `pnpm test` saved. So after changing a test, run `pnpm test` first, or you will not notice the change in the old results. CI always runs both, in that order.
 
-`official.json` は手で直しません。公式と同じかは `pnpm requirements:update:check` で確かめます。公式から取ってくるので通信が要ります。そのため CI では、`tests/parity-e2e/requirements` を変えた PR でだけ動かします。
+Only `requirements` knows the requirements and the grounds. The tests of the scenes use nothing from it but `compare`. `app`, which has the server and the agents, does not use `requirements`.
 
-これが保証するのは、要件を見落としていないことだけです。テストが本当にその要件を確かめているかまではわかりません。id を書く前に、コードを壊して失敗することを見ます。
+The only settings written by hand are in `requirements/config.ts`.
 
-## 足したとき、消すとき
+- **Compare with something else**: change the repository, the commit, the location of the file or the prefix of the ids, and run `pnpm requirements:update`. It shows which requirements were added, removed or changed. An added one keeps failing until you write a test or a reason.
+- **Leave one out**: write the reason in `untested`. Write what you found by trying it once, not a guess. Break the code it is about. If only that test notices, keep the test. If others notice too, write which ones, and leave it out.
 
-- **足したら、`pnpm test` と `pnpm requirements:check` を動かす。** 飛ばされたテストや抜けた要件は、全部のテストを動かした結果からだけ正しくわかります。
-- **消す前に、代わりがあるかを確かめる。** そのテストで気づける誤りをコードにわざと入れ、残すテストが失敗することを見ます。題名が似ているだけでは、代わりとみなしません。
+Do not edit `official.json` by hand. `pnpm requirements:update:check` checks that it is the same as the official one. That needs the network, as it fetches from there. So CI runs it only for PRs that change `tests/parity-e2e/requirements`.
+
+All this guarantees is that no requirement was overlooked. It cannot tell whether a test really checks its requirement. Before you write an id, break the code and see the test fail.
+
+## When you add or delete one
+
+- **After adding, run `pnpm test` and `pnpm requirements:check`.** Only the results of all the tests together show correctly what was skipped or missed.
+- **Before deleting, check that something takes its place.** Put the mistake that the test would notice into the code on purpose, and see a remaining test fail. A similar title is not enough to count as a replacement.

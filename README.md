@@ -185,7 +185,7 @@ Two more are used inside those:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [design principles](docs/principles.md) and [terms](docs/terms.md) (in Japanese), [security guidance](docs/security.md) and [webhook signing secrets](packages/pipe/README.md#webhook-signing-secrets). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/architecture.md), [design principles](docs/principles.md) and [terms](docs/terms.md), [security guidance](docs/security.md) and [webhook signing secrets](packages/pipe/README.md#webhook-signing-secrets). Report vulnerabilities via [SECURITY.md](SECURITY.md). Please update both READMEs together.
 
 ## License
 

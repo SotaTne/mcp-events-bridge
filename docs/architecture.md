@@ -2,7 +2,7 @@
 
 An agent that supports MCP Events connects to your server directly, and this project has no part in it. For the others, you add the **events bridge** to the same server. It uses your events as an ordinary client would, and offers them to the agent as tools.
 
-The words used here are defined in [terms](terms.md) (in Japanese).
+The words used here are defined in [terms](terms.md).
 
 ## The parts
 
