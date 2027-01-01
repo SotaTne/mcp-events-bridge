@@ -19,6 +19,8 @@ export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user
 interface Options {
   mode?: 'push' | 'webhook'
   masterSecret?: string
+  /** A user whose agent never answers. */
+  silent?: string
   /** What outlives a process. Processes given the same are one server. */
   stores?: { webhookStore: WebhookSubscriptionStore; store?: BridgeEventStore }
 }
@@ -27,6 +29,7 @@ interface Options {
 export function startServer({
   mode = 'webhook',
   masterSecret = 'a-master-secret-of-32-characters',
+  silent,
   stores = { webhookStore: new InMemoryWebhookSubscriptionStore() },
 }: Options = {}) {
   /** Whom the bridge told of which event. */
@@ -41,7 +44,10 @@ export function startServer({
     ...stores,
     destinationOf: ({ _meta }) => _meta?.thread as string | undefined,
     createConnector: (recipient) => ({
-      sendMessage: (message) => void notified.push({ ...recipient, ...message }),
+      async sendMessage(message) {
+        if (recipient.principal === silent) await new Promise(() => {})
+        notified.push({ ...recipient, ...message })
+      },
     }),
   })
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
