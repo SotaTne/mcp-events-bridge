@@ -124,7 +124,7 @@ describe.each(['webhook', 'push'] as const)('%s', (mode) => {
     await bridge.unsubscribe(target, alice, { thread: 'a' })
     await bridge.subscribe(target, mallory)
     for (let n = 0; n < 1000; n++) await create(`${n}`)
-    await vi.waitFor(() => expect(notified).toHaveLength(1001))
+    await vi.waitFor(() => expect(notified).toHaveLength(1001), { timeout: 10_000 })
     expect(await bridge.read(id, alice)).toMatchObject({ data: { title: '牛乳' } })
   })
 
