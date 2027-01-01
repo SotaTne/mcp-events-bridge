@@ -8,6 +8,10 @@
 
 ## 使い方
 
+### poll
+
+エージェントが自分から聞きに来ます。コードはこれで全部です。
+
 ```ts
 import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -42,9 +46,9 @@ MCP Events に対応したエージェントは、これまでどおり使えま
 
 利用者がいるなら、SDK の決まりどおり `getPrincipal` で区別します。polyfill は誰が呼んだかをそのまま渡し、誰がどのイベントを見てよいかはサーバーが決めます。
 
-## 聞かれるのを待たず、知らせる
+### push
 
-`push` か `webhook` にすると、エージェントは一度購読すれば、イベントのたびに知らせを受け取れます。
+エージェントは一度購読すれば、イベントのたびに知らせを受け取れます。
 
 ```mermaid
 sequenceDiagram
@@ -59,11 +63,66 @@ sequenceDiagram
 
 知らせは、チャットなど、エージェントが読める所に送ります。MCP には、MCP Events に未対応のエージェントを呼び起こす方法がないので、送り方は[コネクタ](packages/tools/README.md#connectors)として自分で決めます。知らせには ID だけが入り、本文はエージェントがツールで読みます。
 
+上のコードの `events` と `bridge` を、次のように置き換えます。
+
+```ts
+import type { AuthInfo } from '@modelcontextprotocol/server'
+
+// 誰が呼んだか。認証で確かめた値を使い、イベントと polyfill で同じにする
+const principalOf = (authInfo?: AuthInfo) => (authInfo?.extra?.userId as string) ?? null
+
+const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
+
+const bridge = createEventsBridge({
+  modes: ['push'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+  principalOf,
+  destinationOf: () => undefined, // 同じ人のエージェントは、みな購読を共有する
+  // この人のエージェントへの知らせの送り方。sendToAgentOf は自分で書く
+  createConnector: ({ principal }) => ({
+    sendMessage: ({ text }) => sendToAgentOf(principal, text),
+  }),
+})
+```
+
+サーバーは動き続ける必要があります。止まると、購読も終わります。
+
+### webhook
+
+こちらも知らせを受け取れます。購読は自分のデータベースに残るので、プロセスが止まっても続き、サーバーレスでも動きます。`principalOf` は上と同じものを使い、`events` と `bridge` を置き換えます。今度は `bridge` を先に書きます。
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['webhook'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+  principalOf,
+  destinationOf: () => undefined,
+  createConnector: ({ principal }) => ({
+    sendMessage: ({ text }) => sendToAgentOf(principal, text),
+  }),
+  store, // 自分のデータベース。エージェントが読むまで、イベントを置く
+  webhookStore, // 自分のデータベース。誰が何を購読しているか
+  webhookMasterSecret: process.env.WEBHOOK_MASTER_SECRET!, // openssl rand -base64 32
+})
+
+const events = new EventsExtension({
+  getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
+  webhookStore, // 上と同じもの
+  webhookSender: bridge.createWebhookSender(),
+  webhookTtlMs: 30 * 24 * 60 * 60 * 1000, // 購読が続く長さ
+})
+```
+
+- 2 つの保存先は、使うデータベースに合わせて自分で書きます（[`store`](packages/tools/README.md#the-store)、[`webhookStore`](packages/tools/README.md#subscribe-by-webhook)）。Cloudflare Workers 用は[例](examples/shopping-list-only-webhook/src/storage.ts)にあります。
+- サーバーレスでは、イベントに `replay: false` を足し、`emit` の後に `events.settled()` を待ちます。待たないと、知らせを送る前にプロセスが止まることがあります。
+- webhook はプロセスの外に出ないので、受け取るための URL を公開する必要はありません。MCP Events に対応したエージェントにも webhook を送るなら、[その送り方も渡します](packages/tools/README.md#subscribe-by-webhook)。
+
+### どれを選ぶか
+
 | | `poll` | `webhook` | `push` |
 | --- | --- | --- | --- |
 | エージェントは | 自分から聞く | 知らせを受け取る | 知らせを受け取る |
 | サーバーは | どこでもよい。サーバーレスでは、イベントを `check` で書く | どこでもよい。サーバーレスでもよい | 動き続ける必要がある |
-| 上のコードに足すもの | なし | 誰が呼んだか、知らせの送り方、保存先、秘密の値 | 誰が呼んだか、知らせの送り方 |
 | 例 | [poll の買い物リスト](examples/shopping-list-only-poll/README.md) | [webhook の買い物リスト](examples/shopping-list-only-webhook/README.md) | [push の買い物リスト](examples/shopping-list-only-push/README.md) |
 
 `poll` は、ほかの 1 つと組み合わせられます。ただし、今の SDK では、サーバーレスで 1 つのイベントを [poll と webhook の両方](packages/tools/README.md#poll-and-webhook-on-serverless-hosts)にうまく使えません。

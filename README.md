@@ -8,6 +8,10 @@ You write your events with the official MCP SDK, as always. Then you add the pol
 
 ## Quick start
 
+### poll
+
+The agent asks what happened. This is all of the code:
+
 ```ts
 import { createEventsBridge, registerEventsTools } from '@mcp-events-polyfill/tools'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -42,9 +46,9 @@ Agents that support MCP Events use them as before. The others use two new tools:
 
 With users, tell them apart in `getPrincipal`, as the SDK asks for. The polyfill passes on who is calling, and your server decides who may see an event.
 
-## Tell the agent, instead of waiting to be asked
+### push
 
-With `push` or `webhook`, an agent subscribes once and is told of each event:
+The agent subscribes once, and is told of each event:
 
 ```mermaid
 sequenceDiagram
@@ -59,11 +63,66 @@ sequenceDiagram
 
 The message goes through a channel the agent can read, such as its chat. MCP itself has no way to wake up an agent without MCP Events, so you say how to send it, with a [connector](packages/tools/README.md#connectors). It carries only an ID, and the agent reads the event with a tool.
 
+In the code above, replace `events` and `bridge`:
+
+```ts
+import type { AuthInfo } from '@modelcontextprotocol/server'
+
+// Who is calling, as your authentication says. The events and the polyfill have to agree on it.
+const principalOf = (authInfo?: AuthInfo) => (authInfo?.extra?.userId as string) ?? null
+
+const events = new EventsExtension({ getPrincipal: (ctx) => principalOf(ctx.http?.authInfo) })
+
+const bridge = createEventsBridge({
+  modes: ['push'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+  principalOf,
+  destinationOf: () => undefined, // All agents of a user share their subscriptions
+  // How to send a message to the agent of this user. `sendToAgentOf` is yours to write.
+  createConnector: ({ principal }) => ({
+    sendMessage: ({ text }) => sendToAgentOf(principal, text),
+  }),
+})
+```
+
+The server has to keep running. Subscriptions end when it stops.
+
+### webhook
+
+The agent is told too, but the subscriptions are in your database. So they go on when the process stops, and it runs on serverless hosts. Take `principalOf` from above, and replace `events` and `bridge`. Here `bridge` comes first:
+
+```ts
+const bridge = createEventsBridge({
+  modes: ['webhook'],
+  fetch: (request, authInfo) => mcp.fetch(request, { authInfo }),
+  principalOf,
+  destinationOf: () => undefined,
+  createConnector: ({ principal }) => ({
+    sendMessage: ({ text }) => sendToAgentOf(principal, text),
+  }),
+  store, // Your database: the events until the agent reads them
+  webhookStore, // Your database: who is subscribed to what
+  webhookMasterSecret: process.env.WEBHOOK_MASTER_SECRET!, // openssl rand -base64 32
+})
+
+const events = new EventsExtension({
+  getPrincipal: (ctx) => principalOf(ctx.http?.authInfo),
+  webhookStore, // The same one
+  webhookSender: bridge.createWebhookSender(),
+  webhookTtlMs: 30 * 24 * 60 * 60 * 1000, // How long a subscription lasts
+})
+```
+
+- Both stores are yours to write, for the database you use: [`store`](packages/tools/README.md#the-store) and [`webhookStore`](packages/tools/README.md#subscribe-by-webhook). [The example](examples/shopping-list-only-webhook/src/storage.ts) has both for Cloudflare Workers.
+- On serverless hosts, add `replay: false` to the event, and wait for `events.settled()` after `emit`, or the process may stop before the message is sent.
+- The webhooks never leave the process, so there is no URL to open to the outside. To also send those of agents with MCP Events, [pass their sender](packages/tools/README.md#subscribe-by-webhook).
+
+### Which to choose
+
 | | `poll` | `webhook` | `push` |
 | --- | --- | --- | --- |
 | The agent | Asks | Is told | Is told |
 | Your server | Any. On serverless hosts, write the event with `check` | Any, serverless too | Has to keep running |
-| What you add to the quick start | Nothing | Who is calling, how to send a message, the stores and a secret | Who is calling, and how to send a message |
 | Example | [Shopping list by poll](examples/shopping-list-only-poll/README.md) | [Shopping list by webhook](examples/shopping-list-only-webhook/README.md) | [Shopping list by push](examples/shopping-list-only-push/README.md) |
 
 `poll` can be combined with one of the others. On serverless hosts, the SDK cannot serve [both poll and webhook](packages/tools/README.md#poll-and-webhook-on-serverless-hosts) well from one event yet.
