@@ -107,6 +107,68 @@ describe.each(['webhook', 'push'] as const)('%s', (mode) => {
     void create('パン')
     await vi.waitFor(() => expect(notified).toMatchObject([{ principal: 'alice' }]))
   })
+
+  it('1 人が購読できるだけ購読しても、他人の購読する枠は残る', async () => {
+    const { bridge } = startServer({ mode, maxSubscriptions: 8 })
+    const projects = Array.from({ length: 8 }, (_, n) => ({
+      ...target,
+      arguments: { project: `${n}` },
+    }))
+    const results = await Promise.allSettled(projects.map((it) => bridge.subscribe(it, mallory)))
+    expect(results.some(({ status }) => status === 'rejected')).toBe(true)
+    await bridge.subscribe(target, alice)
+  })
+
+  it('1 人にイベントが大量に届いても、他人がまだ読んでいないイベントは残る', async () => {
+    const { bridge, create, notified, id } = await startWithAlice()
+    await bridge.unsubscribe(target, alice, { thread: 'a' })
+    await bridge.subscribe(target, mallory)
+    for (let n = 0; n < 1000; n++) await create(`${n}`)
+    await vi.waitFor(() => expect(notified).toHaveLength(1001))
+    expect(await bridge.read(id, alice)).toMatchObject({ data: { title: '牛乳' } })
+  })
+
+  it('エージェントに見えるものに、秘密の値も宛先も出ない', async () => {
+    const { bridge, create, notified } = startServer({ mode })
+    const tools = createEventsToolDefinitions(bridge)
+    const tooLong = { ...target, arguments: { project: 'あ'.repeat(1000) } }
+    const seen: unknown[] = [notified]
+    const call = async (name: string, args: object) => {
+      const { execute } = tools.find((tool) => tool.name === name)!
+      seen.push(await execute({ ...args }, alice).catch(String))
+    }
+    await call('events_list', {})
+    await call('events_subscribe', target)
+    for (const refused of [{ name: 'none' }, { ...target, arguments: {} }, tooLong]) {
+      await call('events_subscribe', refused)
+    }
+    await create('牛乳')
+    await vi.waitFor(() => expect(notified).not.toHaveLength(0))
+    await call('events_read_by_id', { id: notified[0]!.id })
+    await call('events_status', {})
+    await call('events_unsubscribe', target)
+    await call('events_unsubscribe', target)
+    expect(JSON.stringify(seen)).not.toMatch(/whsec_|master-secret|\.invalid/)
+  })
+})
+
+it('push: 他人の接続と同じ番号で取り消しや同じ依頼を送っても、他人には届き続ける', async () => {
+  const { bridge, create, notified, asked, sendRequestAs } = startServer({ mode: 'push' })
+  await bridge.subscribe(target, alice)
+  const bodies = await Promise.all(asked.map((request) => request.clone().text()))
+  const opening = bodies.findIndex((body) => body.includes('"events/stream"'))
+  const { headers } = asked[opening]!
+  const sendAsMallory = async (body: string) => {
+    const request = new Request('https://todo.example/mcp', { method: 'POST', headers, body })
+    return sendRequestAs('mallory', request)
+  }
+  const { id, params } = JSON.parse(bodies[opening]!)
+  const cancel = { method: 'notifications/cancelled', params: { ...params, requestId: id } }
+  await sendAsMallory(JSON.stringify({ jsonrpc: '2.0', ...cancel }))
+  const sameAgain = await sendAsMallory(bodies[opening]!)
+  await sameAgain.body?.cancel()
+  await create('牛乳')
+  await vi.waitFor(() => expect(notified).toMatchObject([{ principal: 'alice' }]))
 })
 
 // 宛先の URL は、利用者と種類と条件がわかれば組み立てられる。知られても困らないこと。
@@ -122,6 +184,33 @@ it('他人の宛先の URL を知って、サーバーに直接頼んでも、�
   expect(notified).toMatchObject([{ principal: 'alice' }])
 })
 
+it('他人の宛先の URL を少し変えても、購読できず、他人にも届かない', async () => {
+  const { bridge, create, notified, sent, askDirectlyAs } = startServer()
+  await bridge.subscribe(target, alice)
+  const { url } = sent[0]!
+  const { host } = new URL(url)
+  const variants = [
+    `${url}&principal=mallory`,
+    url.replace('principal=alice', 'principal=mallory&principal=alice'),
+    url.replace('principal=alice', 'principal=mallory'),
+    `${url}#`,
+    url.replace(host, `${host}:8443`),
+    url.replace(host, `${host}.`),
+    url.replace(host, `user@${host}`),
+    url.replace(host, 'any.mcp-events-polyfill.invalid'),
+  ]
+  for (const [n, variant] of variants.entries()) {
+    // 1 人では 3 回までしか試せない。
+    const server = askDirectlyAs(`mallory-${n}`)
+    const destination = { url: variant, secret: generateWebhookSecret() }
+    await expect(server.subscribeWebhook(target, destination)).rejects.toThrow(
+      'verification failed',
+    )
+  }
+  await create('牛乳')
+  expect(notified).toMatchObject([{ principal: 'alice' }])
+})
+
 it('自分に届いた署名付きの webhook を、他人の宛先に送り直しても断られる', async () => {
   const { bridge, create, notified, sent, send } = startServer()
   await bridge.subscribe(target, alice)
@@ -133,11 +222,14 @@ it('自分に届いた署名付きの webhook を、他人の宛先に送り直�
   expect(notified).toMatchObject([{ principal: 'mallory' }])
 })
 
-it('署名のない webhook や、署名の後に書き換えた webhook は、断られる', async () => {
+it('署名のない webhook、署名の後に書き換えた webhook、古い webhook は、断られる', async () => {
   const { bridge, create, notified, sent, send } = startServer()
   await bridge.subscribe(target, alice)
   await create('牛乳')
   const real = sent.at(-1)!
+  const fiveMinutesAgo = String(Number(real.headers['webhook-timestamp']) - 301)
+  const old = { ...real, headers: { ...real.headers, 'webhook-timestamp': fiveMinutesAgo } }
+  expect(await send!(old)).toMatchObject({ status: 400 })
   const altered = { ...real, body: real.body.replace('牛乳', '偽物') }
   expect(altered.body).not.toBe(real.body)
   expect(await send!(altered)).toMatchObject({ status: 401 })

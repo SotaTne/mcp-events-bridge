@@ -80,7 +80,7 @@ const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
-  store, // see "The store"; default: the latest 1,000 events in this process's memory
+  store, // see "The store"; default: up to 1,000 events in this process's memory
   destinationOf: () => undefined, // all agents of a user share their subscriptions
   createConnector: ({ principal }) => ({ sendMessage: ({ text }) => sendToAgentOf(principal, text) }),
   onNotifyFail: (error, message) => retryLater(message),

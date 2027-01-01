@@ -21,6 +21,7 @@ interface Options {
   masterSecret?: string
   /** A user whose agent never answers. */
   silent?: string
+  maxSubscriptions?: number
   /** What outlives a process. Processes given the same are one server. */
   stores?: { webhookStore: WebhookSubscriptionStore; store?: BridgeEventStore }
 }
@@ -30,15 +31,21 @@ export function startServer({
   mode = 'webhook',
   masterSecret = 'a-master-secret-of-32-characters',
   silent,
+  maxSubscriptions,
   stores = { webhookStore: new InMemoryWebhookSubscriptionStore() },
 }: Options = {}) {
   /** Whom the bridge told of which event. */
   const notified: (Recipient & ConnectorMessage)[] = []
   /** Every webhook the server sent, those that verify a URL included. */
   const sent: WebhookSendRequest[] = []
+  /** Every request the bridge made to the server. */
+  const asked: Request[] = []
   const bridge = createEventsBridge({
     modes: [mode] as ['webhook'], // The options are those of both modes, so either will do.
-    fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
+    async fetch(request, authInfo) {
+      asked.push(request.clone())
+      return mcpHandler.fetch(request, { authInfo })
+    },
     webhookMasterSecret: masterSecret,
     principalOf: (authInfo) => authInfo?.clientId,
     ...stores,
@@ -53,6 +60,7 @@ export function startServer({
   const send = mode === 'webhook' ? bridge.createWebhookSender() : undefined
   const events = new EventsExtension({
     getPrincipal: (ctx) => ctx.http?.authInfo?.clientId ?? null,
+    ...(maxSubscriptions && { maxSubscriptions }),
     ...(send && {
       webhookStore: stores.webhookStore,
       webhookTtlMs: 600_000,
@@ -76,6 +84,10 @@ export function startServer({
     bridge,
     notified,
     sent,
+    asked,
+    /** Sends the server any HTTP request, as any user can. */
+    sendRequestAs: (user: string, request: Request) =>
+      mcpHandler.fetch(request, { authInfo: authOf(user) }),
     /** Delivers a webhook, as if the server had sent it. */
     send,
     /** Asks the server itself, as any user can, with no bridge in between. */

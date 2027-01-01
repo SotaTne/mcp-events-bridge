@@ -70,3 +70,38 @@ it('秘密の値が違えば、別のホストにする', async () => {
   const guessed = await webhookUrlOf({ principal: 'alice' }, target, `${masterSecret}!`)
   expect(new URL(guessed).host).not.toBe(new URL(await urlOf({ principal: 'alice' }, target)).host)
 })
+
+// 誰の購読かは URL だけが知っている。読み違えると、他人のイベントが届く。
+it('区切りに見える文字をどう組み合わせても、別の購読と同じ URL にならず、元どおりに読める', async () => {
+  const pieces = [
+    'a',
+    '',
+    '&',
+    '=',
+    '#',
+    '?',
+    '/',
+    '%26',
+    '+',
+    ' ',
+    '"',
+    ',',
+    '&principal=a',
+    '\0',
+    'é',
+    'e\u0301',
+  ]
+  const urls = new Set<string>()
+  for (const principal of pieces) {
+    for (const destination of pieces) {
+      for (const name of pieces) {
+        const target = { name, arguments: { [destination]: principal } }
+        const url = await urlOf({ principal, destination }, target)
+        const received = new Request(url).url
+        expect(subscriptionOf(received)).toEqual({ recipient: { principal, destination }, target })
+        urls.add(received)
+      }
+    }
+  }
+  expect(urls.size).toBe(pieces.length ** 3)
+})

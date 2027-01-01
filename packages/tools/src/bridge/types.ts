@@ -128,7 +128,7 @@ export interface SubscriptionOptions {
   createConnector: (recipient: Recipient) => Connector | Promise<Connector>
   /**
    * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
-   * Default: this process's memory, up to 1,000 events.
+   * Default: this process's memory, up to 1,000 events. Whoever has the most loses theirs first.
    */
   store?: BridgeEventStore
   /**
