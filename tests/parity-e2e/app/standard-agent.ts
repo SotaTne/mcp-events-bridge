@@ -67,7 +67,7 @@ export async function connectStandardAgent(
       if (server.mode !== 'webhook') return
       const count = () => server.requestCount('events/subscribe')
       const before = count()
-      await vi.waitUntil(() => count() > before, { timeout: 15_000 })
+      await vi.waitUntil(() => count() > before, { timeout: 10_000 })
     },
     events: async () => received,
     gaps: () => gaps,

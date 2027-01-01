@@ -10,7 +10,7 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
  * long enough for it to ask twice, which takes 30 more.
  */
 export const eventually = (assertion: () => unknown) =>
-  vi.waitFor(assertion, { timeout: 15_000, interval: 20 })
+  vi.waitFor(assertion, { timeout: 10_000, interval: 20 })
 
 /** The titles received so far, once this one is among them. */
 export async function titlesUntil(agent: Agent, title: string): Promise<string[]> {
