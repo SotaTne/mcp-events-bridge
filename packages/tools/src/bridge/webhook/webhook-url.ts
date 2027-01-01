@@ -1,4 +1,5 @@
-import { hashOf } from '../hash'
+import { keyedHashOf } from '../../webhook/keyed-hash'
+import { shortHexOf } from '../hash'
 import { canonicalJson, subscriptionKey } from '../subscription-key'
 import type { Recipient, SubscriptionTarget } from '../types'
 
@@ -12,7 +13,7 @@ const MAX_URL_LENGTH = 2048
 
 /**
  * The callback URL of a subscription. It says whose and which one it is, so nothing has to
- * remember that. The same subscription always gets the same URL.
+ * remember that. The same subscription always gets the same URL, until the master secret changes.
  *
  * The server keeps the URL with the subscription. If it came out differently one day, older
  * subscriptions could be neither renewed nor ended, so a new form needs a new version.
@@ -22,11 +23,15 @@ const MAX_URL_LENGTH = 2048
 export async function webhookUrlOf(
   recipient: Recipient,
   target: SubscriptionTarget,
+  masterSecret: string,
 ): Promise<string> {
   const { name, arguments: args = {} } = target
-  // A host of its own, since the server verifies only so many new ones a minute per host. A hash is
-  // enough, as nothing is read back from it, and short enough: a label takes 63 characters at most.
-  const host = `${await hashOf(subscriptionKey(recipient, target))}.${DOMAIN}`
+  // A host of its own, since the server verifies only so many new ones a minute per host. Nobody can
+  // guess it, or they could use those up to keep this subscription from starting. A hash is enough,
+  // as nothing is read back from it, and short enough: a label takes 63 characters at most.
+  const key = subscriptionKey(recipient, target)
+  const hash = await keyedHashOf(key, { masterSecret, purpose: 'webhook host' })
+  const host = `${shortHexOf(hash)}.${DOMAIN}`
   const url = new URL(`https://${host}/v1`)
   url.searchParams.set('principal', recipient.principal)
   url.searchParams.set('name', name)
@@ -42,9 +47,14 @@ export async function webhookUrlOf(
   return url.href
 }
 
-/** Whether the URL was made here, and not by a client that takes webhooks itself. */
-export function isWebhookUrl(url: string): boolean {
-  return new URL(url).hostname.endsWith(`.${DOMAIN}`)
+/**
+ * Whether the URL was made here with this master secret, and not with an earlier one, whose
+ * webhooks are refused now, or by a client that takes webhooks itself.
+ */
+export async function isWebhookUrl(url: string, masterSecret: string): Promise<boolean> {
+  if (!new URL(url).hostname.endsWith(`.${DOMAIN}`)) return false
+  const { recipient, target } = subscriptionOf(url)
+  return url === (await webhookUrlOf(recipient, target, masterSecret))
 }
 
 /** Reads such a URL. Anyone can write one, so verify the request to it first. */

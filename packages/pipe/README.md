@@ -154,7 +154,8 @@ The SDK unsubscribes by name, arguments and URL. Pipe does not schedule renewals
 An MCP server signs every webhook with a secret that the subscriber chose, so the receiver can tell it from a forgery. This project **stores no such secret**. It computes one from a master secret and the callback URL each time it needs it.
 
 ```
-secret = "whsec_" + base64(HMAC-SHA256(master secret, callback URL))
+key    = HKDF-SHA256(master secret, "mcp-events-polyfill webhook signing")
+secret = "whsec_" + base64(HMAC-SHA256(key, callback URL))
 ```
 
 ```mermaid
@@ -201,7 +202,7 @@ A store pays off when the subscriber and the receiver belong to different partie
 
 - **The master secret opens every subscription.** Whoever has it can forge any webhook. A leaked random secret would affect one subscription. An attacker still has to reach the receiver. A public callback URL takes requests from anywhere. A router host such as `*.pipe.invalid` takes them only from your own server, but an authenticated caller may name that host in their own `events/subscribe`. The secret is what stops them from sending their events to someone else's URL, so verify in-process webhooks too.
 - **It departs from a recommendation.** The Events specification recommends that client SDKs generate secrets from a random source. It requires `whsec_` and 24 to 64 bytes, which these secrets meet.
-- **Secrets do not rotate on renewal.** To replace them, change the master secret. Active subscriptions then fail verification until they are renewed.
+- **Secrets do not rotate on renewal.** To replace them, change the master secret. Active subscriptions then fail verification until they are renewed. With the events bridge, they are over, and the agent has to subscribe again, as [the bridge's hosts change too](../../docs/architecture.md#limits-on-subscriptions).
 - **An ended subscription's secret stays valid for its URL.** The server stops sending and no store holds the secret, but a delivery it signed would still verify.
 
 ### Rules

@@ -18,6 +18,7 @@ export const authOf = (user: string): AuthInfo => ({ clientId: user, token: user
 
 interface Options {
   mode?: 'push' | 'webhook'
+  masterSecret?: string
   /** What outlives a process. Processes given the same are one server. */
   stores?: { webhookStore: WebhookSubscriptionStore; store?: BridgeEventStore }
 }
@@ -25,6 +26,7 @@ interface Options {
 /** A todo server with a bridge to it. */
 export function startServer({
   mode = 'webhook',
+  masterSecret = 'a-master-secret-of-32-characters',
   stores = { webhookStore: new InMemoryWebhookSubscriptionStore() },
 }: Options = {}) {
   /** Whom the bridge told of which event. */
@@ -34,7 +36,7 @@ export function startServer({
   const bridge = createEventsBridge({
     modes: [mode] as ['webhook'], // The options are those of both modes, so either will do.
     fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
-    webhookMasterSecret: 'a-master-secret-of-32-characters',
+    webhookMasterSecret: masterSecret,
     principalOf: (authInfo) => authInfo?.clientId,
     ...stores,
     destinationOf: ({ _meta }) => _meta?.thread as string | undefined,

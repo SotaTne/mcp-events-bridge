@@ -162,7 +162,7 @@ The events bridge in Tools limits neither how many subscriptions a user has nor 
 
 The SDK also limits how fast webhook URLs are verified: 10 a minute for each host, and 3 at once for each principal. That keeps an MCP server from being used to flood somebody else's. A webhook of the bridge never leaves the process, so the bridge stays clear of both limits:
 
-- **Each subscription has a host of its own**, a hash of whose it is and to what. The query says the same in a form that can be read back, which is how the bridge knows a webhook's subscription without storing anything. The host cannot say it all by itself: long arguments would make it longer than a host name may be.
+- **Each subscription has a host of its own**, computed from whose it is, to what, and the master secret. So nobody can guess it, and use up the 10 to keep a user from subscribing. The query says the same in a form that can be read back, which is how the bridge knows a webhook's subscription without storing anything. The host cannot say it all by itself: long arguments would make it longer than a host name may be.
 - **The bridge subscribes and unsubscribes one at a time for each user.** Nothing is refused, only put in order. It also makes an unsubscribe wait for a subscribe asked for just before it.
 
 Waiting and trying again, as the SDK's client does, would hold up a tool call for up to a minute.

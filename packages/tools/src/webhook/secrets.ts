@@ -1,6 +1,5 @@
 import type { WebhookSecrets } from '@modelcontextprotocol/client/ext/events'
-
-const encoder = new TextEncoder()
+import { keyedHashOf } from './keyed-hash'
 
 /** Signing secrets computed from the callback URL, so none is stored. */
 export interface DerivedWebhookSecrets {
@@ -33,17 +32,10 @@ export function deriveWebhookSecrets(masterSecret: string): DerivedWebhookSecret
   }
 
   async function forUrl(url: string): Promise<string> {
-    const algorithm = { name: 'HMAC', hash: 'SHA-256' }
-    const key = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(masterSecret),
-      algorithm,
-      false,
-      ['sign'],
-    )
     // Normalized as Request.url is, so both sides derive from the same text.
-    const mac = await crypto.subtle.sign('HMAC', key, encoder.encode(new URL(url).href))
-    return `whsec_${btoa(String.fromCharCode(...new Uint8Array(mac)))}`
+    const { href } = new URL(url)
+    const mac = await keyedHashOf(href, { masterSecret, purpose: 'webhook signing' })
+    return `whsec_${btoa(String.fromCharCode(...mac))}`
   }
 
   return {
