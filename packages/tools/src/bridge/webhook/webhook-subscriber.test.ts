@@ -16,6 +16,7 @@ const target = { name: 'todo.created', arguments: { project: '仕事' } }
 const aliceOnCodex = { principal: 'alice', destination: 'codex' }
 const bobOnCodex = { principal: 'bob', destination: 'codex' }
 const housework = { name: 'todo.created', arguments: { project: '家事' } }
+const masterSecret = 'a-master-secret-of-32-characters'
 const failure = new Error('down')
 const notFound = new EventsError('notFound', 'no such subscription')
 
@@ -73,7 +74,6 @@ function setUp({
     reportEnd: vi.fn<EventDelivery['reportEnd']>(async () => {}),
     onError: vi.fn(),
   }
-  const masterSecret = 'a-master-secret-of-32-characters'
   const createSubscriber = () =>
     createWebhookSubscriber({ pipeOf, masterSecret, webhookStore, cursorStore, ...told })
   const subscriber = createSubscriber()
@@ -366,9 +366,11 @@ describe('今ある購読', () => {
 
   it('どの種類でも、サーバーが覚えている本人の購読だけを、始まりと期限と一緒に答える', async () => {
     const { subscriptionsOf, webhookStore, pipeOf } = setUp()
-    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
-    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, viewed), viewed))
-    await webhookStore.put(recordOf(await webhookUrlOf(bobOnCodex, target), { principal: 'bob' }))
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target, masterSecret)))
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, viewed, masterSecret), viewed))
+    await webhookStore.put(
+      recordOf(await webhookUrlOf(bobOnCodex, target, masterSecret), { principal: 'bob' }),
+    )
     expect(await subscriptionsOf('alice', alice)).toEqual([
       { ...target, destination: 'codex', delivery: 'webhook', ...times },
       { ...viewed, destination: 'codex', delivery: 'webhook', ...times },
@@ -379,8 +381,10 @@ describe('今ある購読', () => {
   it('同じ人の購読は、届け先が違っても、どこに届くかと一緒に答える', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
     const aliceAnywhere = { principal: 'alice' }
-    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target)))
-    await webhookStore.put(recordOf(await webhookUrlOf(aliceAnywhere, viewed), viewed))
+    await webhookStore.put(recordOf(await webhookUrlOf(aliceOnCodex, target, masterSecret)))
+    await webhookStore.put(
+      recordOf(await webhookUrlOf(aliceAnywhere, viewed, masterSecret), viewed),
+    )
     expect(await subscriptionsOf('alice', alice)).toMatchObject([
       { ...target, destination: 'codex' },
       { ...viewed, destination: undefined },
@@ -393,16 +397,24 @@ describe('今ある購読', () => {
     expect(await subscriptionsOf('alice', alice)).toEqual([])
   })
 
+  it('秘密の値を変えたら、前の値で始めた購読は、もう届かないので入れない', async () => {
+    const { subscriptionsOf, webhookStore } = setUp()
+    await webhookStore.put(
+      recordOf(await webhookUrlOf(aliceOnCodex, target, 'the-master-secret-before-this-one')),
+    )
+    expect(await subscriptionsOf('alice', alice)).toEqual([])
+  })
+
   it('期限を過ぎた購読は、サーバーがまだ覚えていても入れない', async () => {
     const { subscriptionsOf, webhookStore } = setUp()
-    const url = await webhookUrlOf(aliceOnCodex, target)
+    const url = await webhookUrlOf(aliceOnCodex, target, masterSecret)
     await webhookStore.put(recordOf(url, { expiresAt: Date.now() - 1 }))
     expect(await subscriptionsOf('alice', alice)).toEqual([])
   })
 
   it('保存先が利用者ごとに読めるなら、全員分は読まない', async () => {
     const ofAlice = [
-      recordOf(await webhookUrlOf(aliceOnCodex, target)),
+      recordOf(await webhookUrlOf(aliceOnCodex, target, masterSecret)),
       recordOf('https://client.example/hooks'),
     ]
     const asked: string[] = []

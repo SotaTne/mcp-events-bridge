@@ -80,7 +80,7 @@ const bridge = createEventsBridge({
   modes: ['push'],
   fetch: (request, authInfo) => mcpHandler.fetch(request, { authInfo }),
   principalOf: (authInfo) => userOf(authInfo), // the same value as getPrincipal returns; may be async
-  store, // see "The store"; default: the latest 1,000 events in this process's memory
+  store, // see "The store"; default: up to 1,000 events in this process's memory
   destinationOf: () => undefined, // all agents of a user share their subscriptions
   createConnector: ({ principal }) => ({ sendMessage: ({ text }) => sendToAgentOf(principal, text) }),
   onNotifyFail: (error, message) => retryLater(message),
@@ -286,7 +286,7 @@ What each store holds goes away at different times. Let every shared store expir
 
 The callback URL says whose subscription it is and to what, in readable form, so it can show up in the server's logs. If principals are email addresses or the like, mind who can read those. So can what `destinationOf` answered. The URL takes 2,048 characters, so very long arguments are refused.
 
-The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
+The master secret and the server's `webhookStore` both let someone send events of their own to another user, though never read that user's events. Protect both. Changing the master secret stops the subscriptions made with the old one. `status` no longer shows them, so the agent sees that it has to subscribe again. The server keeps trying to send to the old ones until they expire. See [webhook signing secrets](../pipe/README.md#webhook-signing-secrets).
 
 #### When the `store` is down
 

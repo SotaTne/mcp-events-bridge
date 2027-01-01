@@ -128,7 +128,7 @@ export interface SubscriptionOptions {
   createConnector: (recipient: Recipient) => Connector | Promise<Connector>
   /**
    * Holds delivered events until the agent reads them. The bridge keeps users apart in it.
-   * Default: this process's memory, up to 1,000 events.
+   * Default: this process's memory, up to 1,000 events. Whoever has the most loses theirs first.
    */
   store?: BridgeEventStore
   /**
@@ -195,9 +195,9 @@ export interface WebhookSubscriptionStoreByPrincipal extends WebhookSubscription
 
 export interface WebhookOptions {
   /**
-   * Every webhook's signing secret is computed from this one. At least 32 random characters,
-   * the same in every process, kept like a password. Changing it stops the subscriptions made
-   * with the old one until they are renewed.
+   * Every webhook's signing secret and host are computed from this one. At least 32 random
+   * characters, the same in every process, kept like a password. Changing it stops the
+   * subscriptions made with the old one, and `status` no longer shows them.
    */
   webhookMasterSecret: string
   /**

@@ -59,6 +59,9 @@ export function createEventInboxByPrincipal(store: BridgeEventStore): EventInbox
 const keyOf = (principal: string, id: string) =>
   `${encodeURIComponent(principal)}/${encodeURIComponent(id)}`
 
+/** The part of such a key that is the same for all of a principal's events, and nobody else's. */
+export const ownerOf = (key: string) => key.slice(0, key.indexOf('/'))
+
 /**
  * The server says with `eventId` which event it is. The data counts too: if the server gives
  * different events the same `eventId`, neither may replace the other unread.

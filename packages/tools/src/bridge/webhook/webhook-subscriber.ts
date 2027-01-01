@@ -81,7 +81,7 @@ export function createWebhookSubscriber({
     params: SubscribeParams,
     authInfo: AuthInfo | undefined,
   ): Promise<{ expiresAt: Date | null; hasGap: boolean }> {
-    const url = await webhookUrlOf(recipient, params)
+    const url = await webhookUrlOf(recipient, params, masterSecret)
     const secret = await secrets.forUrl(url)
     const key = subscriptionKey(recipient, params)
     const cursor = await cursors.startOf(key, params)
@@ -101,8 +101,8 @@ export function createWebhookSubscriber({
   ): Promise<CurrentSubscription[]> {
     const current: CurrentSubscription[] = []
     for await (const record of recordsFor(principal, authInfo)) {
-      if (record.principal !== principal || !isWebhookUrl(record.url)) continue
-      if (record.expiresAt <= Date.now()) continue
+      if (record.principal !== principal || record.expiresAt <= Date.now()) continue
+      if (!(await isWebhookUrl(record.url, masterSecret))) continue
       current.push({
         name: record.name,
         arguments: record.arguments,
@@ -130,7 +130,7 @@ export function createWebhookSubscriber({
     target: SubscriptionTarget,
     authInfo: AuthInfo | undefined,
   ): Promise<boolean> {
-    const url = await webhookUrlOf(recipient, target)
+    const url = await webhookUrlOf(recipient, target, masterSecret)
     let existed = true
     try {
       await pipeOf(authInfo).unsubscribeWebhook(target, url)
