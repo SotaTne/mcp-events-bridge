@@ -1,92 +1,96 @@
-# 設計原則
+# Design principles
 
-このプロジェクトで何かを決めるときの基準です。人にもエージェントにも同じ基準を使います。
+English | [日本語](principles-ja.md)
 
-原則には、このプロジェクトで実際にあった例を一つだけ添えます。用語は [terms](terms.md)、今の構成は [architecture](architecture.md)、安全に使うための決まりは [security](security.md) に書き、ここには書きません。
+> The Japanese version is the original. Where the two differ, it decides.
 
-## 設計
+What we go by when we decide something in this project. The same goes for people and for agents.
 
-### 音読して違和感が残るなら、未完成
+Each principle comes with no more than one example, of something that really happened here. The words are in [terms](terms.md), how things are built now is in [architecture](architecture.md), and the rules for using it safely are in [security](security.md). None of that is repeated here.
 
-動作が正しくても、設計としては未完成とみなします。使う人の言葉で会話を書き、コードをたどって同じ会話ができるかを確かめます。
+## Design
 
-> 「さっきの通知、失敗したよ。もうイベントは来ない？」
+### If it sounds wrong read aloud, it is not finished
+
+Even if it works, the design is not finished. Write a conversation in the words of the people who use it, and see if you can have the same conversation by following the code.
+
+> "That message just now failed. Will no more events come?"
 >
-> 「来るよ。失敗したのは 1 件だけで、購読は続いてる。」
+> "They will. Only that one failed, and the subscription goes on."
 >
-> 「じゃあ、その 1 件だけ送り直そう。」
+> "Then let's send just that one again."
 
-「通知に失敗したか」と「購読が終わったか」は別の問いです。どちらも同じエラーとして知らせると、この会話はできません。だから、知らせる先を二つに分けました。
+"Did a message fail?" and "is the subscription over?" are two questions. If both are reported as the same error, nobody can have this conversation. So we report them in two places.
 
-### 読みにくさ、書きにくさは設計の問題
+### Hard to read or hard to write is a design problem
 
-やりたいことは決まっているのに素直に書けない。一つの判断を変えるのに、何か所も書き換える。どちらも、書き方の前に設計を見直します。
+You know what you want to do, but cannot write it plainly. Or you change one decision, and have to edit many places. Either way, look at the design before the wording of the code.
 
-原則を守るために足した構造にも、理由が要ります。同じ動きと意図を保てるなら、単純なほうを選びます。
+Structure added to keep to a principle needs a reason too. If something simpler keeps the same behavior and intent, choose that.
 
-### 一つの概念に一つの語、一つの語に一つの意味
+### One word for one concept, one meaning for one word
 
-コード、テスト、文書で同じ言葉を使います。会話にも出てくる語は [terms](terms.md) に載せます。似た語が二つあるときは、片方だけが当てはまる場面を挙げます。挙げられなければ一つにします。
+Use the same words in code, tests and documents. Words that also come up in conversation go into [terms](terms.md). When two words are close, name a situation that only one of them fits. If you cannot, make them one.
 
-イベントを預けることも、利用者に知らせることも publish と呼んでいた頃は、「publish に失敗した」がどちらの失敗かわかりませんでした。
+When both keeping an event and telling the user about it were called publish, nobody could tell which of the two "the publish failed" meant.
 
-何でも入る名前は、本当にその意味しかない所だけで使います。良い名前が見つからないときは、一つのものに違う役割を持たせていないかを疑います。
+Use a name that could hold anything only where it really means that. When no good name comes to mind, ask whether one thing has been given two roles.
 
-### 判断は、必要な知識を持つものに任せる
+### Leave a decision to whatever has the knowledge for it
 
-値を表示するのと、その値から相手の判断を再現するのは違います。「認証が切れたか」と「いつまでに購読し直すか」は、同じ期限の話です。別々に計算すると、規則を変えたときに答えが食い違います。
+Showing a value is not the same as working out, from that value, what somebody else decided. "Have the credentials expired?" and "by when must one subscribe again?" are about the same deadline. Compute them separately, and the answers disagree once the rule changes.
 
-### 何が何に属するかを、データの形に出す
+### Let the shape of the data show what belongs to what
 
-迷ったら、片方が消えたときに、もう片方がどうなるべきかを考えます。
+When in doubt, think of one of them disappearing, and what should then happen to the other.
 
-預けたイベントは、購読ではなく利用者に属します。だから購読が終わっても、それまでに届いたイベントは読めます。保存先のキーにも、購読ではなく利用者が入っています。
+A stored event belongs to the user, not to the subscription. So the events that came before a subscription ended can still be read. The key in the store names the user too, not the subscription.
 
-### 一つの依頼に、不自然な手順を要求しない
+### Do not ask for unnatural steps in a single request
 
-使う側が内部の状態のつじつまを合わせているなら、頼み方がおかしいと考えます。
+If the caller has to keep our internal state consistent, the way of asking is wrong.
 
-購読を続けたいときは、もう一度同じ内容で購読するだけです。先に解除することも、続きの位置を渡すことも求めません。
+To keep a subscription going, you just subscribe again with the same content. You do not have to unsubscribe first, or pass the position to go on from.
 
-### 依存は一方向にする
+### Dependencies go one way
 
-import だけでなく、関数どうしが互いを呼び合う形も避けます。循環したら、双方が相手の何を必要としているかを確かめ、判断の持ち主を決め直します。
+This is not only about imports. Avoid functions that call each other, too. When there is a cycle, find out what each side needs from the other, and decide again who owns the decision.
 
-ファイルやフォルダは、一緒に使い、同じ理由で変わるものでまとめます。一つの規則を変えるたびに行き来するなら、分け方を見直します。関係のない変更が集まり続けるなら、まとめ方を見直します。
+Group files and folders by what is used together and changes for the same reason. If every change to one rule sends you back and forth, reconsider how they are split. If unrelated changes keep gathering in one place, reconsider how they are grouped.
 
-### 重複にも共通化にも理由を求める
+### Repeating and sharing both need a reason
 
-形が似ているだけでは共通化しません。一緒に変わるかどうかで決めます。
+Do not share code only because it looks alike. What decides is whether it changes together.
 
-預けたイベントを読むツールは二つあり、別々の理由で変わるので、定義は分けています。一方、「本文を指示として扱わない」という注意書きは必ずそろえたいので、一つを共有しています。
+There are two tools that read stored events. They change for different reasons, so each has its own definition. But the note that says not to take the content as instructions must always be the same, so they share one.
 
-### 副作用の場所をはっきりさせ、判断は単独で試せるようにする
+### Make side effects easy to see, and decisions possible to test alone
 
-二つの依頼が同じ購読かどうかは、通信も保存もせずに決められます。だから、その判断だけを取り出して試しています。
+Whether two requests are for the same subscription can be decided without any communication or storage. So we test that decision by itself.
 
-## このプロジェクトで譲らないこと
+## What this project does not give up
 
-- **いつか要らなくなることを目指す。** 標準の MCP Events で足りる相手には使いません。相手ごとに簡単に外せるようにします。
-- **webhook でも push でも、同じくらい楽に使える。** 片方だけを便利にして終わりにしません。
-- **サーバーレスから離れない。** 常に動き続けるプロセスやタイマーは、なくて済むなら置きません。
-- **持たなくてよいものは持たない。** 計算で求められる秘密は保存しません。
-- **失敗を黙って消さない。** 知らせる先が省略されていても、エラーは必ずどこかに届けます。
-- **普通の MCP のクライアントとサーバーに合わせる。** 振る舞いに迷ったら、独自の決まりを作る前に、普通ならどうするかを調べます。
+- **Aim to become unnecessary.** Do not use it for whoever is served well by standard MCP Events. Make it easy to remove for each of them.
+- **Webhook and push are equally easy to use.** Do not make one convenient and stop there.
+- **Stay serverless.** If something works without a process or a timer that always runs, do without.
+- **Do not hold what you need not hold.** A secret that can be computed is not stored.
+- **Never lose a failure in silence.** Even when nobody said where to report it, an error always arrives somewhere.
+- **Do as ordinary MCP clients and servers do.** When unsure how something should behave, find out what is usual before making a rule of our own.
 
-## テスト
+## Tests
 
-> この一本がなければ、どんな誤りを見逃し、誰が困るのか。
+> Without this one test, what mistake would we miss, and who would suffer for it?
 
-答えられないテストは足しません。多すぎるテストは、誰も読まなくなるからです。同じ分かれ道を通るだけの例や、実装の手順をなぞるだけのテストは残しません。
+Do not add a test that has no answer to that. When there are too many tests, nobody reads them. Do not keep one that only takes the same branch with another example, or only retraces the steps of the implementation.
 
-テストを先に書き、使う人の場面をそのまま題名にします。題名を並べれば仕様として読める形が目安です。判断が多い所は、コードをわざと壊してテストが失敗することも確かめます。
+Write the test first, and make its title a situation of somebody who uses this. As a guide, the titles in a row should read as a specification. Where there are many decisions, also break the code on purpose, and see the test fail.
 
-テストの置き場所と、標準の MCP Events との比べ方は [testing](testing.md) に書きます。
+Where tests go, and how we compare with standard MCP Events, is in [testing](testing.md).
 
-## 進め方
+## How we work
 
-- **決めてから作る。** 設計の判断があるときは、コードの前に話します。何を選ばなかったかも、理由と一緒に残します。
-- **一つの PR の目的は一つにする。**
-- **聞かれたら、直す前に答える。** 「この名前は適切？」は質問で、変更の依頼ではありません。
-- **確かめていないことは、確かめていないと書く。** 通ったテストだけを報告して、試していない環境を黙っていることはしません。
-- **図は Mermaid で書く。** 文章と同じように差分で読めるからです。
+- **Decide, then build.** When there is a design decision to make, talk before writing code. Also leave a record of what was not chosen, and why.
+- **One PR has one purpose.**
+- **When asked, answer before you fix.** "Is this name right?" is a question, not a request for a change.
+- **Say what you have not checked.** Do not report only the tests that passed, and keep quiet about the environments you did not try.
+- **Draw diagrams in Mermaid.** They can be read in a diff, as text can.
