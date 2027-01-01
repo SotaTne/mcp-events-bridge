@@ -153,7 +153,7 @@ const bridge = createEventsBridge({
   },
   createConnector: ({ principal, destination }) =>
     destination?.startsWith('codex:')
-      ? createCodexConnector(destination)
+      ? createCodexConnector(principal, destination) // refuses a thread that is not theirs
       : createMuseConnectorOf(principal),
 })
 

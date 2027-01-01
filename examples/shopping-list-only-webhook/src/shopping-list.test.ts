@@ -106,6 +106,8 @@ it('家族でなければ、画面もツールも使えない', async () => {
   const mallory = { Authorization: `Basic ${btoa('bob:mallory-token')}` }
   expect((await browse('/', undefined, mallory)).status).toBe(401)
   await expect(connect(new Client(info), 'mallory-token')).rejects.toThrow()
+  // JavaScript のどのオブジェクトにもある名前。
+  await expect(connect(new Client(info), 'toString')).rejects.toThrow()
 })
 
 it('ほかのサイトから、ログイン中の人のふりをして送ることはできない', async () => {

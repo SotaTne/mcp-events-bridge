@@ -7,13 +7,13 @@ import { z } from 'zod/v4'
 import { storage, type Item } from './storage'
 
 /** The page for people. It has nothing to do with events. */
-export function createPage({ members }: { members: Record<string, string> }) {
+export function createPage({ members }: { members: Map<string, string> }) {
   const page = new Hono<{ Variables: { member: string } }>()
   // The browser asks for the name and the token.
   page.use(
     csrf(),
     basicAuth({
-      verifyUser: (name, token) => members[token] === name,
+      verifyUser: (name, token) => members.get(token) === name,
       onAuthSuccess: (c, name) => c.set('member', name),
     }),
   )

@@ -15,7 +15,7 @@ import { z } from 'zod/v4'
 import { createPage, type Item } from './page'
 
 // The names of the members, by their tokens.
-const members: Record<string, string> = JSON.parse(process.env.MEMBERS!)
+const members = new Map<string, string>(Object.entries(JSON.parse(process.env.MEMBERS!)))
 
 // Who an agent acts for. The events and the polyfill have to agree on it.
 const principalOf = (authInfo?: AuthInfo) => authInfo?.clientId ?? null
@@ -105,7 +105,7 @@ const mcp = createMcpHandler(() => {
 const app = new Hono()
 app.all('/mcp', async (c) => {
   const token = c.req.header('Authorization')?.replace('Bearer ', '') ?? ''
-  const clientId = members[token]
+  const clientId = members.get(token)
   if (!clientId) return c.text('Unknown token', 401)
   return mcp.fetch(c.req.raw, { authInfo: { token, clientId, scopes: [] } })
 })

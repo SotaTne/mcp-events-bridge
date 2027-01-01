@@ -7,7 +7,7 @@ import { z } from 'zod/v4'
 import { storage, type Item } from './storage'
 
 interface Options {
-  members: Record<string, string>
+  members: Map<string, string>
   addItem: (name: string, addedBy: string) => Promise<void>
 }
 
@@ -18,7 +18,7 @@ export function createPage({ members, addItem }: Options) {
   page.use(
     csrf(),
     basicAuth({
-      verifyUser: (name, token) => members[token] === name,
+      verifyUser: (name, token) => members.get(token) === name,
       onAuthSuccess: (c, name) => c.set('member', name),
     }),
   )

@@ -14,7 +14,7 @@ export interface Item {
 }
 
 interface Options {
-  members: Record<string, string>
+  members: Map<string, string>
   list: Db<{ lastId: number; items: Item[] }>
   addItem: (name: string, addedBy: string) => Promise<void>
 }
@@ -26,7 +26,7 @@ export function createPage({ members, list, addItem }: Options) {
   page.use(
     csrf(),
     basicAuth({
-      verifyUser: (name, token) => members[token] === name,
+      verifyUser: (name, token) => members.get(token) === name,
       onAuthSuccess: (c, name) => c.set('member', name),
     }),
   )
