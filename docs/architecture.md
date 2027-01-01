@@ -1,37 +1,41 @@
 # Architecture
 
-Choose a path per recipient. An agent with native MCP Events support can connect directly. An application that wants to consume Events can use **Pipe alone**. For an agent that can only call tools, the application can save a payload with **Core** and send a short reference through an existing notification channel.
+An agent that supports MCP Events connects to your server directly, and this project has no part in it. For the others, you add the **events bridge** to the same server. It uses your events as an ordinary client would, and offers them to the agent as tools.
 
 The words used here are defined in [terms](terms.md) (in Japanese).
 
-## Package boundaries
+## The parts
 
 ```mermaid
-flowchart TB
-  Server["MCP Events server"] -->|native delivery| Native["Events-capable agent"]
-  Server -->|poll result or push| Pipe["Pipe · standalone client"]
-  Pipe -->|result or iterator| App["Application"]
-  Server -->|webhook| Receiver["Tools webhook receiver"]
-  Receiver -->|verified event| App
-  Other["Other event source"] --> App
-  App -->|consume directly| Consumer["Application logic"]
-  App -->|optional put| Core["Core event inbox"]
-  Core -->|put and get| Store[(EventStore)]
-  App -->|notify with EventRef| Agent["Tool-only agent"]
-  Agent -->|tools/call with ID| Tools["Read tool"]
-  Tools -->|read by ID| Core
+flowchart LR
+  Native["Agent with MCP Events"] <-->|MCP Events| Events
+  Agent["Agent with tools only"] -->|tools/call| Tools
+  subgraph Server["Your MCP server"]
+    Tools["Tools of the bridge"] --> Bridge["Events bridge"]
+    Bridge -->|as an ordinary client, through your fetch| Events["Your events, in the EventsExtension of the SDK"]
+    Bridge -->|messages with an ID| Connector["Your connector"]
+  end
+  Connector -->|a channel the agent reads| Agent
 ```
 
-Arrows show data flow and calls. The application connects the packages. [Pipe](../packages/pipe/README.md) imports neither Core nor Tools. Tools builds on both. [Core](../packages/core/src/event-inbox.ts) can keep an event from any source. [Tools](../packages/tools/src/register-read-tool.ts) registers a reader against an event inbox.
+Only `push` and `webhook` need a connector. With `poll`, the agent asks.
 
-| Owner | Responsibility |
+| Package | What it does |
 | --- | --- |
-| Application | Verify credentials, bind the transport, authorize reads, choose recipients and notify them, with a connector when it uses the bridge |
-| Pipe | Create SDK clients and execute Events operations |
-| Tools | Offer Events operations as MCP tools, subscribe for users whose agent cannot, receive webhooks and verify them |
-| MCP server | Resolve the principal, enforce event access and manage delivery and replay |
-| Core, with its read tool | Save payloads, issue references and expose lookup by ID |
-| Runtime | Run the consumer and provide storage and recovery mechanisms chosen by the application |
+| [tools](../packages/tools/README.md) | The bridge and its tools. Also a tool to read events kept without the bridge |
+| [core](../packages/core/README.md) | Keeps events, and makes and formats references. The bridge uses it, and it works on its own for events of any source |
+| [pipe](../packages/pipe/README.md) | The MCP Events client of the bridge. Built into tools, and not published |
+| [muse-connector](../packages/muse-connector/README.md) | A connector that sends messages to a Muse |
+| [noise-xx-aesgcm](../packages/noise-xx-aesgcm/README.md) | The encrypted channel of muse-connector |
+
+Tools builds on Core and Pipe. Neither of those knows the other, or Tools.
+
+| Who | Decides |
+| --- | --- |
+| Your server | Who the caller is, who may see an event, how many subscriptions they may have, and what can be sent again |
+| The bridge | What to tell whom, and when |
+| Your connector | How a message gets to the agent |
+| Your stores | How long events, subscriptions and positions are kept |
 
 ## What the bridge does and does not do
 
@@ -62,86 +66,95 @@ The server's limits apply as they are. The bridge refuses something the standard
 - Push needs a process that keeps running, to hold its connection.
 - Nothing depends on what only one runtime offers.
 
-## How a tool call reaches Events
+## How each mode works
 
-**Available today.** `registerReadTool(server, inbox)` exposes the configured read tool. Calling it reads an already stored payload. This path never opens a Pipe connection. The application can acquire the payload earlier through Pipe or any other source.
+Every operation of the bridge opens a client of its own, as the caller. It sends requests through the `fetch` you give, which usually calls the same server in the same process. It can also go to a server over HTTP. Then send it to one fixed, trusted address, and add the credentials there.
+
+### Poll
 
 ```mermaid
 sequenceDiagram
-  participant App as Application
-  participant B as Core event inbox
-  participant S as EventStore
   participant A as Agent
-  participant T as Read tool
-  App->>B: put(event)
-  B->>S: put(id, storedEvent)
-  S-->>B: Stored
-  B-->>App: EventRef with tool name and ID
-  App-->>A: Notify through chosen channel
-  A->>T: tools/call with ID
-  T->>B: read(id)
-  B->>S: get(id)
-  S-->>B: Stored event or null
-  B-->>T: Lookup result
-  T-->>A: Payload or tool error
+  participant B as Bridge
+  participant E as Your events
+  A->>B: events_poll(name, cursor)
+  B->>E: events/list
+  E-->>B: The event type, for the headers of the request
+  B->>E: events/poll
+  E-->>B: Events and the next cursor
+  B-->>A: The same
 ```
 
-Register the tool on each server instance. Share the appropriate store across keeping and retrieval. The host must enforce [access control](security.md) for the caller. Neither a tool name nor an ID proves identity. A failed write yields no reference. Notification failure leaves the stored event in place. The app owns retries.
+The bridge remembers nothing. The agent passes the cursor back the next time, and without one it starts from now.
 
-**Events tools.** `registerEventsTools(server, bridge)` lets an agent list, poll and subscribe to events itself. The [Events bridge](../packages/tools/README.md#events-bridge) opens a Pipe for the caller of each tool call. The bridge can also subscribe for a user, by push or webhook, store each event and have the application's [connector](../packages/tools/README.md#connectors) pass a reference on. The bridge decides what to tell whom, and the connector how it gets there. An application can call Pipe directly at the same boundary.
-
-```mermaid
-flowchart TB
-  Agent["Agent"] -->|tools/call| Tools["events_list, events_poll and events_subscribe"]
-  Tools -->|arguments and verified identity| Bridge["Events bridge"]
-  Bridge -->|list, poll or subscribe| Pipe["Caller-scoped Pipe"]
-  Pipe -->|SDK Request| F["Application fetch callback"]
-  F -->|in process| Local["Shared MCP handler"]
-  F -->|over HTTP| Remote["Trusted MCP endpoint"]
-```
-
-The two fetch destinations are alternatives. Create a Pipe per verified context. Creating it opens no connection. A local callback can capture `authInfo` and call `mcpHandler.fetch(request, { authInfo })`. For HTTP, route the synthetic request URL to a fixed trusted endpoint and supply credentials there. See the [local](../tests/polyfill-only-e2e/app/server.ts) example.
-
-### Single poll
+### Push
 
 ```mermaid
 sequenceDiagram
-  participant A as Caller
-  participant P as Pipe
-  participant E as MCP server via injected fetch
-  A->>P: poll(params)
-  P->>E: events/list on a fresh SDK client
-  E-->>P: Current event types
-  P->>P: Build parameter headers
-  P->>E: events/poll
-  E-->>P: Events, cursor and replay status
-  P->>P: Close client
-  P-->>A: Poll result
+  participant A as Agent
+  participant B as Bridge
+  participant E as Your events
+  A->>B: events_subscribe(name)
+  B->>E: events/stream, which stays open
+  B-->>A: The subscriptions they have now
+  E-->>B: An event
+  B->>B: Keep it in the store
+  B->>A: A message with the ID, by your connector
+  A->>B: events_read_by_id(id)
+  B-->>A: The event
 ```
 
-Pass the cursor back on the next call. A missing or null cursor starts from now. Check `truncated` and `hasMore`. Pipe caches neither event types nor cursors. If listing fails, it closes the client without polling. No store or notification channel is required.
+The stream lives in the process that opened it. So the process has to keep running, and each user has to come back to the same one.
 
-### Continuing subscription
+### Webhook
 
 ```mermaid
 sequenceDiagram
-  participant A as Application
-  participant P as Pipe
-  participant E as MCP server via injected fetch
-  A->>P: subscribePush(params)
-  P->>E: SDK push subscription
-  E-->>P: Active stream
-  P-->>A: Async iterator and cancel handle
-  loop While subscribed
-    E-->>P: Matched event
-    P-->>A: Next iterator value
-    A->>A: Consume or keep through Core
-  end
-  A->>P: Cancel subscription
-  P->>P: Close dedicated client
+  participant A as Agent
+  participant B as Bridge
+  participant E as Your events
+  A->>B: events_subscribe(name)
+  B->>E: events/subscribe, with a URL of the bridge
+  E->>B: Challenge, in the same process
+  B-->>E: Answer
+  Note over E: Keeps the subscription in the webhookStore
+  B-->>A: The subscriptions they have now
+  Note over B,E: Any process, any time later
+  E->>B: Signed event, in the same process
+  B->>B: Verify it, and keep it in the store
+  B->>A: A message with the ID, by your connector
+  A->>B: events_read_by_id(id)
+  B-->>A: The event
 ```
 
-The iterator is available before the first event. Each call opens its own client. The application consumes the iterator, handles gaps and cancels on shutdown, expiry or revocation. A caller can also break out of iteration. For signed POST delivery, see the [webhook sequence](../packages/pipe/README.md#webhook-without-a-listener).
+The URL is never on the network. `createWebhookSender` recognizes it, and hands the webhook to the bridge. The URL says whose subscription it is, and [the signing secret is computed from it](../packages/pipe/README.md#webhook-signing-secrets). So the bridge has nothing of its own to remember.
+
+### Which to choose
+
+- **Serverless**: `poll` or `webhook`, but [not both for one event](../packages/tools/README.md#poll-and-webhook-on-serverless-hosts), which the SDK cannot do well yet.
+- **A server that keeps running**: any. Of the two that tell the agent, `push` needs less setup.
+- **Cloudflare Workers with `push`**: it works in a Durable Object, as [this test](../tests/polyfill-only-e2e/app/worker.ts) does. But the Durable Object can never rest, [which costs too much](../examples/shopping-list-only-push/README.md#why-not-on-cloudflare-workers) for most uses.
+
+## Events without MCP Events
+
+If your events come from elsewhere, such as webhooks of GitHub, you do not need the bridge. Keep them with Core, send the reference yourself, and register one tool to read them:
+
+```mermaid
+sequenceDiagram
+  participant App as Your app
+  participant I as Event inbox (Core)
+  participant A as Agent
+  participant T as Read tool (Tools)
+  App->>I: put(event)
+  I-->>App: Reference with an ID and the name of the tool
+  App->>A: The reference, through a channel the agent reads
+  A->>T: tools/call with the ID
+  T->>I: read(id)
+  I-->>T: The event, or null
+  T-->>A: The event, or an error
+```
+
+This inbox does not know users, unlike the bridge. So [control who may read](security.md) yourself: neither the name of the tool nor an ID proves who is asking.
 
 ## Limits on subscriptions
 
@@ -154,12 +167,20 @@ The SDK also limits how fast webhook URLs are verified: 10 a minute for each hos
 
 Waiting and trying again, as the SDK's client does, would hold up a tool call for up to a minute.
 
-## Lifetime and failures
+## When something fails
 
-On Cloudflare Workers, push runs in a Durable Object, as in [this Worker](../tests/polyfill-only-e2e/app/worker.ts). A short request starts the subscription, and no second HTTP stream to its caller is needed. The live client cannot survive eviction. Subscribe again for the caller, and pass a `cursorStore` to go on from where the subscription was, where replay is available.
+| What failed | What happens |
+| --- | --- |
+| A tool call | The agent sees the error |
+| Storing an event | It goes to `onError`, and [the event comes again](../packages/tools/README.md#when-the-store-is-down) |
+| Sending a message | It goes to `onNotifyFail`. The event stays stored, and the bridge does not send the message again by itself |
+| The process stopped, with `push` | The subscriptions are gone. The agent finds out from `events_status`, and subscribes again |
+| The process stopped, with `webhook` | The subscriptions go on, if your stores outlast the process |
 
-Pipe reports SDK client errors through the supplied non-throwing `onError`. Handle operation failures in the caller. Pipe provides no background retry scheduler. A webhook receiver returns 204 after the application processes the delivery. Handle duplicate deliveries if the sender retries.
+With a [`cursorStore`](../packages/tools/README.md#remember-how-far-each-subscription-got), a subscription goes on from where it was, if your events can be sent again.
 
 ## Limits
 
-The store supports lookup by known ID. It provides no unread discovery, atomic deduplication or guaranteed delivery. Agents without a notification channel need another discovery mechanism. Core does not manage subscriptions.
+- An agent without a channel that your app can write to cannot be told. It can still poll.
+- Nothing lists the events an agent has not read. It needs the ID from the message.
+- A message can come twice in [rare cases](../packages/tools/README.md#when-an-event-comes-twice), and an event that the server can no longer send again is lost.

@@ -1,6 +1,23 @@
 # @mcp-events-polyfill/core
 
-Store an event and return a reference without sending a notification.
+Store an event and return a reference to it, without sending a notification.
+
+If your events are MCP Events, you do not need this: the [events bridge](../tools/README.md#events-bridge) has it inside. Use it for events of another source, such as webhooks of GitHub:
+
+```ts
+import { createEventInbox, formatEventRef } from '@mcp-events-polyfill/core'
+import { registerReadTool } from '@mcp-events-polyfill/tools'
+
+const inbox = createEventInbox({ toolName: 'github_events_read_by_id' })
+registerReadTool(server, inbox) // the agent reads the event with this tool
+
+const ref = await inbox.put({ name: 'github.push', data: { ref: 'refs/heads/main' } })
+await sendToAgent(formatEventRef(ref)) // [mcp-events:github_events_read_by_id] github.push id=evt_123
+```
+
+The name of the tool is in the reference, so the agent knows where to read the event, even when the message reaches it outside MCP. Give each inbox a tool name of its own.
+
+## API
 
 ```ts
 interface Event<T = unknown> {
@@ -39,16 +56,17 @@ interface MemoryStoreOptions {
 
 interface EventInbox {
   readonly toolName: string
-  put(event: Event): Promise<EventRef>
+  put<T = unknown>(event: Event<T>): Promise<EventRef>
   read(id: string): Promise<StoredEvent | null>
 }
 ```
 
 - `createEventInbox({ toolName, store, generateId })` requires `toolName` (`TypeError` when missing or not matching `/^[a-zA-Z0-9_-]{1,64}$/`), defaults `store` to an in-memory store, and accepts an optional `generateId` callback (`TypeError` when provided and not a function).
-- `createMemoryStore(options?)` creates a process-local FIFO-evicting store (default `maxEntries: 1000`; pass `Infinity` for unbounded). It keeps `structuredClone` copies, so later changes to a kept object do not reach the store, and data that cannot be cloned rejects `keep`.
-- `await inbox.put(event)` validates `event.name` (throwing `TypeError`, see [event names](#event-names)), computes the retrieval ID via `generateId(event)` (defaulting to `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time) and validates it before `put` (throwing `TypeError` on whitespace, control characters, empty strings, or >256 chars), keeps only the fields of `Event`, so not a `cursor`, and returns an `EventRef` after `put` succeeds. Write failures reject the call.
+- `createMemoryStore(options?)` creates a process-local FIFO-evicting store (default `maxEntries: 1000`; pass `Infinity` for unbounded). It keeps `structuredClone` copies, so later changes to an object you put do not reach the store, and `put` rejects data that cannot be cloned.
+- `await inbox.put(event)` validates `event.name` (throwing `TypeError`, see [event names](#event-names)), computes the retrieval ID via `generateId(event)` (defaulting to `evt_<uuid>` via `globalThis.crypto.randomUUID()` at call time) and validates it before storing (throwing `TypeError` on whitespace, control characters, empty strings, or >256 chars), keeps only the fields of `Event`, so not a `cursor`, and returns an `EventRef` once the store has it. Write failures reject the call.
 - `await inbox.read(id)` returns the stored event or null for a missing ID.
 - `formatEventRef(ref)` validates `ref` fields and renders a trusted reference as text, for example `[mcp-events:github_events_read_by_id] github.push id=evt_123`.
+- `assertValidEventName(name)` throws the same `TypeError` as `put` does, to check a name early.
 
 ### Event names
 
