@@ -55,7 +55,10 @@ export function createSubscriptionOperations({
 }: SubscriptionOperationsParts): SubscribeOperations & ReadOperations {
   const requirePrincipal = async (authInfo: AuthInfo | undefined): Promise<string> => {
     const principal = await principalOf(authInfo)
-    if (!principal) throw new Error('This needs a caller the server can identify')
+    // Anything but proper text could be the same as another user's in a key or a URL.
+    if (!principal || typeof principal !== 'string' || !principal.isWellFormed()) {
+      throw new Error('This needs a caller the server can identify')
+    }
     return principal
   }
 

@@ -50,6 +50,17 @@ it('利用者を調べるのを待ち、本人として購読、確認、読み�
   expect(unsubscribe).toHaveBeenCalledWith({ principal: 'alice' }, target, alice)
 })
 
+// 型を通り抜けて来ることがある。たとえば members['toString'] は関数になる。
+it.each([{ id: 1 }, () => 'alice', '\ud800'])(
+  '利用者の名前が文字列として正しくなければ、ほかの人と混ざらないよう断る: %o',
+  async (principal) => {
+    const { operations, subscribe } = setUp({ principalOf: () => principal as string })
+    await expect(operations.subscribe(target, alice)).rejects.toThrow('can identify')
+    await expect(operations.read('evt_1', alice)).rejects.toThrow('can identify')
+    expect(subscribe).not.toHaveBeenCalled()
+  },
+)
+
 it('依頼から決めた届け先の購読として、購読、確認、解除をする', async () => {
   const destinationOf = vi.fn<SubscriptionOptions['destinationOf']>(
     async ({ _meta }) => `codex:${_meta?.thread}`,
